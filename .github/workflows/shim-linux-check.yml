@@ -22,6 +22,19 @@ jobs:
         with:
           repository: springmin/runtime-ohos
           ref: ${{ github.ref_name }}
+      - name: Install ICU headers
+        run: |
+          set -euxo pipefail
+          if command -v tdnf >/dev/null 2>&1; then
+            tdnf install -y libicu-devel
+          elif command -v microdnf >/dev/null 2>&1; then
+            microdnf install -y libicu-devel
+          elif command -v apt-get >/dev/null 2>&1; then
+            apt-get update && apt-get install -y libicu-dev
+          else
+            echo "no supported package manager; assuming ICU headers are present"
+          fi
+
       - name: Restore
         run: |
           ./build.sh libs.native -os linux -arch x64 -c release -restore
