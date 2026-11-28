@@ -30,3 +30,32 @@ Environment:
 
 The script backs up and restores the SDK runtime shim. Do not run it while a
 gate is using the same SDK.
+
+## HAP app-local packaging
+
+`build-hap.sh` builds a HAP with the current SDK, replaces the runtime pack's
+static crypto shim in `libs/arm64-v8a/` with the dynamic shim, adds the
+app-local `libssl.so.3`/`libcrypto.so.3`, signs the result and installs it.
+
+```sh
+DOTNET=/path/to/dotnet \
+OHOS_WORKLOAD_DIR=/path/to/ohos-workload \
+DYNAMIC_SHIM=/path/to/dynamic-shim.so \
+OPENSSL_LIB_DIR=/path/to/app-local-openssl \
+HDC=/path/to/hdc UDID=<device-udid> \
+sh spike/ohos-dynamic-openssl/build-hap.sh
+```
+
+The `hap/` project has its own `global.json` and empty `Directory.Build.*` so
+the runtime repository's SDK pin and build props do not leak into the app.
+
+Verified on device (2026-11-29):
+
+- the HAP contains the dynamic shim and app-local OpenSSL in `libs/arm64-v8a/`;
+- the signed HAP installs and the managed app starts (`OHOS_DOTNET` log);
+- the probe writes `dotnet-status.txt` inside the app sandbox. `hdc shell`
+  cannot read `/data/app` on this image, so the in-HAP RSA/TLS result is not
+  captured yet; the console probe remains the functional evidence.
+
+Next: surface the probe result in the canvas (or add a status reader) so the
+HAP run is self-verifying.
