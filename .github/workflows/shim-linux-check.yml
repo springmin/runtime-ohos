@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: springmin/runtime-ohos
-          ref: fix/crypto-shim-lock
+          ref: ${{ github.ref_name }}
       - name: Restore
         run: |
           ./build.sh libs.native -os linux -arch x64 -c release -restore
