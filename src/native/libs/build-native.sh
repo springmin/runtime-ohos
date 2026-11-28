@@ -67,17 +67,17 @@ elif [[ "$__TargetOS" == android && -z "$ROOTFS_DIR" ]]; then
     # nothing to do here
     true
 else
-    # OpenHarmony defaults to the distro-agnostic OpenSSL shim, which resolves
-    # libssl/libcrypto by absolute path next to this library (see
-    # System.Security.Cryptography.Native/opensslshim.c) and fails closed when
-    # they are absent. Passing -linkstaticopenssl (or /p:LinkStaticOpenSsl=true
-    # from the root build) links the OpenSSL libraries found by
-    # find_package(OpenSSL) instead; the archives must be built with -fPIC.
+    # OpenHarmony's shared shim is forced to static OpenSSL by
+    # System.Security.Cryptography.Native/CMakeLists.txt: the device loader
+    # cannot be relied on to dlopen an app-local OpenSSL. -linkstaticopenssl
+    # (or /p:LinkStaticOpenSsl=true from the root build) selects the same mode
+    # explicitly and remains the supported switch for callers such as the SDK
+    # full build; the archives must be built with -fPIC.
     #
     # The static archive cannot follow that switch: NativeAOT's ilc links it
     # into the app and does not link libcrypto/libssl, so the archive must keep
     # the dlopen shim. FEATURE_DISTRO_AGNOSTIC_SSL_STATIC therefore stays 1 when
-    # -linkstaticopenssl makes the shared library use OpenSSL directly.
+    # the shared library links OpenSSL directly.
     __FeatureDistroAgnosticSsl=$__PortableBuild
     __FeatureDistroAgnosticSslStatic=$__FeatureDistroAgnosticSsl
     if [[ "$__TargetOS" == openharmony && "$__LinkStaticOpenSsl" == 1 ]]; then
@@ -100,6 +100,9 @@ else
 
     __CMakeArgs="-DFEATURE_DISTRO_AGNOSTIC_SSL=$__FeatureDistroAgnosticSsl $__CMakeArgs"
     __CMakeArgs="-DFEATURE_DISTRO_AGNOSTIC_SSL_STATIC=$__FeatureDistroAgnosticSslStatic $__CMakeArgs"
+    # OpenHarmony defaults to the static shared shim; -aotstaticopenssl sets
+    # OHOS_AOT_STATIC_OPENSSL so CMake leaves the direct-call archive untouched.
+    __CMakeArgs="-DOHOS_AOT_STATIC_OPENSSL=$__AotStaticOpenSsl $__CMakeArgs"
     __CMakeArgs="-DCMAKE_STATIC_LIB_LINK=$__StaticLibLink $__CMakeArgs"
 
     if [[ "$__TargetOS" != linux-bionic && "$__TargetOS" != openharmony && "$__TargetArch" != x86 && "$__TargetArch" != x64 && "$__TargetArch" != "$__HostArch" ]]; then
