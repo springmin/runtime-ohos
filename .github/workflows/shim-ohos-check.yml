@@ -100,20 +100,24 @@ jobs:
           f="$(find artifacts/bin/native -name 'libSystem.Security.Cryptography.Native.OpenSsl.so' 2>/dev/null | head -1)"
           [ -n "$f" ]
           ls -l "$f"
-          strings "$f" | grep -q 'OpenSSL 3.6.5'
+          # Materialize the long outputs first: grep -q closes the pipe early and
+          # pipefail then reports SIGPIPE (141) instead of a real check failure.
+          strings "$f" > "$RUNNER_TEMP/shim-strings.txt"
+          nm -D --defined-only "$f" > "$RUNNER_TEMP/shim-symbols.txt"
+          grep -q 'OpenSSL 3.6.5' "$RUNNER_TEMP/shim-strings.txt"
           readelf -d "$f" | grep NEEDED
           if readelf -d "$f" | grep -E 'NEEDED.*(libssl|libcrypto)'; then
             echo "ERROR: the OHOS shim links OpenSSL dynamically"
             exit 1
           fi
           [ "$(readelf -d "$f" | grep -c NEEDED)" -eq 1 ]
-          nm -D --defined-only "$f" | grep -q 'CryptoNative_'
-          if nm -D --defined-only "$f" | grep -q 'CryptoNative_Lock'; then
+          grep -q 'CryptoNative_' "$RUNNER_TEMP/shim-symbols.txt"
+          if grep -q 'CryptoNative_Lock' "$RUNNER_TEMP/shim-symbols.txt"; then
             echo "ERROR: the OHOS shim exports CryptoNative_Lock"
             exit 1
           fi
           [ "$(stat -c%s "$f")" -gt 1000000 ]
-          echo "static OpenSSL 3.6.5 shim OK: $(stat -c%s "$f") bytes, $(nm -D --defined-only "$f" | grep -c CryptoNative_) entry points"
+          echo "static OpenSSL 3.6.5 shim OK: $(stat -c%s "$f") bytes, $(grep -c CryptoNative_ "$RUNNER_TEMP/shim-symbols.txt") entry points"
 
       - uses: actions/upload-artifact@v4
         if: always()
