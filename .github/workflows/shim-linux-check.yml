@@ -5,6 +5,21 @@ name: shim linux check
 # OpenSSL configuration.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/openharmony
+      - release/ohos-11.0.0
+    paths:
+      - 'src/native/libs/System.Security.Cryptography.Native/**'
+      - 'src/native/libs/build-native.sh'
+      - 'src/native/libs/build-native.proj'
+      - '.github/workflows/shim-linux-check.yml'
+  pull_request:
+    paths:
+      - 'src/native/libs/System.Security.Cryptography.Native/**'
+      - 'src/native/libs/build-native.sh'
+      - 'src/native/libs/build-native.proj'
+      - '.github/workflows/shim-linux-check.yml'
 
 permissions:
   contents: read
