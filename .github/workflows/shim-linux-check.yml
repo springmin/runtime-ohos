@@ -26,11 +26,11 @@ jobs:
         run: |
           set -euxo pipefail
           if command -v tdnf >/dev/null 2>&1; then
-            tdnf install -y libicu-devel
+            tdnf install -y libicu-devel krb5-devel openssl-devel zlib-devel
           elif command -v microdnf >/dev/null 2>&1; then
-            microdnf install -y libicu-devel
+            microdnf install -y libicu-devel krb5-devel openssl-devel zlib-devel
           elif command -v apt-get >/dev/null 2>&1; then
-            apt-get update && apt-get install -y libicu-dev
+            apt-get update && apt-get install -y libicu-dev libkrb5-dev libssl-dev zlib1g-dev
           else
             echo "no supported package manager; assuming ICU headers are present"
           fi
