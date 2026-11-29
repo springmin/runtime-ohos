@@ -88,3 +88,30 @@ remains the functional evidence for the dynamic shim + app-local OpenSSL.
 
 Next: reproduce the HAP with the r2 SDK to isolate an r3 HAP-target regression,
 or use the MAUI `OpenHarmonyMauiAppHost` pattern instead of the raw bridge app.
+
+## MAUI-host self-verification (2026-11-29)
+
+The plain bridge probe (`hap/`) does not start its managed `Main` with the
+source-built r3 HAP target; the r2 SDK does start it and logs:
+
+```
+dynamic-hap-probe managed start
+dynamic-hap-probe rsa=PASS keysize=2048
+dynamic-hap-probe tls=PASS bytes=577
+```
+
+The MAUI-host probe (`maui-hap/`, `build-maui-hap.sh`) uses
+`OpenHarmonyMauiAppHost`, the platform `ets/modules.abc` shell and
+`module.json`. On the source-built r3 SDK it builds, installs, starts and
+shows both evidence paths:
+
+- Canvas: `Dynamic OpenSSL HAP`, `RSA: PASS (2048 bits)`,
+  `TLS: PASS (577 bytes)`.
+- Hilog: the same `managed start` / `rsa=PASS` / `tls=PASS` lines.
+
+Local screenshot: `maui-probe2.jpeg` (spike workspace root).
+
+The `ets/modules.abc` + `module.json` shell is what makes the host attach the
+MAUI content; the plain bridge probe lacks it. The r3 plain-HAP target/host
+regression is tracked separately; the dynamic OpenSSL spike now has both a
+device screenshot and hilog self-verification.

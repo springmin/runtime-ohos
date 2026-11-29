@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-openharmony26.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RunAnalyzers>false</RunAnalyzers>
+    <NoWarn>$(NoWarn);CA5394;CS0618</NoWarn>
+    <RootNamespace>MauiHapProbe</RootNamespace>
+    <OpenHarmonyHapPackage>true</OpenHarmonyHapPackage>
+    <OpenHarmonyHapSigning>false</OpenHarmonyHapSigning>
+    <OpenHarmonyBundleName>mauidemo.dotnet.springmin.com</OpenHarmonyBundleName>
+    <OpenHarmonyRuntimeMode>jit</OpenHarmonyRuntimeMode>
+    <OpenHarmonyFeatures>network</OpenHarmonyFeatures>
+    <OpenHarmonyMauiPlatformDir Condition="'$(OpenHarmonyMauiPlatformDir)' == ''">/storage/Users/currentUser/springsources/maui-ohos/src/Core/src/Platform/OpenHarmony</OpenHarmonyMauiPlatformDir>
+    <OpenHarmonyHostingDir Condition="'$(OpenHarmonyHostingDir)' == ''">$(OHOS_WORKLOAD_DIR)/src</OpenHarmonyHostingDir>
+    <OpenHarmonyHostingPath Condition="'$(OpenHarmonyHostingPath)' == ''">$(OpenHarmonyHostingDir)/Microsoft.OpenHarmony.Hosting/bin/Release/net11.0/Microsoft.OpenHarmony.Hosting.dll</OpenHarmonyHostingPath>
+    <OpenHarmonyMauiGraphicsPath Condition="'$(OpenHarmonyMauiGraphicsPath)' == ''">$(OpenHarmonyHostingDir)/Microsoft.OpenHarmony.Maui.Graphics/bin/Release/net11.0/Microsoft.OpenHarmony.Maui.Graphics.dll</OpenHarmonyMauiGraphicsPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Remove="module.json" />
+    <Content Remove="resources/**" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="11.0.10" />
+    <PackageReference Include="Microsoft.Maui.Graphics" Version="11.0.10" />
+    <Reference Include="Microsoft.OpenHarmony.Hosting">
+      <HintPath>$(OpenHarmonyHostingPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.OpenHarmony.Maui.Graphics">
+      <HintPath>$(OpenHarmonyMauiGraphicsPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Compile Include="$(OpenHarmonyMauiPlatformDir)/*.cs" />
+  </ItemGroup>
+</Project>

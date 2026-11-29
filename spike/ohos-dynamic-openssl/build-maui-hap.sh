@@ -1,0 +1,87 @@
+#!/bin/sh
+# Build, inject, sign and start the MAUI-host app-local OpenSSL HAP probe.
+#
+# The plain bridge-probe (build-hap.sh) does not start its managed Main with
+# the source-built r3 HAP target; the MAUI host + the platform ets/module shell
+# does. This script uses the minimal MAUI project in maui-hap/.
+set -eu
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+DOTNET="${DOTNET:-dotnet}"
+OHOS_WORKLOAD_DIR="${OHOS_WORKLOAD_DIR:-/storage/Users/currentUser/springsources/ohos-workload}"
+MAUI_OHOS_DIR="${MAUI_OHOS_DIR:-/storage/Users/currentUser/springsources/maui-ohos}"
+DYNAMIC_SHIM="${DYNAMIC_SHIM:-/data/storage/el2/base/tmp/opencode/dynamic-hap-unsigned-libs/libSystem.Security.Cryptography.Native.OpenSsl.so}"
+OPENSSL_LIB_DIR="${OPENSSL_LIB_DIR:-/data/storage/el2/base/tmp/opencode/dynamic-hap-unsigned-libs}"
+HDC="${HDC:-hdc}"
+UDID="${UDID:-}"
+OUT="${OUT:-$HERE/out}"
+BUNDLE="${BUNDLE:-mauidemo.dotnet.springmin.com}"
+
+[ -x "$DOTNET" ] || { echo "ERROR: DOTNET is not executable: $DOTNET" >&2; exit 1; }
+[ -f "$DYNAMIC_SHIM" ] || { echo "ERROR: dynamic shim not found: $DYNAMIC_SHIM" >&2; exit 1; }
+[ -f "$OPENSSL_LIB_DIR/libssl.so.3" ] || { echo "ERROR: libssl.so.3 not found in $OPENSSL_LIB_DIR" >&2; exit 1; }
+[ -f "$OPENSSL_LIB_DIR/libcrypto.so.3" ] || { echo "ERROR: libcrypto.so.3 not found in $OPENSSL_LIB_DIR" >&2; exit 1; }
+[ -d "$MAUI_OHOS_DIR/src/Core/src/Platform/OpenHarmony" ] || { echo "ERROR: maui-ohos slice not found under $MAUI_OHOS_DIR" >&2; exit 1; }
+mkdir -p "$OUT"
+
+echo "== publish the MAUI HAP with the current SDK =="
+"$DOTNET" publish "$HERE/maui-hap/MauiHapProbe.csproj" -c Release -r openharmony-arm64 \
+    -p:OpenHarmonyHapPackage=true \
+    -p:OpenHarmonyHapSigning=false \
+    -p:OpenHarmonyBundleName="$BUNDLE" \
+    -p:OpenHarmonyUIPage=pages/Index \
+    -p:OpenHarmonyRuntimeMode=jit \
+    -p:OpenHarmonyFeatures=network \
+    -p:OpenHarmonyMauiPlatformDir="$MAUI_OHOS_DIR/src/Core/src/Platform/OpenHarmony" \
+    -p:OpenHarmonyHostingDir="$OHOS_WORKLOAD_DIR/src" \
+    -v:m
+
+HAP="$(find "$HERE/maui-hap/bin" -name '*-unsigned.hap' -print 2>/dev/null | head -1)"
+[ -n "$HAP" ] || { echo "ERROR: publish did not produce an unsigned HAP" >&2; exit 1; }
+echo "unsigned HAP: $HAP"
+
+echo "== replace the static shim and add app-local OpenSSL =="
+python3 - "$HAP" "$OUT/maui-probe-unsigned.hap" "$DYNAMIC_SHIM" "$OPENSSL_LIB_DIR" <<'PY'
+import os, sys, zipfile
+src, out, shim, libdir = sys.argv[1:5]
+replacements = {
+    'libs/arm64-v8a/libSystem.Security.Cryptography.Native.OpenSsl.so': shim,
+    'libs/arm64-v8a/libssl.so.3': os.path.join(libdir, 'libssl.so.3'),
+    'libs/arm64-v8a/libcrypto.so.3': os.path.join(libdir, 'libcrypto.so.3'),
+}
+data = {name: open(path, 'rb').read() for name, path in replacements.items()}
+seen = set()
+with zipfile.ZipFile(src) as zin, zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zout:
+    for item in zin.infolist():
+        body = zin.read(item.filename)
+        if item.filename in data:
+            body = data[item.filename]
+            seen.add(item.filename)
+        zout.writestr(item, body)
+    for name, body in data.items():
+        if name not in seen:
+            zout.writestr(name, body)
+print('replaced:', ', '.join(sorted(seen)) or '<none>')
+print('added:   ', ', '.join(sorted(set(data) - seen)) or '<none>')
+PY
+
+[ -n "$UDID" ] || { echo "ERROR: UDID is required for sign-for-device.sh" >&2; exit 1; }
+SIGNED="$OUT/maui-probe.hap"
+echo "== sign for the device =="
+( cd "$OHOS_WORKLOAD_DIR" && sh scripts/sign-for-device.sh "$UDID" \
+    --bundle "$BUNDLE" --unsigned "$OUT/maui-probe-unsigned.hap" --out "$SIGNED" )
+echo "signed HAP: $SIGNED"
+
+echo "== install and start =="
+"$HDC" shell bm clean -n "$BUNDLE" -d >/dev/null 2>&1 || true
+"$HDC" shell bm clean -n "$BUNDLE" -c >/dev/null 2>&1 || true
+"$HDC" shell aa force-stop "$BUNDLE" >/dev/null 2>&1 || true
+"$HDC" install -r "$SIGNED"
+"$HDC" shell hilog -r >/dev/null 2>&1 || true
+"$HDC" shell aa start -a EntryAbility -b "$BUNDLE" >/dev/null 2>&1 || true
+sleep 5
+PID="$("$HDC" shell pidof "$BUNDLE" 2>/dev/null | tr -d '\r' | head -1)"
+[ -n "$PID" ] || { echo "ERROR: $BUNDLE did not start" >&2; exit 1; }
+echo "started pid=$PID"
+echo "check: $HDC shell hilog -x | grep dynamic-hap-probe"
+echo "screenshot: $HDC shell snapshot_display -f /data/local/tmp/maui-probe.jpeg"
