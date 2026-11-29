@@ -28,12 +28,33 @@ packaging and runtime mode.
 
 ## Results
 
-| Label | HAP bytes | libs uncompressed | managed start (ms, median) | RSA | TLS |
-|---|---:|---:|---:|---|---|
-| `static-jit` | TBD | TBD | TBD | TBD | TBD |
-| `dynamic-jit` | TBD | TBD | TBD | TBD | TBD |
-| `dynamic-aot` | TBD | TBD | TBD | TBD | TBD |
-| `static-aot` | TBD | TBD | TBD | TBD | TBD |
+| Label | HAP bytes | libs uncompressed | managed start | RSA | TLS |
+|---|---:|---:|---|---|---|
+| `static-jit` | 124,507,290 | 93,381,626 | reached; ~0.6-0.7 s from `aa start` | PASS | PASS |
+| `dynamic-jit` | 123,127,682 | 95,845,843 | reached; ~0.6-0.7 s from `aa start` | PASS | PASS |
+| `dynamic-aot` | 12,731,596 | 15,104,450 | not reached through the plain bridge shell | n/a | n/a |
+| `static-aot` | not built | - | - | - | - |
+
+Notes:
+
+- The HAP sizes are signed files from the same probe and bundle. The dynamic
+  JIT HAP is **1.38 MB smaller** than the static 3.6.5 JIT HAP even though its
+  uncompressed `libs/**` is 2.46 MB larger; the static shim compresses poorly
+  once signed.
+- The first `measure-hap.sh` run reported negative start times because the
+  device hilog buffer still contained a previous process's `managed start`
+  line. The ~0.6-0.7 s figures are the `aa start` to managed-start wall clock
+  from the clean runs (200 ms hdc polling; treat as a range, not a benchmark).
+- The plain bridge NativeAOT HAP builds and passes the shape check (app ELF,
+  `runtime-mode=aot`, no JIT crypto shim, app-local `libssl`/`libcrypto`), but
+  the r3 host starts the process without reaching `Program.Run` on this shell.
+  The AOT **MAUI-host** gate (`hello-maui-app`, `pid=52013`) is the working
+  AOT route. AOT app-local packaging therefore needs the MAUI host/shell
+  pattern, not the plain bridge.
+- `static-aot` requires the direct-call 3.6.5 archive from
+  `build-ohos-aot-static-openssl.sh`; it was not built in this round because
+  the stable AOT route is the MAUI host and the JIT static baseline already
+  answers the GA question.
 
 ## Reproduce
 
@@ -65,10 +86,16 @@ sh measure-hap.sh \
 
 ## Decision
 
-TBD after the measurements. The decision rule is:
+**No-go for changing the GA default.** Keep the static 3.6.5 shim.
 
-- keep the static 3.6.5 shim as the GA default unless the dynamic HAP is no
-  larger **and** no slower;
-- treat dynamic app-local as an opt-in servicing/portability mode (the app can
-  update or pin OpenSSL independently of the SDK);
-- do not submit the spike upstream.
+- The dynamic JIT HAP is 1.38 MB smaller, but the gain is a zip-compression
+  artifact, not a memory/startup win; the dynamic route also has to ship and
+  service three signed ELFs instead of one SDK-owned shim.
+- The plain bridge NativeAOT route does not reach `Program.Run`; app-local AOT
+  only has a verified path through the MAUI host/shell. That is a larger
+  packaging dependency than the GA static shim.
+- Dynamic app-local remains a useful **opt-in servicing/portability** mode
+  (pin/update OpenSSL independently of the SDK) and stays fork-only; do not
+  submit it upstream.
+- The static 3.6.5 shim is already validated by the r3 SDK/workload gate and
+  keeps the app HAP/runtime simple.

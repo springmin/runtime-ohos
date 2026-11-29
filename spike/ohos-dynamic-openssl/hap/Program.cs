@@ -123,6 +123,7 @@ var worker = new Thread(() =>
 worker.IsBackground = false;
 worker.Start();
 return 0;
+}
 
 static class Hilog
 {
