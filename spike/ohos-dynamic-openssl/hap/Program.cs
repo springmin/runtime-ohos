@@ -11,6 +11,14 @@ using MauiColors = Microsoft.Maui.Graphics.Colors;
 using MauiHorizontal = Microsoft.Maui.Graphics.HorizontalAlignment;
 using MauiVertical = Microsoft.Maui.Graphics.VerticalAlignment;
 
+namespace DynamicHapProbe;
+
+public static class Program
+{
+    public static int Main(string[] args) => Run();
+
+    public static int Run()
+    {
 static void Log(string message)
 {
     Console.WriteLine(message);
@@ -134,4 +142,5 @@ static class Hilog
             // Hilog is best-effort; the canvas and status file remain available.
         }
     }
+}
 }

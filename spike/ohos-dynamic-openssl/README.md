@@ -10,7 +10,9 @@ them.
 - Console probe: parallel `hashpar` / `x509par`, RSA, and HTTPS/TLS.
 - Dynamic shim + app-local OpenSSL library directory.
 - Does **not** replace the static 3.6.5 GA shim.
-- HAP/NativeAOT packaging and shell launcher are follow-ups.
+- HAP JIT packaging, NativeAOT packaging, and the `$ORIGIN` launcher scheme are
+  implemented in `build-hap.sh`, `build-aot-hap.sh`, and the JIT/Maui scripts.
+- Size/startup comparison and the go/no-go record: `MEASUREMENTS.md`.
 
 ## Run
 
@@ -109,7 +111,7 @@ shows both evidence paths:
   `TLS: PASS (577 bytes)`.
 - Hilog: the same `managed start` / `rsa=PASS` / `tls=PASS` lines.
 
-Local screenshot: `maui-probe2.jpeg` (spike workspace root).
+Local screenshot: `evidence/maui-probe2.jpeg`.
 
 The `ets/modules.abc` + `module.json` shell is what makes the host attach the
 MAUI content; the plain bridge probe lacks it. The r3 plain-HAP target/host
@@ -133,6 +135,34 @@ self-verification paths:
 - hilog: `OHOS_DOTNET ...`, `dynamic-hap-probe context=True`, `rsa=PASS
   keysize=2048`, `frame drawn 2090x1324`, `tls=PASS bytes=577`;
 - canvas: `Dynamic OpenSSL HAP`, `RSA: PASS (2048 bits)`,
-  `TLS: PASS (577 bytes)` (local screenshot `plain-shell.jpeg`).
+  `TLS: PASS (577 bytes)` (local screenshot `evidence/plain-shell.jpeg`).
 
 The MAUI-host probe remains available as a second working pattern.
+
+## NativeAOT dynamic app-local (2026-11-29)
+
+`build-aot-hap.sh` publishes the same probe with
+`PublishAot=true/PublishAotUsingRuntimePack=true/NativeLib=Shared` and
+`OpenHarmonyRuntimeMode=aot`. The NativeAOT app links the runtime pack's
+dlopen-shim crypto archive into `libDynamicHapProbe.so`, so the HAP carries
+only the app ELF plus the app-local `libssl.so.3`/`libcrypto.so.3`; it must not
+contain the JIT `libSystem.Security.Cryptography.Native.OpenSsl.so`. The
+script asserts that shape, signs, installs, and requires both `rsa=PASS` and
+`tls=PASS` from hilog before it exits 0.
+
+The AOT app ELF gets `RUNPATH=$ORIGIN` from a `LinkerArg`, so the linked shim's
+`dlopen("libssl.so.3")` resolves the app-local libraries from the app's own
+directory. This is the AOT half of the launcher scheme; the JIT half is the
+patched dynamic shim (`patchelf --set-rpath '$ORIGIN'`).
+
+## Launcher / `$ORIGIN` scheme (2026-11-29)
+
+No device-side launcher or `LD_LIBRARY_PATH` wrapper is required:
+
+- JIT: `build-hap.sh` uses a dynamic shim with `RUNPATH=$ORIGIN`; when it
+  dlopens `libssl.so.3`, the loader searches the HAP's `libs/arm64-v8a`
+  directory next to the shim.
+- NativeAOT: the app ELF is linked with `-Wl,-rpath,$ORIGIN`, so the same
+  lookup works from the app's own directory.
+- `measure-hap.sh` runs each variant without any environment override, which is
+  the regression check that the scheme actually holds on device.

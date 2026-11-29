@@ -21,7 +21,17 @@ set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DOTNET="${DOTNET:-dotnet}"
 OHOS_WORKLOAD_DIR="${OHOS_WORKLOAD_DIR:-/storage/Users/currentUser/springsources/ohos-workload}"
-DYNAMIC_SHIM="${DYNAMIC_SHIM:-/data/storage/el2/base/tmp/opencode/dynamic-hap-unsigned-libs/libSystem.Security.Cryptography.Native.OpenSsl.so}"
+# The launcher scheme: the dynamic shim carries RUNPATH=$ORIGIN, so its
+# dlopen("libssl.so.3") resolves the app-local libraries next to it without a
+# device launcher, LD_LIBRARY_PATH or a host wrapper. Create it from the base
+# shim once; override DYNAMIC_SHIM to supply another build.
+BASE_SHIM="${BASE_SHIM:-/data/storage/el2/base/tmp/opencode/dynamic-hap-unsigned-libs/libSystem.Security.Cryptography.Native.OpenSsl.so}"
+ORIGIN_SHIM="$HERE/out/libSystem.Security.Cryptography.Native.OpenSsl.so"
+if [ ! -f "$ORIGIN_SHIM" ] && [ -f "$BASE_SHIM" ] && command -v patchelf >/dev/null 2>&1; then
+    mkdir -p "$HERE/out"
+    patchelf --set-rpath '$ORIGIN' --output "$ORIGIN_SHIM" "$BASE_SHIM"
+fi
+DYNAMIC_SHIM="${DYNAMIC_SHIM:-$ORIGIN_SHIM}"
 OPENSSL_LIB_DIR="${OPENSSL_LIB_DIR:-/data/storage/el2/base/tmp/opencode/dynamic-hap-unsigned-libs}"
 HDC="${HDC:-hdc}"
 UDID="${UDID:-}"

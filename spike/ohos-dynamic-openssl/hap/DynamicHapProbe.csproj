@@ -14,6 +14,20 @@
     <OpenHarmonyHostingPath Condition="'$(OpenHarmonyHostingPath)' == ''">$(OHOS_WORKLOAD_DIR)/src/Microsoft.OpenHarmony.Hosting/bin/Release/net11.0/Microsoft.OpenHarmony.Hosting.dll</OpenHarmonyHostingPath>
     <OpenHarmonyMauiGraphicsPath Condition="'$(OpenHarmonyMauiGraphicsPath)' == ''">$(OHOS_WORKLOAD_DIR)/src/Microsoft.OpenHarmony.Maui.Graphics/bin/Release/net11.0/Microsoft.OpenHarmony.Maui.Graphics.dll</OpenHarmonyMauiGraphicsPath>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PublishAot)' == 'true'">
+    <!-- The host's AOT route dlopens lib<stem>.so and calls the
+         openharmony_app_main export; NativeLib=Shared requires a library. -->
+    <OutputType>Library</OutputType>
+    <NativeLib>Shared</NativeLib>
+    <OpenHarmonyAotApp>true</OpenHarmonyAotApp>
+    <DefineConstants>$(DefineConstants);OPENHARMONY_AOT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PublishAot)' == 'true'">
+    <!-- NativeAOT links the dlopen-shim crypto archive into lib<stem>.so. Give the
+         app ELF RUNPATH=$ORIGIN so dlopen("libssl.so.3") resolves the app-local
+         libraries from the same directory without a launcher/LD_LIBRARY_PATH. -->
+    <LinkerArg Include="-Wl,-rpath,%24ORIGIN" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Graphics" Version="11.0.0-rc.2.26505.5" />
     <Reference Include="Microsoft.OpenHarmony.Hosting">
