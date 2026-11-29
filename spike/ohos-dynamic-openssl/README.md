@@ -115,3 +115,24 @@ The `ets/modules.abc` + `module.json` shell is what makes the host attach the
 MAUI content; the plain bridge probe lacks it. The r3 plain-HAP target/host
 regression is tracked separately; the dynamic OpenSSL spike now has both a
 device screenshot and hilog self-verification.
+
+## r3 plain bridge fix (2026-11-29)
+
+Root cause: the r3 source-built HAP target's generated default module/UI page
+does not start the managed host. The r2 SDK's default did. Giving the plain
+bridge HAP the platform shell fixes it:
+
+- `hap/ets/modules.abc`
+- `hap/module.json`
+- `hap/resources/base/**`
+- `-p:OpenHarmonyUIPage=pages/Index`
+
+With that, the plain probe starts its managed `Main` on r3 and produces both
+self-verification paths:
+
+- hilog: `OHOS_DOTNET ...`, `dynamic-hap-probe context=True`, `rsa=PASS
+  keysize=2048`, `frame drawn 2090x1324`, `tls=PASS bytes=577`;
+- canvas: `Dynamic OpenSSL HAP`, `RSA: PASS (2048 bits)`,
+  `TLS: PASS (577 bytes)` (local screenshot `plain-shell.jpeg`).
+
+The MAUI-host probe remains available as a second working pattern.

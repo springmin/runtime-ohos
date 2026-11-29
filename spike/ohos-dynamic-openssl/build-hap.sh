@@ -41,6 +41,7 @@ echo "== publish the HAP with the current SDK =="
     -p:OpenHarmonyHapPackage=true \
     -p:OpenHarmonyHapSigning=false \
     -p:OpenHarmonyBundleName="$BUNDLE" \
+    -p:OpenHarmonyUIPage=pages/Index \
     -p:OpenHarmonyRuntimeMode=jit \
     -p:OpenHarmonyFeatures=network \
     -p:OpenHarmonyHostingPath="$HOSTING" \
