@@ -69,3 +69,22 @@ file. The HAP builds with the source-built r3 SDK, installs and starts, but no
 probe's status file remains inside the app sandbox and `hdc shell` cannot read
 `/data/app`. The next step is to draw the RSA/TLS result on the canvas (or add a
 native host log channel) so the HAP run is self-verifying.
+
+## Canvas + native hilog (2026-11-29)
+
+Both self-verification paths are now in the HAP probe:
+
+- **Canvas**: `Program.cs` draws the RSA/TLS status on the XComponent surface
+  using the `Microsoft.OpenHarmony.Maui.Graphics` backend.
+- **Native log**: the probe calls the non-variadic `OH_LOG_PrintMsg` hilog API
+  through `libhilog_ndk.z.so` (the earlier variadic `OH_LOG_Print` P/Invoke
+  produced no lines).
+
+With the source-built r3 SDK the HAP builds, signs, installs and starts, but
+the managed `Main` never runs: there is no `OHOS_DOTNET`/`dynamic-hap-probe`
+hilog line and the screenshot shows a blank surface with a blue square. This is
+a host-level managed-start blocker, not a logging/API issue. The console probe
+remains the functional evidence for the dynamic shim + app-local OpenSSL.
+
+Next: reproduce the HAP with the r2 SDK to isolate an r3 HAP-target regression,
+or use the MAUI `OpenHarmonyMauiAppHost` pattern instead of the raw bridge app.

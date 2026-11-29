@@ -5,6 +5,11 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Microsoft.OpenHarmony.Hosting;
+using HostCanvas = Microsoft.OpenHarmony.Hosting.OpenHarmonyCanvas;
+using MauiCanvas = Microsoft.OpenHarmony.Maui.Graphics.OpenHarmonyCanvas;
+using MauiColors = Microsoft.Maui.Graphics.Colors;
+using MauiHorizontal = Microsoft.Maui.Graphics.HorizontalAlignment;
+using MauiVertical = Microsoft.Maui.Graphics.VerticalAlignment;
 
 static void Log(string message)
 {
@@ -15,6 +20,57 @@ static void Log(string message)
 
 Hilog.Info("dynamic-hap-probe managed start");
 
+int surfaceWidth = 0;
+int surfaceHeight = 0;
+bool needsFrame = false;
+string rsaStatus = "RSA: pending";
+string tlsStatus = "TLS: pending";
+var maui = new MauiCanvas();
+
+void DrawUi()
+{
+    if (surfaceWidth <= 0 || surfaceHeight <= 0 || !HostCanvas.Begin(surfaceWidth, surfaceHeight))
+    {
+        return;
+    }
+
+    maui.FillColor = MauiColors.DarkSlateBlue;
+    maui.FillRectangle(0, 0, surfaceWidth, surfaceHeight);
+    maui.FontColor = MauiColors.White;
+    maui.FontSize = 44;
+    maui.DrawString("Dynamic OpenSSL HAP", 32, 32, surfaceWidth - 64, 56,
+        MauiHorizontal.Left, MauiVertical.Center);
+    maui.FontSize = 30;
+    maui.DrawString("app-local libssl/libcrypto + dynamic shim", 32, 96, surfaceWidth - 64, 48,
+        MauiHorizontal.Left, MauiVertical.Center);
+    maui.FontSize = 40;
+    maui.DrawString(rsaStatus, 32, surfaceHeight / 2 - 60, surfaceWidth - 64, 60,
+        MauiHorizontal.Left, MauiVertical.Center);
+    maui.DrawString(tlsStatus, 32, surfaceHeight / 2 + 10, surfaceWidth - 64, 60,
+        MauiHorizontal.Left, MauiVertical.Center);
+    HostCanvas.Present();
+    Log($"dynamic-hap-probe frame drawn {surfaceWidth}x{surfaceHeight}");
+}
+
+OpenHarmonyBridge.SurfaceChanged += surface =>
+{
+    if (surface.State != OpenHarmonySurfaceState.Destroyed)
+    {
+        surfaceWidth = surface.Width;
+        surfaceHeight = surface.Height;
+        needsFrame = true;
+    }
+};
+
+OpenHarmonyBridge.Frame += _ =>
+{
+    if (needsFrame)
+    {
+        needsFrame = false;
+        DrawUi();
+    }
+};
+
 // The host runs Main on the application's main thread, so keep it quick and do
 // the crypto/TLS probe from a worker after the bridge has a context.
 var worker = new Thread(() =>
@@ -24,37 +80,37 @@ var worker = new Thread(() =>
         Thread.Sleep(100);
     }
 
-    try
-    {
-        Log($"dynamic-hap-probe context={OpenHarmonyBridge.Context is not null}");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"dynamic-hap-probe status failed: {ex.GetType().Name}: {ex.Message}");
-    }
+    Log($"dynamic-hap-probe context={OpenHarmonyBridge.Context is not null}");
 
     try
     {
         using var rsa = RSA.Create(2048);
+        rsaStatus = $"RSA: PASS ({rsa.KeySize} bits)";
         Log($"dynamic-hap-probe rsa=PASS keysize={rsa.KeySize}");
     }
     catch (Exception ex)
     {
+        rsaStatus = $"RSA: FAIL {ex.GetType().Name}";
         Log($"dynamic-hap-probe rsa=FAIL {ex.GetType().Name}: {ex.Message}");
     }
+
+    needsFrame = true;
 
     try
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         var body = http.GetStringAsync("https://example.com").GetAwaiter().GetResult();
+        tlsStatus = $"TLS: PASS ({body.Length} bytes)";
         Log($"dynamic-hap-probe tls=PASS bytes={body.Length}");
     }
     catch (Exception ex)
     {
+        tlsStatus = $"TLS: FAIL {ex.GetType().Name}";
         Log($"dynamic-hap-probe tls=FAIL {ex.GetType().Name}: {ex.Message}");
     }
 
-    Thread.Sleep(TimeSpan.FromSeconds(30));
+    needsFrame = true;
+    Thread.Sleep(TimeSpan.FromSeconds(60));
 });
 worker.IsBackground = false;
 worker.Start();
@@ -62,18 +118,20 @@ return 0;
 
 static class Hilog
 {
-    [DllImport("libhilog_ndk.z.so", EntryPoint = "OH_LOG_Print")]
-    private static extern int OH_LOG_Print(int type, int level, uint domain, string tag, string fmt, string message);
+    // OH_LOG_PrintMsg is the non-variadic hilog entry point; the varargs
+    // OH_LOG_Print P/Invoke did not produce lines in the HAP probe.
+    [DllImport("libhilog_ndk.z.so", EntryPoint = "OH_LOG_PrintMsg")]
+    private static extern int OH_LOG_PrintMsg(int type, int level, uint domain, string tag, string message);
 
     public static void Info(string message)
     {
         try
         {
-            _ = OH_LOG_Print(0, 4, 0x0000, "dynamic-hap-probe", "%{public}s", message);
+            _ = OH_LOG_PrintMsg(0, 4, 0x0000, "dynamic-hap-probe", message);
         }
         catch
         {
-            // Hilog is best-effort; the status file/console remain available.
+            // Hilog is best-effort; the canvas and status file remain available.
         }
     }
 }

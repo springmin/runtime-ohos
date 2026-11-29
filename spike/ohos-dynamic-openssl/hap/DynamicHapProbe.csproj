@@ -12,10 +12,16 @@
     <!-- The hosting assembly is built by the ohos-workload checkout; override it
          explicitly when the checkout lives elsewhere. -->
     <OpenHarmonyHostingPath Condition="'$(OpenHarmonyHostingPath)' == ''">$(OHOS_WORKLOAD_DIR)/src/Microsoft.OpenHarmony.Hosting/bin/Release/net11.0/Microsoft.OpenHarmony.Hosting.dll</OpenHarmonyHostingPath>
+    <OpenHarmonyMauiGraphicsPath Condition="'$(OpenHarmonyMauiGraphicsPath)' == ''">$(OHOS_WORKLOAD_DIR)/src/Microsoft.OpenHarmony.Maui.Graphics/bin/Release/net11.0/Microsoft.OpenHarmony.Maui.Graphics.dll</OpenHarmonyMauiGraphicsPath>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Graphics" Version="11.0.0-rc.2.26505.5" />
     <Reference Include="Microsoft.OpenHarmony.Hosting">
       <HintPath>$(OpenHarmonyHostingPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Microsoft.OpenHarmony.Maui.Graphics">
+      <HintPath>$(OpenHarmonyMauiGraphicsPath)</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
