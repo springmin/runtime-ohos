@@ -179,3 +179,5 @@ No device-side launcher or `LD_LIBRARY_PATH` wrapper is required:
   `ExtraLinkerArg` if one is required.
 - `measure-hap.sh` runs each variant without any environment override, which is
   the regression check that the scheme actually holds on device.
+
+Local AOT screenshot: `evidence/aot-probe.jpeg` (plain bridge, RSA/TLS PASS).
