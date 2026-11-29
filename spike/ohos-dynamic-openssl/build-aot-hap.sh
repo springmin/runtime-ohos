@@ -29,7 +29,7 @@ HDC="${HDC:-hdc}"
 UDID="${UDID:-}"
 OUT="${OUT:-$HERE/out}"
 HAP_DIR="${HAP_DIR:-$HERE/hap}"
-REQUIRE_RSA_TLS="${REQUIRE_RSA_TLS:-0}"
+REQUIRE_RSA_TLS="${REQUIRE_RSA_TLS:-1}"
 BUNDLE="${BUNDLE:-mauidemo.dotnet.springmin.com}"
 
 [ -x "$DOTNET" ] || { echo "ERROR: DOTNET is not executable: $DOTNET" >&2; exit 1; }
@@ -68,6 +68,21 @@ APP_LIB="$(find "$HAP_DIR/bin" -path '*/publish/libDynamicHapProbe.so' -print 2>
 [ -n "$APP_LIB" ] || { echo "ERROR: NativeAOT app library libDynamicHapProbe.so missing" >&2; exit 1; }
 echo "unsigned HAP: $HAP"
 echo "AOT app lib:  $(stat -c '%s' "$APP_LIB") B"
+# A bare LinkerArg item replaces the SDK's own native-library link arguments on
+# this SDK, leaving SystemNative_* undefined; the host then cannot dlopen the
+# app library and silently falls back to JIT. Fail closed instead.
+if command -v llvm-nm >/dev/null 2>&1; then
+    _nm=llvm-nm
+else
+    _nm=nm
+fi
+if "$_nm" -D -u "$APP_LIB" 2>/dev/null | grep -q 'SystemNative_'; then
+    echo "ERROR: AOT app library has undefined SystemNative_* symbols;" >&2
+    echo "       do not add a bare LinkerArg item to the app project (use ExtraLinkerArg)." >&2
+    exit 1
+fi
+"$_nm" -D --defined-only "$APP_LIB" 2>/dev/null | grep -q 'openharmony_app_main' \
+    || { echo "ERROR: AOT app library has no openharmony_app_main export" >&2; exit 1; }
 
 echo "== check the AOT HAP shape (dlopen shim archive, no shared crypto shim) =="
 python3 - "$HAP" <<'PY'

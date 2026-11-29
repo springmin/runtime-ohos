@@ -22,12 +22,6 @@
     <OpenHarmonyAotApp>true</OpenHarmonyAotApp>
     <DefineConstants>$(DefineConstants);OPENHARMONY_AOT</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(PublishAot)' == 'true'">
-    <!-- NativeAOT links the dlopen-shim crypto archive into lib<stem>.so. Give the
-         app ELF RUNPATH=$ORIGIN so dlopen("libssl.so.3") resolves the app-local
-         libraries from the same directory without a launcher/LD_LIBRARY_PATH. -->
-    <LinkerArg Include="-Wl,-rpath,$ORIGIN" />
-  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Graphics" Version="11.0.0-rc.2.26505.5" />
     <Reference Include="Microsoft.OpenHarmony.Hosting">

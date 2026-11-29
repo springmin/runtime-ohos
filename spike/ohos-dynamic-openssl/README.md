@@ -147,12 +147,18 @@ The MAUI-host probe remains available as a second working pattern.
 dlopen-shim crypto archive into `libDynamicHapProbe.so`, so the HAP carries
 only the app ELF plus the app-local `libssl.so.3`/`libcrypto.so.3`; it must not
 contain the JIT `libSystem.Security.Cryptography.Native.OpenSsl.so`. The
-script asserts that shape and the HAP's `runtime-mode=aot` marker, signs and
-installs it. On the plain bridge shell the r3 host starts the process but does
-not reach `Program.Run` (the same shell/host split as the plain JIT blank-page
-issue), so the automated RSA/TLS assertion is only meaningful once the AOT
-route is driven through the MAUI host. The working AOT reference is the
-`hello-maui-app` gate, which reaches `pid=52013` with the MAUI host.
+script asserts that shape, the HAP's `runtime-mode=aot` marker, and that the
+app library has no undefined `SystemNative_*` symbols and exports
+`openharmony_app_main`. It signs, installs, and requires `rsa=PASS` and
+`tls=PASS` from the new process. On device the plain bridge AOT HAP reaches
+`Program.Run` and self-verifies (`managed start`, `RSA/TLS PASS`).
+
+The earlier AOT failure was a probe-project bug: a bare `LinkerArg` item
+replaced the SDK's native-library link arguments, so `libSystem.Native.a` was
+not linked and the host could not `dlopen` the app library. Do not add bare
+`LinkerArg` items to app projects; use `ExtraLinkerArg` or a post-link patch.
+The gate now checks the AOT app library for undefined `SystemNative_*` and the
+`openharmony_app_main` export.
 
 The AOT app ELF gets `RUNPATH=$ORIGIN` from a `LinkerArg`, so the linked shim's
 `dlopen("libssl.so.3")` resolves the app-local libraries from the app's own
@@ -166,7 +172,10 @@ No device-side launcher or `LD_LIBRARY_PATH` wrapper is required:
 - JIT: `build-hap.sh` uses a dynamic shim with `RUNPATH=$ORIGIN`; when it
   dlopens `libssl.so.3`, the loader searches the HAP's `libs/arm64-v8a`
   directory next to the shim.
-- NativeAOT: the app ELF is linked with `-Wl,-rpath,$ORIGIN`, so the same
-  lookup works from the app's own directory.
+- NativeAOT: the app ELF and app-local libraries are staged in the same
+  HAP `libs/arm64-v8a` directory; the dlopen shim resolves them from the
+  app's native library directory. Do **not** add a bare `LinkerArg` for a
+  custom runpath (it replaces the SDK's native-library link arguments); use
+  `ExtraLinkerArg` if one is required.
 - `measure-hap.sh` runs each variant without any environment override, which is
   the regression check that the scheme actually holds on device.
