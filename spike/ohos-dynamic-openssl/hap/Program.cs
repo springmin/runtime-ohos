@@ -2,14 +2,18 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Microsoft.OpenHarmony.Hosting;
 
 static void Log(string message)
 {
     Console.WriteLine(message);
+    Hilog.Info(message);
     OpenHarmonyBridge.WriteStatus(message);
 }
+
+Hilog.Info("dynamic-hap-probe managed start");
 
 // The host runs Main on the application's main thread, so keep it quick and do
 // the crypto/TLS probe from a worker after the bridge has a context.
@@ -55,3 +59,21 @@ var worker = new Thread(() =>
 worker.IsBackground = false;
 worker.Start();
 return 0;
+
+static class Hilog
+{
+    [DllImport("libhilog_ndk.z.so", EntryPoint = "OH_LOG_Print")]
+    private static extern int OH_LOG_Print(int type, int level, uint domain, string tag, string fmt, string message);
+
+    public static void Info(string message)
+    {
+        try
+        {
+            _ = OH_LOG_Print(0, 4, 0x0000, "dynamic-hap-probe", "%{public}s", message);
+        }
+        catch
+        {
+            // Hilog is best-effort; the status file/console remain available.
+        }
+    }
+}

@@ -59,3 +59,13 @@ Verified on device (2026-11-29):
 
 Next: surface the probe result in the canvas (or add a status reader) so the
 HAP run is self-verifying.
+
+## In-HAP visibility attempt (2026-11-29)
+
+The HAP probe now also calls `OH_LOG_Print` from managed code via P/Invoke
+(`libhilog_ndk.z.so`) in addition to `Console.WriteLine` and the sandbox status
+file. The HAP builds with the source-built r3 SDK, installs and starts, but no
+`dynamic-hap-probe` lines are visible in `hilog -x` on this image; the managed
+probe's status file remains inside the app sandbox and `hdc shell` cannot read
+`/data/app`. The next step is to draw the RSA/TLS result on the canvas (or add a
+native host log channel) so the HAP run is self-verifying.
