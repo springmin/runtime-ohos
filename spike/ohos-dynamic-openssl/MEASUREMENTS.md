@@ -1,9 +1,12 @@
 # Dynamic app-local OpenSSL: size and cold-start comparison
 
-Status: final seven-run matrix on 2026-11-30 (OpenHarmony `HAD-W24`, local
-`hdc` target `127.0.0.1`); all four variants pass RSA/TLS. The probe is the
-same `hap/DynamicHapProbe.csproj` in every row, so the only difference is the
-crypto packaging and runtime mode.
+Status: **frozen** (2026-11-30). Final seven-run matrix on OpenHarmony
+`HAD-W24` (local `hdc` target `127.0.0.1`); all four variants pass RSA/TLS. The
+probe is the same `hap/DynamicHapProbe.csproj` in every row, so the only
+difference is the crypto packaging and runtime mode. The decision record is
+`docs/plans/2026-11-30-ohos-dynamic-openssl-decision.md` (feature/openharmony).
+Archive: `dynamic-openssl-spike-2026-11-30.tar.gz`, sha256
+`6ee34b0166125808ae9e9d44a0886a4705347b90c0c58da64f65a1ab3c25aa52`.
 
 ## Variants
 
