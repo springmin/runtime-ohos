@@ -1,11 +1,18 @@
-# Static-AOT 3.6.5 baseline evidence (2026-11-30)
+# Static-AOT 3.6.5 baseline and final seven-run matrix (2026-11-30)
 
-Archive: /data/storage/el2/base/tmp/opencode/ohos-aot-static-openssl-3.6.5
+## Static OpenSSL archive
+
+Archive: `/data/storage/el2/base/tmp/opencode/ohos-aot-static-openssl-3.6.5`
+
+```
 295fd170afa5158dc4ab31360bf09ce662bb7986e1792ef8fa3a44031ced3403  libSystem.Security.Cryptography.Native.OpenSsl.a
 22d3525367f5e78f3bd348bc650cf32b12e0a2650a971073886f87d8eca43533  libssl.a
 44252b7187ab43090940ed42f63fa1393b22dd22e58a2a5f04de0159b1a81377  libcrypto.a
+```
 
 Build info:
+
+```
 runtime_root=/data/storage/el2/base/tmp/opencode/aot-static-wt
 configuration=Release
 arch=arm64
@@ -14,16 +21,43 @@ openssl_include=/data/storage/el2/base/tmp/opencode/openssl-ohos-3.6.5/include
 openssl_lib=/data/storage/el2/base/tmp/opencode/openssl-ohos-3.6.5/lib
 icu_dir=/data/storage/el2/base/tmp/opencode/bun-upgrade-48120/build/ohos-icu/target
 obj_dir=/data/storage/el2/base/tmp/opencode/aot-static-wt/artifacts/obj/native/net11.0-openharmony-aotstatic-arm64
+```
 
-HAPs:
-f765e803ccee228a8dfeb25f506bae7b8dfb3a50ed618bd68c46dfbc7385e882  /data/storage/el2/base/tmp/opencode/spike-dynamic-openssl/spike/ohos-dynamic-openssl/out/static-jit.hap
-4aa61e5c4d0a7d40ba4e694f3edfcad9697c8f5601752fcce6b9a4fc23812c37  /data/storage/el2/base/tmp/opencode/spike-dynamic-openssl/spike/ohos-dynamic-openssl/out/probe.hap
-434d45ff243e6d11b7f855e8d345e0238d19927f4874dc436e4a97ca423256ca  /data/storage/el2/base/tmp/opencode/spike-dynamic-openssl/spike/ohos-dynamic-openssl/out/aot-probe.hap
-2e60db61e75f1547b36dc3089080e168a9d745201e5187d89dec1d7837439c98  /data/storage/el2/base/tmp/opencode/spike-dynamic-openssl/spike/ohos-dynamic-openssl/out/aot-static.hap
+The direct archive was built from `feature/openharmony` at
+`7b263dad5fd` with the helper from `ea439da7063`; the archive does not contain
+`opensslshim.c.o`.
 
-Single-run smoke (device before the hdc link dropped):
+## Signed HAPs
+
+```
+f765e803ccee228a8dfeb25f506bae7b8dfb3a50ed618bd68c46dfbc7385e882  static-jit.hap   (124,505,570 B)
+4aa61e5c4d0a7d40ba4e694f3edfcad9697c8f5601752fcce6b9a4fc23812c37  probe.hap        (123,126,006 B, dynamic JIT)
+434d45ff243e6d11b7f855e8d345e0238d19927f4874dc436e4a97ca423256ca  aot-probe.hap    (12,760,274 B, dynamic AOT)
+2e60db61e75f1547b36dc3089080e168a9d745201e5187d89dec1d7837439c98  aot-static.hap   (14,693,155 B, static AOT)
+```
+
+## Final device run
+
+Local `hdc` target `127.0.0.1`; `RUNS=7`; each run installs, cleans, force-stops,
+and starts the HAP. The start column is the host monotonic time from `aa start`
+until the new application PID appears (spawn-time proxy); the RSA/TLS lines are
+matched to that PID. Stale hilog lines from earlier runs are ignored by PID.
+Two `dynamic-jit` runs needed one retry; all reported runs passed.
+
+```
 label,hap_bytes,libs_uncompressed,runs,start_min_ms,start_median_ms,start_max_ms,rsa,tls
-static-jit,124505570,93383346,1,1243,1243,1243,PASS,PASS
-dynamic-jit,123126006,95847563,1,843,843,843,PASS,PASS
-dynamic-aot,12760274,15133122,1,1113,1113,1113,PASS,PASS
-static-aot,14693155,13217426,1,1755,1755,1755,PASS,PASS
+static-jit,124505570,93383346,7,757,771,830,PASS,PASS
+dynamic-jit,123126006,95847563,7,715,755,806,PASS,PASS
+dynamic-aot,12760274,15133122,7,736,767,790,PASS,PASS
+static-aot,14693155,13217426,7,714,775,788,PASS,PASS
+```
+
+TLS evidence from the same probe (default chain validation):
+
+```
+dynamic-hap-probe tls=PASS bytes=577 http_version=1.1 cert_errors=None subject="CN=example.com" issuer="CN=Cloudflare TLS Issuing ECC CA 3, O=SSL Corporation, C=US"
+```
+
+The medians are within ~20 ms; the matrix shows no startup win for dynamic
+OpenSSL and no AOT penalty. The GA decision remains static 3.6.5; dynamic
+app-local stays an opt-in, fork-only servicing mode.
