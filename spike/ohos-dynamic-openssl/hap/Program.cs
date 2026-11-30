@@ -1,7 +1,9 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Net;
 using System.Net.Http;
+using System.Net.Security;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Microsoft.OpenHarmony.Hosting;
@@ -106,10 +108,27 @@ var worker = new Thread(() =>
 
     try
     {
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-        var body = http.GetStringAsync("https://example.com").GetAwaiter().GetResult();
-        tlsStatus = $"TLS: PASS ({body.Length} bytes)";
-        Log($"dynamic-hap-probe tls=PASS bytes={body.Length}");
+        string subject = "unknown";
+        string issuer = "unknown";
+        SslPolicyErrors certErrors = SslPolicyErrors.RemoteCertificateNotAvailable;
+        using var handler = new HttpClientHandler
+        {
+            // Keep default chain validation semantics (return true only when
+            // the platform reports no errors) while capturing the certificate
+            // identity for the evidence log.
+            ServerCertificateCustomValidationCallback = (_, certificate, _, errors) =>
+            {
+                subject = certificate?.Subject ?? "none";
+                issuer = certificate?.Issuer ?? "none";
+                certErrors = errors;
+                return errors == SslPolicyErrors.None;
+            }
+        };
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        using var response = http.GetAsync("https://example.com").GetAwaiter().GetResult();
+        var body = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+        tlsStatus = $"TLS: PASS ({body.Length} B, HTTP/{response.Version}, cert OK)";
+        Log($"dynamic-hap-probe tls=PASS bytes={body.Length} http_version={response.Version} cert_errors={certErrors} subject=\"{subject}\" issuer=\"{issuer}\"");
     }
     catch (Exception ex)
     {

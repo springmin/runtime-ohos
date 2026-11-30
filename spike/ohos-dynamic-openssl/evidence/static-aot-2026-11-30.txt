@@ -1,0 +1,29 @@
+# Static-AOT 3.6.5 baseline evidence (2026-11-30)
+
+Archive: /data/storage/el2/base/tmp/opencode/ohos-aot-static-openssl-3.6.5
+295fd170afa5158dc4ab31360bf09ce662bb7986e1792ef8fa3a44031ced3403  libSystem.Security.Cryptography.Native.OpenSsl.a
+22d3525367f5e78f3bd348bc650cf32b12e0a2650a971073886f87d8eca43533  libssl.a
+44252b7187ab43090940ed42f63fa1393b22dd22e58a2a5f04de0159b1a81377  libcrypto.a
+
+Build info:
+runtime_root=/data/storage/el2/base/tmp/opencode/aot-static-wt
+configuration=Release
+arch=arm64
+openssl_dir=/data/storage/el2/base/tmp/opencode/openssl-ohos-3.6.5
+openssl_include=/data/storage/el2/base/tmp/opencode/openssl-ohos-3.6.5/include
+openssl_lib=/data/storage/el2/base/tmp/opencode/openssl-ohos-3.6.5/lib
+icu_dir=/data/storage/el2/base/tmp/opencode/bun-upgrade-48120/build/ohos-icu/target
+obj_dir=/data/storage/el2/base/tmp/opencode/aot-static-wt/artifacts/obj/native/net11.0-openharmony-aotstatic-arm64
+
+HAPs:
+f765e803ccee228a8dfeb25f506bae7b8dfb3a50ed618bd68c46dfbc7385e882  /data/storage/el2/base/tmp/opencode/spike-dynamic-openssl/spike/ohos-dynamic-openssl/out/static-jit.hap
+4aa61e5c4d0a7d40ba4e694f3edfcad9697c8f5601752fcce6b9a4fc23812c37  /data/storage/el2/base/tmp/opencode/spike-dynamic-openssl/spike/ohos-dynamic-openssl/out/probe.hap
+434d45ff243e6d11b7f855e8d345e0238d19927f4874dc436e4a97ca423256ca  /data/storage/el2/base/tmp/opencode/spike-dynamic-openssl/spike/ohos-dynamic-openssl/out/aot-probe.hap
+2e60db61e75f1547b36dc3089080e168a9d745201e5187d89dec1d7837439c98  /data/storage/el2/base/tmp/opencode/spike-dynamic-openssl/spike/ohos-dynamic-openssl/out/aot-static.hap
+
+Single-run smoke (device before the hdc link dropped):
+label,hap_bytes,libs_uncompressed,runs,start_min_ms,start_median_ms,start_max_ms,rsa,tls
+static-jit,124505570,93383346,1,1243,1243,1243,PASS,PASS
+dynamic-jit,123126006,95847563,1,843,843,843,PASS,PASS
+dynamic-aot,12760274,15133122,1,1113,1113,1113,PASS,PASS
+static-aot,14693155,13217426,1,1755,1755,1755,PASS,PASS

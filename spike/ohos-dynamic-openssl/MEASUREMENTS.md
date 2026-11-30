@@ -14,15 +14,23 @@ packaging and runtime mode.
 | `dynamic-aot` | NativeAOT | runtime-pack dlopen-shim archive linked into `libDynamicHapProbe.so` + app-local `libssl.so.3` / `libcrypto.so.3` |
 | `static-aot` | NativeAOT | direct-call crypto archive + static `libssl.a`/`libcrypto.a` linked into the app ELF (OpenSSL 3.6.5) |
 
+Static-AOT 3.6.5 baseline is now buildable: the direct-call archive was built
+from `feature/openharmony` with ICU headers and the 3.6.5 static libraries
+(`evidence/static-aot-2026-11-30.txt`). A one-run smoke on 2026-11-30 reached
+`managed start`, `RSA: PASS`, and `TLS: PASS` on all four variants; the full
+seven-run median matrix is pending device reconnection.
+
 ## Method
 
 1. Build and sign each HAP (scripts below).
 2. `bm clean -n <bundle> -d/-c`, `aa force-stop`, then install.
-3. `hilog -r`, start, and measure the host wall-clock time until
-   `dynamic-hap-probe managed start` appears in `hilog -x` (200 ms poll
-   granularity; report the median of three cold starts).
+3. `hilog -r`, verify the managed-start line is gone, start, and measure the
+   host monotonic-clock time until `dynamic-hap-probe managed start` appears
+   (200 ms poll; `RUNS=7`, report min/median/max). Filter `hilog` on the
+   device so only matching lines cross `hdc`.
 4. Wait for `rsa=PASS` and `tls=PASS` in the same run; a row only counts if both
-   pass.
+   pass in every run. The TLS probe keeps default chain validation and logs the
+   certificate subject/issuer (for example `CN=example.com`, Cloudflare ECC CA).
 5. HAP size is the signed file size; `libs` is the uncompressed sum of
    `libs/**` entries in the HAP zip.
 
