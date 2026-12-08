@@ -53,11 +53,12 @@ jobs:
 
       - name: Build the test host
         run: |
-          # externals.csproj populates artifacts/bin/testhost (the shared
-          # framework + host RunTests.sh invokes). The subset expansion does
-          # not pull it in for a -projects build, so build it explicitly.
-          ./build.sh -subset libs -projects "$PWD/src/libraries/externals.csproj"
-          ls -la artifacts/bin/testhost || true
+          # libs.pretest builds pretest.proj, whose BuildExternalsProject
+          # target populates artifacts/bin/testhost. Clear the partial copy
+          # first: an earlier up-to-date evaluation skipped the copy targets.
+          rm -rf artifacts/bin/testhost
+          ./build.sh -subset libs.pretest
+          ls -la artifacts/bin/testhost/net11.0-linux-Debug-x64 || true
 
       - name: Build and test System.Net.HttpListener
         run: |
