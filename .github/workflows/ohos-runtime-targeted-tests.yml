@@ -48,14 +48,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libkrb5-dev libssl-dev zlib1g-dev libicu-dev
 
-      - name: Build the shared framework and test host
-        # libs.pretest produces artifacts/bin/testhost (the runner the test
-        # project's RunTests.sh invokes); libs alone does not.
-        run: ./build.sh -subset libs+libs.pretest
+      - name: Build the shared framework
+        run: ./build.sh -subset libs
 
       - name: Build and test System.Net.HttpListener
+        # Do not pass -subset here: -test expands the test subsets, which
+        # build libs.pretest/externals.csproj and create artifacts/bin/testhost
+        # for RunTests.sh.
         run: |
-          ./build.sh -subset libs -test \
+          ./build.sh -test \
             -projects "$PWD/src/libraries/System.Net.HttpListener/tests/System.Net.HttpListener.Tests.csproj"
 
       - name: Upload build/test logs
