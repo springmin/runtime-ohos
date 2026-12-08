@@ -67,8 +67,22 @@ jobs:
           xunit="$(find "$HOME/.nuget/packages/microsoft.dotnet.xunitconsolerunner" -name xunit.console.dll | head -1)"
           [ -n "$xunit" ] || { echo "xunit console runner not found"; exit 1; }
           fx="$(dotnet --list-runtimes | sed -n 's/^Microsoft.NETCore.App \([0-9.]*\) .*/\1/p' | sort -V | tail -1)"
-          echo "testhost runtime: $fx"
-          (cd "$test_dir" && dotnet exec --fx-version "$fx" \
+          built="$test_dir/System.Net.HttpListener.dll"
+          [ -f "$built" ] || built="$(find "$PWD/artifacts/bin/System.Net.HttpListener" -name System.Net.HttpListener.dll | head -1)"
+          [ -f "$built" ] || { echo "built System.Net.HttpListener.dll not found"; exit 1; }
+          echo "testhost runtime: $fx; library under test: $built"
+          # Use a private copy of the host runtime with the source-built
+          # HttpListener in place of the framework assembly.
+          base="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+          host="$PWD/artifacts/host-runtime"
+          rm -rf "$host"
+          mkdir -p "$host/shared/Microsoft.NETCore.App"
+          cp -r "$base/shared/Microsoft.NETCore.App/$fx" "$host/shared/Microsoft.NETCore.App/$fx"
+          cp -f "$built" "$host/shared/Microsoft.NETCore.App/$fx/System.Net.HttpListener.dll"
+          cp -r "$base/host" "$host/host"
+          cp -f "$base/dotnet" "$host/dotnet"
+          chmod +x "$host/dotnet"
+          (cd "$test_dir" && DOTNET_ROOT="$host" "$host/dotnet" exec --fx-version "$fx" \
             --runtimeconfig System.Net.HttpListener.Tests.runtimeconfig.json \
             --depsfile System.Net.HttpListener.Tests.deps.json \
             "$xunit" System.Net.HttpListener.Tests.dll -nologo \
