@@ -67,8 +67,11 @@ jobs:
           xunit="$(find "$HOME/.nuget/packages/microsoft.dotnet.xunitconsolerunner" -name xunit.console.dll | head -1)"
           [ -n "$xunit" ] || { echo "xunit console runner not found"; exit 1; }
           fx="$(dotnet --list-runtimes | sed -n 's/^Microsoft.NETCore.App \([0-9.]*\) .*/\1/p' | sort -V | tail -1)"
-          built="$test_dir/System.Net.HttpListener.dll"
-          [ -f "$built" ] || built="$(find "$PWD/artifacts/bin/System.Net.HttpListener" -name System.Net.HttpListener.dll | head -1)"
+          # The test output and the ref/ folder carry reference assemblies;
+          # use the implementation built for net11.0-unix.
+          built="$PWD/artifacts/bin/System.Net.HttpListener/Debug/net11.0-unix/System.Net.HttpListener.dll"
+          [ -f "$built" ] || built="$(find "$PWD/artifacts/bin/System.Net.HttpListener" \
+            -path '*/ref/*' -prune -o -name System.Net.HttpListener.dll -print | head -1)"
           [ -f "$built" ] || { echo "built System.Net.HttpListener.dll not found"; exit 1; }
           echo "testhost runtime: $fx; library under test: $built"
           # Use a private copy of the host runtime with the source-built
