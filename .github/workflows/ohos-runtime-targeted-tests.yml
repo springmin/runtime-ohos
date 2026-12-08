@@ -48,8 +48,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libkrb5-dev libssl-dev zlib1g-dev libicu-dev
 
-      - name: Build the shared framework
-        run: ./build.sh -subset libs
+      - name: Build the shared framework and test host
+        # libs.pretest produces artifacts/bin/testhost (the runner the test
+        # project's RunTests.sh invokes); libs alone does not.
+        run: ./build.sh -subset libs+libs.pretest
 
       - name: Build and test System.Net.HttpListener
         run: |
