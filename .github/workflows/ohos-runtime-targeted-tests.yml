@@ -51,29 +51,28 @@ jobs:
       - name: Build the shared framework
         run: ./build.sh -subset libs
 
-      - name: Build the test host
+      - name: Build the HttpListener test project
         run: |
-          # libs.pretest builds pretest.proj, whose BuildExternalsProject
-          # target populates artifacts/bin/testhost. Clear the partial copy
-          # first: an earlier up-to-date evaluation skipped the copy targets.
-          rm -rf artifacts/bin/testhost
-          ./build.sh -subset libs.pretest
-          # libs.pretest lays down the shared framework only; the muxer and
-          # host/fxr come from the bootstrap SDK. Copy them in so RunTests.sh
-          # has a complete testhost.
-          TH="$PWD/artifacts/bin/testhost/net11.0-linux-Debug-x64"
-          BOOT="$(dirname "$(readlink -f "$(command -v dotnet)")")"
-          mkdir -p "$TH"
-          rm -rf "$TH/host"
-          cp -f "$BOOT/dotnet" "$TH/dotnet"
-          cp -r "$BOOT/host" "$TH/host"
-          chmod +x "$TH/dotnet"
-          ls -la "$TH" "$TH/host/fxr" || true
-
-      - name: Build and test System.Net.HttpListener
-        run: |
-          ./build.sh -test \
+          ./build.sh -subset libs \
             -projects "$PWD/src/libraries/System.Net.HttpListener/tests/System.Net.HttpListener.Tests.csproj"
+
+      - name: Run the HttpListener tests on the host runtime
+        # The libs-only build has no native runtime/libhostpolicy for a
+        # repo-built testhost. Run the test assembly on the runner's installed
+        # Microsoft.NETCore.App with --fx-version; the HttpListener change is
+        # pure managed code.
+        run: |
+          set -euo pipefail
+          test_dir="$PWD/artifacts/bin/System.Net.HttpListener.Tests/Debug/net11.0-unix"
+          xunit="$(find "$HOME/.nuget/packages/microsoft.dotnet.xunitconsolerunner" -name xunit.console.dll | head -1)"
+          [ -n "$xunit" ] || { echo "xunit console runner not found"; exit 1; }
+          fx="$(dotnet --list-runtimes | sed -n 's/^Microsoft.NETCore.App \([0-9.]*\) .*/\1/p' | sort -V | tail -1)"
+          echo "testhost runtime: $fx"
+          (cd "$test_dir" && dotnet exec --fx-version "$fx" \
+            --runtimeconfig System.Net.HttpListener.Tests.runtimeconfig.json \
+            --depsfile System.Net.HttpListener.Tests.deps.json \
+            "$xunit" System.Net.HttpListener.Tests.dll -nologo \
+            -notrait category=OuterLoop -notrait category=failing)
 
       - name: Upload build/test logs
         if: always()
