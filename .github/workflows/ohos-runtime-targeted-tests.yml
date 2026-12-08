@@ -43,10 +43,14 @@ jobs:
           sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
           df -h /
 
+      - name: Build the shared framework
+        run: ./build.sh -subset libs
+
       - name: Build and test System.Net.HttpListener
         run: |
           ./build.sh -subset libs -test \
-            -projects "$PWD/src/libraries/System.Net.HttpListener/tests/System.Net.HttpListener.Tests.csproj"
+            -projects "$PWD/src/libraries/System.Net.HttpListener/tests/System.Net.HttpListener.Tests.csproj" \
+            /p:TargetFrameworks=net11.0-unix
 
       - name: Upload build/test logs
         if: always()
