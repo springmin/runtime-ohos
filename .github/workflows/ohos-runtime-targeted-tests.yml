@@ -58,7 +58,16 @@ jobs:
           # first: an earlier up-to-date evaluation skipped the copy targets.
           rm -rf artifacts/bin/testhost
           ./build.sh -subset libs.pretest
-          ls -la artifacts/bin/testhost/net11.0-linux-Debug-x64 || true
+          # libs.pretest lays down the shared framework only; the muxer and
+          # host/fxr come from the bootstrap SDK. Copy them in so RunTests.sh
+          # has a complete testhost.
+          TH="$PWD/artifacts/bin/testhost/net11.0-linux-Debug-x64"
+          BOOT="$(dirname "$(command -v dotnet)")"
+          mkdir -p "$TH"
+          cp -f "$BOOT/dotnet" "$TH/dotnet"
+          cp -r "$BOOT/host" "$TH/host"
+          chmod +x "$TH/dotnet"
+          ls -la "$TH" "$TH/host/fxr" || true
 
       - name: Build and test System.Net.HttpListener
         run: |
