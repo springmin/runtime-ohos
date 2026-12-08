@@ -24,7 +24,8 @@
 #include <fcntl.h>
 
 #if defined(__linux__)
-// Also provides SYS_getdents64 for the /proc/self/fd fallback in SetCloexecForAllFdsFallback.
+// Also provides SYS_getdents64 for the /proc/self/fd fallback in SetCloexecForAllFdsFallback
+// and the close_range syscall number on kernels whose libc does not expose it.
 #include <sys/syscall.h>
 #if !defined(HAVE_CLOSE_RANGE)
 #if !defined(__NR_close_range)
@@ -38,7 +39,7 @@
 #  define __NR_close_range 436
 # endif
 #endif // !defined(__NR_close_range)
-#endif // !defined(HAVE_CLOSE_RANGE)
+#endif // !HAVE_CLOSE_RANGE
 #endif // defined(__linux__)
 // OpenHarmony never calls close_range (seccomp SIGSYS), so none of the users of
 // this flag compile there; keep the definition off to avoid -Wunused-macros.
@@ -417,7 +418,7 @@ static void ProbeCloseRange(void)
 }
 #endif
 
-static void RestrictHandleInheritance(int32_t* inheritedFds, int32_t inheritedFdCount)
+static int32_t RestrictHandleInheritance(int32_t* inheritedFds, int32_t inheritedFdCount)
 {
     // FDs 0-2 are stdin/stdout/stderr; this method must be called AFTER the dup2 calls.
     // We always set FD_CLOEXEC rather than closing fds directly. This is critical because
@@ -482,6 +483,8 @@ static void RestrictHandleInheritance(int32_t* inheritedFds, int32_t inheritedFd
             }
         }
     }
+
+    return 0;
 }
 
 // Forward declaration of the internal fork+exec function
@@ -1072,9 +1075,9 @@ static int32_t ForkAndExecProcessInternal(
             }
         }
 
-        if (inheritedFdCount >= 0)
+        if (inheritedFdCount >= 0 && RestrictHandleInheritance(inheritedFds, inheritedFdCount) != 0)
         {
-            RestrictHandleInheritance(inheritedFds, inheritedFdCount);
+            ExitChild(waitForChildToExecPipe[WRITE_END_OF_PIPE], errno);
         }
 
 #if HAVE_PR_SET_PDEATHSIG
