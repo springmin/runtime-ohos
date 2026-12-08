@@ -46,7 +46,7 @@ jobs:
       - name: Build and test System.Net.HttpListener
         run: |
           ./build.sh -subset libs -test \
-            -projects src/libraries/System.Net.HttpListener/tests/System.Net.HttpListener.Tests.csproj
+            -projects "$PWD/src/libraries/System.Net.HttpListener/tests/System.Net.HttpListener.Tests.csproj"
 
       - name: Upload build/test logs
         if: always()
