@@ -8,7 +8,9 @@
     <MinorVersion>0</MinorVersion>
     <PatchVersion>1</PatchVersion>
     <!-- The .NET product branding version -->
-    <ProductVersion>$(MajorVersion).$(MinorVersion).$(PatchVersion)</ProductVersion>
+    <!-- The CI preflight reads this as a literal; the sed-based band check
+         cannot expand MSBuild properties. Keep it pinned to the product version. -->
+    <ProductVersion>11.0.1</ProductVersion>
     <PackageVersionNet10>10.0.0</PackageVersionNet10>
     <PackageVersionNet9>9.0.$([MSBuild]::Add($([System.Version]::Parse('$(PackageVersionNet10)').Build),12))</PackageVersionNet9>
     <PackageVersionNet8>8.0.$([MSBuild]::Add($([System.Version]::Parse('$(PackageVersionNet9)').Build),11))</PackageVersionNet8>
