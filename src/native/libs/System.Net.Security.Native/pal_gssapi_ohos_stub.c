@@ -8,11 +8,12 @@
 // HTTP keep using OpenSSL; only Negotiate/GSSAPI reports "not supported".
 
 #include <stdint.h>
+#include "pal_compiler.h"
 
 #define OHOS_GSS_FAILURE 1u
 
 #define OHOS_GSS_STUB(name) \
-    uint32_t name(void) { return OHOS_GSS_FAILURE; }
+    PALEXPORT uint32_t name(void) { return OHOS_GSS_FAILURE; }
 
 OHOS_GSS_STUB(NetSecurityNative_AcceptSecContext)
 OHOS_GSS_STUB(NetSecurityNative_AcquireAcceptorCred)
@@ -37,4 +38,4 @@ OHOS_GSS_STUB(NetSecurityNative_VerifyMic)
 
 // Managed code uses this as a capability probe; false means NTLM is absent,
 // which is the truthful answer for the OHOS sysroot.
-uint32_t NetSecurityNative_IsNtlmInstalled(void) { return 0; }
+PALEXPORT uint32_t NetSecurityNative_IsNtlmInstalled(void) { return 0; }
