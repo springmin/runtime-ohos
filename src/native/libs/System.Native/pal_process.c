@@ -24,7 +24,7 @@
 #include <fcntl.h>
 
 #if defined(__linux__)
-// Also provides SYS_getdents64 for the /proc/self/fd fallback in SetCloexecForAllFdsFallback.
+// Also provides SYS_getdents64 for the /proc/self/fd fallback in RestrictHandleInheritance.
 #include <sys/syscall.h>
 #if !defined(HAVE_CLOSE_RANGE)
 #if !defined(__NR_close_range)
@@ -275,8 +275,8 @@ struct SetCloexecProcDirent
     char d_name[1];
 };
 
-// Returns false when the listing could not be read completely, so the caller can fall back to
-// the rlimit scan.
+// Returns false when the listing could not be read completely; the caller then reports
+// ENOTSUP instead of scanning the whole rlimit range.
 static bool SetCloexecForOpenFdsProc(void)
 {
     int dirFd;
@@ -348,76 +348,18 @@ static bool SetCloexecForOpenFdsProc(void)
 }
 #endif
 
-// Used when OS-specific bulk methods (close_range, fdwalk) are unavailable or fail.
-// Always sets FD_CLOEXEC rather than closing fds directly. Closing fds directly would close
-// waitForChildToExecPipe[WRITE_END_OF_PIPE] (which has O_CLOEXEC), making it impossible to
-// report exec() failures back to the parent when execve() fails after RestrictHandleInheritance.
-static void SetCloexecForAllFdsFallback(void)
-{
-#if defined(__linux__) && defined(SYS_getdents64)
-    // Touch only the descriptors that are actually open when the kernel exposes them.
-    if (SetCloexecForOpenFdsProc())
-    {
-        return;
-    }
-#endif
-    struct rlimit rl;
-    int maxFd;
-    if (getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY)
-    {
-        maxFd = (int)rl.rlim_cur;
-    }
-    else
-    {
-        maxFd = (int)sysconf(_SC_OPEN_MAX);
-        if (maxFd <= 0)
-        {
-            maxFd = 65536; // reasonable upper bound
-        }
-    }
-
-    // Fallback: iterate over all file descriptors and set FD_CLOEXEC on each open one >= 3.
-    for (int fd = 3; fd < maxFd; fd++)
-    {
-        int flags = fcntl(fd, F_GETFD);
-        if (flags == -1)
-        {
-            continue; // fd not open
-        }
-
-        if ((flags & FD_CLOEXEC) == 0)
-        {
-            fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
-        }
-    }
-}
-
-#if !defined(TARGET_OPENHARMONY) && (HAVE_CLOSE_RANGE || defined(__NR_close_range))
-// The close_range availability answer is probed once per process, in the parent, and cached;
-// the fork child sees the cached value, so a kernel or policy that refuses the syscall costs
-// one failed call for the lifetime of the process instead of one per spawn.
-// -1 = not probed yet, 0 = unavailable, 1 = available.
-static volatile int s_closeRangeAvailable = -1;
-
-// Probing with descriptor UINT_MAX is side-effect free: CLOSE_RANGE_CLOEXEC on a descriptor
-// that is not open only asks the kernel whether the syscall is supported. The probe must not
-// run on OpenHarmony (see RestrictHandleInheritance) because its seccomp policy raises SIGSYS.
-static void ProbeCloseRange(void)
-{
-    if (s_closeRangeAvailable >= 0)
-    {
-        return;
-    }
-#if HAVE_CLOSE_RANGE
-    int rc = close_range(UINT_MAX, UINT_MAX, CLOSE_RANGE_CLOEXEC);
-#else
-    int rc = (int)syscall(__NR_close_range, UINT_MAX, UINT_MAX, CLOSE_RANGE_CLOEXEC);
-#endif
-    s_closeRangeAvailable = rc == 0 ? 1 : 0;
-}
-#endif
-
-static void RestrictHandleInheritance(int32_t* inheritedFds, int32_t inheritedFdCount)
+// Returns 0 on success, or -1 (with errno set to ENOTSUP) if this platform/kernel doesn't provide
+// a performant native way (close_range()/fdwalk()) to restrict which fds a child process inherits.
+//
+// We intentionally do NOT fall back to manually scanning every possible fd via fcntl() in that
+// case: without close_range()/fdwalk(), there is no reliable way to learn only the fds that are
+// actually open, so such a scan would need to cover the entire valid fd range (up to INT_MAX) to
+// be correct -- something that has been measured to take multiple minutes of CPU time per
+// Process.Start call. That's not an acceptable cost, so we report failure instead and let the
+// managed layer surface a clear, actionable error. OpenHarmony is the exception: its seccomp
+// policy blocks close_range(), but /proc/self/fd reliably lists the open descriptors, so the
+// OHOS branch below sets FD_CLOEXEC only on those.
+static int32_t RestrictHandleInheritance(int32_t* inheritedFds, int32_t inheritedFdCount)
 {
     // FDs 0-2 are stdin/stdout/stderr; this method must be called AFTER the dup2 calls.
     // We always set FD_CLOEXEC rather than closing fds directly. This is critical because
@@ -425,49 +367,30 @@ static void RestrictHandleInheritance(int32_t* inheritedFds, int32_t inheritedFd
     // until execve() is called so that exec failures can be reported back to the parent.
     // Using closefrom() or close_range() with flag 0 (direct close) would destroy this pipe.
 
-#if HAVE_CLOSE_RANGE && !defined(TARGET_OPENHARMONY)
+    int result;
+#if defined(TARGET_OPENHARMONY) && defined(__linux__) && defined(SYS_getdents64)
+    // close_range is blocked by the OHOS seccomp policy. /proc/self/fd is safe to read in the
+    // forked child (getdents64 into a stack buffer) and only touches open descriptors.
+    result = SetCloexecForOpenFdsProc() ? 0 : -1;
+#elif HAVE_CLOSE_RANGE
     // On systems where close_range() is available as a function (FreeBSD 12.2+, Linux glibc >= 2.34).
-    // TARGET_OPENHARMONY: the OpenHarmony seccomp policy traps close_range (SIGSYS);
-    // use the fallback until the syscall is allowed.
-    bool restricted = false;
-    if (s_closeRangeAvailable != 0)
-    {
-        restricted = close_range(3, UINT_MAX, CLOSE_RANGE_CLOEXEC) == 0;
-        if (!restricted)
-        {
-            s_closeRangeAvailable = 0;   // remember for the next spawn
-        }
-    }
-    if (!restricted)
-    {
-        SetCloexecForAllFdsFallback();
-    }
-#elif defined(__NR_close_range) && !defined(TARGET_OPENHARMONY)
+    result = close_range(3, UINT_MAX, CLOSE_RANGE_CLOEXEC);
+#elif defined(__NR_close_range)
     // On Linux with older glibc that doesn't expose close_range() as a function,
     // use the raw syscall number if the kernel supports it (kernel >= 5.9).
-    // TARGET_OPENHARMONY: same seccomp restriction as above; use the fallback.
-    bool restricted = false;
-    if (s_closeRangeAvailable != 0)
-    {
-        restricted = syscall(__NR_close_range, 3, UINT_MAX, CLOSE_RANGE_CLOEXEC) == 0;
-        if (!restricted)
-        {
-            s_closeRangeAvailable = 0;   // remember for the next spawn
-        }
-    }
-    if (!restricted)
-    {
-        SetCloexecForAllFdsFallback();
-    }
+    result = (int)syscall(__NR_close_range, 3, UINT_MAX, CLOSE_RANGE_CLOEXEC);
 #elif HAVE_FDWALK
     // On Illumos/Solaris, use fdwalk() to set FD_CLOEXEC on all open fds >= 3.
-    if (fdwalk(SetCloexecForFd, NULL) != 0)
-    {
-        SetCloexecForAllFdsFallback();
-    }
+    result = fdwalk(SetCloexecForFd, NULL);
 #else
-    SetCloexecForAllFdsFallback();
+    result = -1;
 #endif
+
+    if (result != 0)
+    {
+        errno = ENOTSUP;
+        return -1;
+    }
 
     // Remove CLOEXEC from user-provided inherited file descriptors so they survive execve.
     for (int i = 0; i < inheritedFdCount; i++)
@@ -482,6 +405,8 @@ static void RestrictHandleInheritance(int32_t* inheritedFds, int32_t inheritedFd
             }
         }
     }
+
+    return 0;
 }
 
 // Forward declaration of the internal fork+exec function
@@ -932,16 +857,6 @@ static int32_t ForkAndExecProcessInternal(
     (void)! SystemNative_Pipe(waitForChildToExecPipe, PAL_O_CLOEXEC);
 #endif
 
-#if !defined(TARGET_OPENHARMONY) && (HAVE_CLOSE_RANGE || defined(__NR_close_range))
-    if (inheritedFdCount >= 0)
-    {
-        // One-time probe in the parent: the fork child only reads the cached answer instead of
-        // paying a failed close_range call on every spawn. Never probed on OpenHarmony, where
-        // the syscall raises SIGSYS.
-        ProbeCloseRange();
-    }
-#endif
-
     // The fork child must not be signalled until it calls exec(): our signal handlers do not
     // handle being raised in the child process correctly
     sigfillset(&signal_set);
@@ -1072,9 +987,9 @@ static int32_t ForkAndExecProcessInternal(
             }
         }
 
-        if (inheritedFdCount >= 0)
+        if (inheritedFdCount >= 0 && RestrictHandleInheritance(inheritedFds, inheritedFdCount) != 0)
         {
-            RestrictHandleInheritance(inheritedFds, inheritedFdCount);
+            ExitChild(waitForChildToExecPipe[WRITE_END_OF_PIPE], errno);
         }
 
 #if HAVE_PR_SET_PDEATHSIG
