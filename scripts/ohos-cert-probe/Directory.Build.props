@@ -1,0 +1,2 @@
+<!-- Standalone probe: do not inherit the runtime repo Arcade build. -->
+<Project />

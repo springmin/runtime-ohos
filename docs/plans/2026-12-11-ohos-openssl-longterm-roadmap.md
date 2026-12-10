@@ -70,6 +70,12 @@ sign/verify and random generation, but not X.509 chain validation, ASN.1/BIO/
 EVP, PKCS#7/CMS/OCSP or TLS. A provider can cover the **primitives** while
 keeping OpenSSL for X.509 and TLS; it cannot replace OpenSSL wholesale today.
 
+**Feasibility evidence (2026-12-11):** the NetworkKit NDK
+`libnet_ssl.so` is app-facing and callable from .NET. A probe validated a
+self-signed cert (`rc=0`) and the real `api.github.com` chain with hostname
+(`rc=0 sorted=3`); the raw TLS socket is still ArkTS-only. See
+`2026-12-11-ohos-x509-tls-kit-feasibility.md`.
+
 **Spike scope (4-6 weeks):**
 
 1. Enumerate the OHOS NDK crypto surface available to a HAP and to a
@@ -105,9 +111,11 @@ disappear in the first phase.
    security policy and CVE runbook.
 2. **On trigger:** revive the dynamic app-local bounded design only if a
    runtime-only OpenSSL fix/pin is required; ship as an opt-in mode first.
-3. **Next 12.0 cycle:** run the OH_Crypto primitive-provider spike; keep
-   OpenSSL for X.509/TLS. If the spike passes, make the provider the default
-   for primitives and keep OpenSSL as the fallback.
+3. **Next 12.0 cycle:** implement the native X.509 backend
+   (`OH_NetStack_CreateAndVerifySortedCertChain`) and the OH_Crypto primitive
+   provider as an optional mode; keep OpenSSL for TLS/ASN.1. The X.509 part is
+   already proven feasible; see
+   `2026-12-11-ohos-x509-tls-kit-feasibility.md`.
 4. **Official-support decision:** if the project moves from best-effort fork
    to official support, present the upstream reviewers with the dynamic or
    OH_Crypto plan; static-only is not an acceptable official answer.
@@ -117,6 +125,9 @@ disappear in the first phase.
 - **Dynamic:** a device CI job runs RSA/TLS + crypto matrix with app-local
   libs; a CVE can be fixed by replacing the app-local library without an SDK
   rebuild; binary size and startup regressions are within 5%.
+- **Native X.509:** the chain backend passes the X.509 matrix (valid, expired,
+  untrusted, revoked, hostname mismatch) on API 20/26 with the same
+  `X509ChainStatus` mapping.
 - **OH_Crypto:** the provider passes the crypto matrix (excluding X.509/TLS),
   error mapping is compatible, and the OpenSSL fallback is selected
   automatically when the platform API is unavailable.
