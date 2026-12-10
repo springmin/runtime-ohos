@@ -4,6 +4,13 @@ Status: **frozen**。GA 继续使用 static OpenSSL 3.6.5 shim；dynamic app-loc
 OpenSSL 只保留为 fork-only、opt-in 的 servicing/portability 候选，不进入默认
 打包路径，也不提交上游。
 
+> **2026-12-10 update:** OpenSSL 3.6 is now EOL (2026-11-01); 3.5.10 is the
+> current LTS. The consolidated security review, static/dynamic history and
+> version decision are in
+> [`2026-12-10-ohos-openssl-security-decision.md`](2026-12-10-ohos-openssl-security-decision.md).
+> The 11.0.2 target is OpenSSL 3.5.10 LTS + ICU 75.1, subject to the parallel
+> crypto and device validation listed there.
+
 ## 结论
 
 - **不改变 GA 默认**：SDK/runtime/workload 继续携带并链接 static OpenSSL
