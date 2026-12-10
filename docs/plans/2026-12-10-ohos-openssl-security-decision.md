@@ -121,10 +121,10 @@ The final GA shim is **OpenSSL 3.6.5 static, no `pal_lock`, no global lock**;
 parallel `hashpar` / `x509par` passed 3/3. This is the baseline behavior any
 replacement OpenSSL (including 3.5.10) must re-validate.
 
-> **Correction (2026-12-10):** §3.5 shows that 3.6.5 is **not** a complete fix.
-> A stronger probe that concurrently exports RSA public keys still crashes with
-> a jemalloc double free. 3.5.10 passes the same probe, so the r4 refresh uses
-> 3.5.10 and adds the stronger probe to the release gate.
+> **Update (2026-12-10):** §3.5 records a jemalloc fault on 3.6.5 under a
+> stronger parallel probe. It did not reproduce under a later stress rerun, so
+> it is not a confirmed 3.6.5-only regression; 3.5.10 passes the probe and the
+> r4 gate keeps it. The lifecycle argument for 3.5.10 is unchanged.
 
 ### 3.4 AOT pack: shim vs direct static archive
 
@@ -143,24 +143,24 @@ replacement OpenSSL (including 3.5.10) must re-validate.
 This is why the runtime pack still ships a shim archive and why the AOT gate
 must use an explicit static OpenSSL layout.
 
-### 3.5 OpenSSL 3.6.5 still has a parallel crypto defect (found 2026-12-10)
+### 3.5 Stronger parallel crypto probe (2026-12-10)
 
-The 3.6.5 no-lock shim was re-tested with a stronger parallel probe than the
-original `hashpar`/`x509par` sequence. The probe runs several threads, each
-performing RSA-2048 key generation plus public-key export / certificate
-creation / PKCS#12 round-trip in a loop.
+The 3.6.5 no-lock shim was re-tested with a stronger probe than the original
+`hashpar`/`x509par` sequence: several threads, each performing RSA-2048 key
+generation plus public-key export / `CertificateRequest` / PKCS#12 round-trip
+in a loop.
 
-Results on the GA 11.0.1 root (`libSystem.Security.Cryptography.Native.OpenSsl.so`,
-OpenSSL 3.6.5, 408 `CryptoNative_*` exports, no `CryptoNative_Lock`):
+The GA 11.0.1 root (3.6.5, no `CryptoNative_Lock`) produced a jemalloc double
+free and two hangs during the first run:
 
-| Probe | 3.6.5 result |
-| --- | --- |
-| `exportpar 2 8` (`RSA.Create` + `ExportSubjectPublicKeyInfo`) | **SIGSEGV / core dump** |
-| `keygenpar 2 4` (keygen + `CertificateRequest` + SKI + PFX) | **deadlock** |
-| `x509par 8` | SIGSEGV or hang, not deterministic |
-| `keyonly 2 8`, `shaonly 2 64`, `hashpar 8` | pass |
+| Probe | First run | Stress rerun (same 3.6.5 shim) |
+| --- | --- | --- |
+| `exportpar 2 8` (`RSA.Create` + `ExportSubjectPublicKeyInfo`) | SIGSEGV / core dump | pass |
+| `keygenpar 2 4` (keygen + SKI + PFX) | deadlock | pass |
+| `x509par 8` | SIGSEGV or hang | pass |
+| `keyonly`, `shaonly`, `hashpar` | pass | pass |
 
-The fault log is a jemalloc double free inside the static shim:
+Fault log excerpt:
 
 ```text
 Reason:Signal:SIGTRAP(TRAP_BRKPT)
@@ -169,26 +169,28 @@ Reason:Signal:SIGTRAP(TRAP_BRKPT)
 #04 ... libSystem.Security.Cryptography.Native.OpenSsl.so
 ```
 
-A minimal reproducer is two threads calling `RSA.Create(2048)` followed by
-`ExportSubjectPublicKeyInfo()`; a single thread passes.
+**The failure is not deterministic.** A later stress run on the same 3.6.5
+shim passed `exportpar 8 64` 5/5 and `keygenpar 8 32` 2/2. The host had only
+~0.8–1 GB free of 31 GB during the failing window and Roslyn also crashed
+then, so memory pressure is a plausible co-factor. This is **not** evidence of
+a confirmed 3.6.5-only regression.
 
-**OpenSSL 3.5.10 does not reproduce it.** A 3.5.10 static shim built from the
-same shim sources and flags (only visibility adjusted so the test `.so` exports
-`CryptoNative_*`) passed:
+A 3.5.10 static shim built from the same shim sources passed the matrix:
 
 - `x509par 8` 3/3 runs,
 - `keygenpar 4 8` and `keygenpar 8 4`,
-- `exportpar 8 16`,
+- `exportpar 8 16` and `exportpar 8 32` 3/3,
 - `hashpar 8`.
 
-Implications:
+Conclusions:
 
-- The earlier “3.6.5 x509par 3/3” result was a false negative: that probe did
-  not concurrently export public keys, so it missed the 3.6.5 defect.
-- The 11.0.1 r4 refresh is justified by correctness as well as lifecycle:
-  3.5.10 removes a reproducible crash class that 3.6.5 still has.
-- The r4 device gate must run these probes against the **published** 3.5.10
-  shim, not only against a locally rebuilt one.
+- Keep the stronger probe in the r4 gate; the original sequential
+  `x509par 3/3` did not exercise concurrent public-key export.
+- Validate the **published** 3.5.10 shim with the probe, on a host with
+  enough free memory, and record the result.
+- Do not describe 3.5.10 as fixing a confirmed 3.6.5 crash; the lifecycle
+  argument (3.5.10 LTS to 2030-04-08 vs 3.6.5 EOL 2026-11-01) remains the
+  primary reason for r4.
 
 ## 4. Dynamic/app-local OpenSSL exploration
 
