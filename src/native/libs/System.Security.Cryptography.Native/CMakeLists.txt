@@ -40,11 +40,11 @@ if (CLR_CMAKE_TARGET_OPENBSD AND FEATURE_DISTRO_AGNOSTIC_SSL)
     endif()
 endif()
 
-if (CLR_CMAKE_TARGET_OPENHARMONY)
+if (CLR_CMAKE_TARGET_OPENHARMONY AND NOT OHOS_AOT_STATIC_OPENSSL)
     # The OpenHarmony loader cannot dlopen an app-local OpenSSL, so the shared
     # shim links OpenSSL statically. The AOT static archive keeps the dlopen
-    # shim because ilc does not link libcrypto. Other platforms keep their
-    # existing OpenSSL configuration.
+    # shim because ilc does not link libcrypto; -aotstaticopenssl sets
+    # OHOS_AOT_STATIC_OPENSSL and opts the archive into direct OpenSSL calls.
     set(FEATURE_DISTRO_AGNOSTIC_SSL OFF)
     set(FEATURE_DISTRO_AGNOSTIC_SSL_STATIC ON)
     add_definitions(-DTARGET_OPENHARMONY)
