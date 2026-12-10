@@ -141,3 +141,5 @@ disappear in the first phase.
 - Do not ship an unsigned or unpinned app-local OpenSSL.
 - Do not claim OH_Crypto replaces X.509/TLS until the platform exposes those
   APIs.
+
+Raw TLS NDK proposal: `2026-12-11-ohos-raw-tls-ndk-proposal.md`.

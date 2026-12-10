@@ -127,9 +127,10 @@ full OpenSSL replacement.
    size and error mapping.
 3. **HTTP workloads:** evaluate B (`libnet_http` handler) and
    `libnet_websocket` for WebSocket; do not claim `SslStream` coverage.
-4. **Raw TLS:** only C (HAP bridge) is possible today. Ask the platform for a
-   raw TLS NDK (client session: CA, client cert, SNI, ALPN, hostname
-   verification) before attempting a transparent `SslStream`.
+4. **Raw TLS:** only C (HAP bridge) is possible today. A client-only raw TLS
+   NDK is feasible to implement upstream (the netstack `TLSSocket` already has
+   the TLS client); the API design and review are the long pole. See
+   [`2026-12-11-ohos-raw-tls-ndk-proposal.md`](2026-12-11-ohos-raw-tls-ndk-proposal.md).
 5. Do not remove OpenSSL from the static SDK until TLS/ASN.1/PKCS#7 have a
    native or bridged replacement.
 
