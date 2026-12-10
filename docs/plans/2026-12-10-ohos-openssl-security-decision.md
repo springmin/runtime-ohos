@@ -236,6 +236,11 @@ Do not present 3.3.1 as the final image version.
 
 ### 6.2 11.0.2
 
+**Validation status (2026-12-10):** a full 11.0.1 build from
+`test/ohos-11.0.1-openssl-3.5.10` (OpenSSL 3.5.10, ICU 75.1, toolchain guard
+minimum 3.5.10) succeeded in `sdk-ohos` run `48534020093`. Device gates are the
+remaining step; do not publish 3.5.10 assets before they pass.
+
 - Change `OPENSSL_VERSION/OPENSSL_SHA256` to 3.5.10 and keep ICU 75.1.
 - Rebuild runtime/ASP.NET Core/SDK/AOT/workload with 3.5.10.
 - Run the device matrix with additional **parallel crypto** probes:
