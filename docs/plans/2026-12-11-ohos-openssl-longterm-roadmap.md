@@ -1,0 +1,132 @@
+# OpenSSL long-term security roadmap: static, dynamic app-local, OH_Crypto
+
+**Date:** 2026-12-11
+**Status:** roadmap; no product change. The 11.0.x line stays static 3.5.10
+LTS with the CVE runbook until a trigger below is met.
+**Related:** `2026-12-10-ohos-openssl-security-decision.md`,
+`2026-11-30-ohos-dynamic-openssl-decision.md`,
+`2026-11-03-openssl-ohos-support.md`,
+`sdk-ohos/docs/ohos-security-policy.md`,
+`sdk-ohos/docs/ohos-openssl-cve-runbook.md`.
+
+## 1. Problem
+
+The 11.0.x crypto shim links OpenSSL statically
+(`libSystem.Security.Cryptography.Native.OpenSsl.so` has only `libc.so` in
+`NEEDED`). Consequences:
+
+- Every OpenSSL CVE requires rebuilding and republishing runtime/SDK/workload.
+- Static linking is redistribution; LICENSE/NOTICE and export obligations
+  apply.
+- Upstream review (`dotnet/runtime#136194`) considers static OpenSSL in an
+  official SDK a security problem, while acknowledging that OpenHarmony has no
+  app-facing system `libssl` and needs a self-contained answer.
+
+The 3.5.10 LTS + `OPENSSL_PIC` build fixed the lifecycle and the parallel
+crypto defect. It did not fix the static-redistribution problem.
+
+## 2. Options
+
+### A. Static OpenSSL (current)
+
+- One SDK-owned component; best device compatibility; already validated
+  (crypto 18/18, TLS, MTP, JIT, AOT + HTTP/3).
+- CVE response = full `-rN` rebuild (see the runbook).
+- No per-app OpenSSL pinning.
+
+### B. Dynamic app-local OpenSSL
+
+The 2026-11-30 spike built three variants and measured seven cold starts:
+
+| Variant | HAP bytes | Start median | RSA | TLS |
+| --- | ---: | ---: | --- | --- |
+| static JIT | 124,505,570 | 771 ms | 7/7 | 7/7 |
+| dynamic JIT | 123,126,006 | 755 ms | 7/7 | 7/7 |
+| dynamic AOT | 12,760,274 | 767 ms | 7/7 | 7/7 |
+| static AOT | 14,693,155 | 775 ms | 7/7 | 7/7 |
+
+Findings: no meaningful startup benefit (~20 ms median); the dynamic JIT HAP
+saves only 1.38 MB compressed while the unpacked libs are 2.46 MB larger;
+the app must ship and sign `libssl.so.3`, `libcrypto.so.3` and a dynamic shim,
+and own the CVE/ABI lifecycle. The spike is frozen.
+
+**When to reopen:** a concrete requirement to fix or pin OpenSSL without
+shipping a new SDK, or a decision to offer per-app OpenSSL versions.
+
+**Bounded design if reopened:**
+
+1. `OpenHarmonyOpenSslMode=static|app-local`, default static.
+2. Fixed libssl/libcrypto version + SHA256, SONAME/RUNPATH checks, no mixed
+   static shim; both libraries resolved from the app library directory.
+3. Runtime `OPENSSL_version` + RSA/TLS self-check, fail closed.
+4. Separate device CI job; GA gates stay static.
+5. CVE runbook, LICENSE/NOTICE and ABI compatibility policy.
+6. Keep it fork-only; do not submit as the upstream default.
+
+### C. OH_Crypto-backed `System.Security.Cryptography`
+
+OH_Crypto/HUKS exposes hashing, HMAC, symmetric encryption, RSA/ECDSA
+sign/verify and random generation, but not X.509 chain validation, ASN.1/BIO/
+EVP, PKCS#7/CMS/OCSP or TLS. A provider can cover the **primitives** while
+keeping OpenSSL for X.509 and TLS; it cannot replace OpenSSL wholesale today.
+
+**Spike scope (4-6 weeks):**
+
+1. Enumerate the OHOS NDK crypto surface available to a HAP and to a
+   shell-launched `dotnet exec` (availability differs).
+2. Implement a thin `System.Security.Cryptography` provider for SHA-2/HMAC,
+   AES-GCM/CBC, RSA/ECDSA sign/verify and RNG; keep OpenSSL for X.509/TLS.
+3. Measure: startup, throughput vs OpenSSL, binary size, error mapping
+   (`CryptographicException`), FIPS/HSM behavior.
+4. Fail closed at startup if the provider cannot initialize; keep a
+   `UseOpenSsl` fallback.
+5. Deliver a go/no-go with a coverage matrix and a maintenance estimate.
+
+**Why it is attractive:** removes OpenSSL from the most common crypto paths,
+reduces the CVE rebuild surface, and aligns with the platform. **Why it is not
+a drop-in:** X.509/TLS still require OpenSSL, so the static shim does not
+disappear in the first phase.
+
+## 3. Decision matrix
+
+| Criterion | A static | B dynamic app-local | C OH_Crypto + OpenSSL |
+| --- | --- | --- | --- |
+| Security response without SDK rebuild | no | **yes** | partial (primitives only) |
+| Device compatibility | **best** | good (signed libs) | good (API/version dependent) |
+| App binary size | baseline | +2.5 MB unpacked | smaller for primitives |
+| Startup | baseline | no gain measured | TBD |
+| Maintenance | SDK rebuild per CVE | app + SDK CVE ownership | two backends |
+| Upstream acceptability | **problem** | fork-only | plausible long-term |
+| Effort | lowest | medium | high |
+
+## 4. Recommended sequence
+
+1. **Now (done):** static 3.5.10 LTS, PIC-safe build, parallel crypto gate,
+   security policy and CVE runbook.
+2. **On trigger:** revive the dynamic app-local bounded design only if a
+   runtime-only OpenSSL fix/pin is required; ship as an opt-in mode first.
+3. **Next 12.0 cycle:** run the OH_Crypto primitive-provider spike; keep
+   OpenSSL for X.509/TLS. If the spike passes, make the provider the default
+   for primitives and keep OpenSSL as the fallback.
+4. **Official-support decision:** if the project moves from best-effort fork
+   to official support, present the upstream reviewers with the dynamic or
+   OH_Crypto plan; static-only is not an acceptable official answer.
+
+## 5. Exit criteria
+
+- **Dynamic:** a device CI job runs RSA/TLS + crypto matrix with app-local
+  libs; a CVE can be fixed by replacing the app-local library without an SDK
+  rebuild; binary size and startup regressions are within 5%.
+- **OH_Crypto:** the provider passes the crypto matrix (excluding X.509/TLS),
+  error mapping is compatible, and the OpenSSL fallback is selected
+  automatically when the platform API is unavailable.
+- **Static:** every CVE follows the runbook within the policy SLA, and the
+  release record names the OpenSSL advisory.
+
+## 6. Non-goals
+
+- Do not switch the 11.0.x default away from static without a full device
+  matrix and a maintainer decision.
+- Do not ship an unsigned or unpinned app-local OpenSSL.
+- Do not claim OH_Crypto replaces X.509/TLS until the platform exposes those
+  APIs.

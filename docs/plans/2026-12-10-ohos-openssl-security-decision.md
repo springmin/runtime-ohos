@@ -328,3 +328,6 @@ dynamic or OH_Crypto path is productized.
   `2026-11-30-ohos-dynamic-openssl-decision.md`.
 - SDK security history: `sdk-ohos/docs/ohos-maui-ga-freeze.md`,
   `sdk-ohos/docs/ohos-ci-container-builds.md`.
+- Follow-ups: `2026-12-11-ohos-openssl-longterm-roadmap.md`,
+  `sdk-ohos/docs/ohos-security-policy.md`,
+  `sdk-ohos/docs/ohos-openssl-cve-runbook.md`.
