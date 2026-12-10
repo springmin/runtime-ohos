@@ -121,11 +121,11 @@ The final GA shim is **OpenSSL 3.6.5 static, no `pal_lock`, no global lock**;
 parallel `hashpar` / `x509par` passed 3/3. This is the baseline behavior any
 replacement OpenSSL (including 3.5.10) must re-validate.
 
-> **Update (2026-12-10):** §3.5 shows the lock-free path is not safe under
-> parallel RSA public-key export on the published shim (both 3.6.5 and 3.5.10).
-> The r4 candidate was withdrawn and r5 restores the OpenHarmony-only
-> recursive mutex (`pal_lock.c`), which passes the probe 9/9. The lifecycle
-> argument for 3.5.10 is unchanged.
+> **Update (2026-12-10):** §3.5 found the real cause: the `no-shared` OpenSSL
+> build omits `OPENSSL_PIC`, so the static shim corrupted the heap under
+> parallel RSA keygen/export. The r8 build uses a `shared` OpenSSL and links
+> the static archives; the shim stays lock-free and passes the probe 18/18.
+> The lifecycle argument for 3.5.10 is unchanged.
 
 ### 3.4 AOT pack: shim vs direct static archive
 
@@ -144,36 +144,39 @@ replacement OpenSSL (including 3.5.10) must re-validate.
 This is why the runtime pack still ships a shim archive and why the AOT gate
 must use an explicit static OpenSSL layout.
 
-### 3.5 Parallel crypto lock is mandatory (2026-12-10)
+### 3.5 Parallel crypto root cause: OPENSSL_PIC (2026-12-10)
 
-A stronger probe than the original `hashpar`/`x509par` sequence exposed a real
-defect in the lock-free static shim: two threads doing `RSA.Create(2048)` plus
-`ExportSubjectPublicKeyInfo()` (or `CertificateRequest` + SKI + PKCS#12)
-double-free inside jemalloc or deadlock.
+A stronger probe than the original `hashpar`/`x509par` sequence exposed
+jemalloc double frees and hangs when two threads run `RSA.Create(2048)` plus
+`ExportSubjectPublicKeyInfo()`. The lock attempts (r4-r7) were withdrawn; the
+root cause was the **OpenSSL build configuration**, not the shim:
 
-Sequence:
+- `ohos-ci-env.sh` built OpenSSL with `no-shared`. OpenSSL only defines
+  `OPENSSL_PIC` for a shared build.
+- The static `libcrypto.a` from a `no-shared` build is not PIC-safe in the
+  static shim; parallel RSA keygen/export corrupts the heap
+  (`je_arena_dalloc_small`).
+- Building OpenSSL with `shared` (which defines `OPENSSL_PIC`) and linking
+  the **static** `libssl.a`/`libcrypto.a` from that build fixes it.
 
-1. The 11.0.1 GA root (3.6.5, no lock) produced a jemalloc double free and two
-   hangs on the first run; a later stress rerun passed, so that first result was
-   recorded as non-deterministic.
-2. The r4 candidate (3.5.10, still no lock) was then tested with the **published**
-   shim. `exportpar 2 8` hung or crashed in 6/6 runs (3 hangs, 1 SIGSEGV, 2
-   timeouts), and the fault log again showed
-   `je_arena_dalloc_small` inside `libSystem.Security.Cryptography.Native.OpenSsl.so`.
-3. Rebuilding the same shim with the OpenHarmony-only recursive mutex
-   (`pal_lock.c`, `#if defined(TARGET_OPENHARMONY)`, EVP/RSA/X509 entry points)
-   and running the identical probe passed 9/9:
-   `exportpar 2 8` 3/3, `exportpar 8 8` 2/2, `keygenpar 2 4` 2/2,
-   `x509par 8` 2/2.
+Measured on the published-style shim (each row: 3 runs):
 
-Conclusion: the lock-free shim is not safe for parallel crypto on OpenHarmony.
-The lock is not a 3.6.5-specific workaround; it is required for the static
-11.0.x shim. The r4 assets were withdrawn and the r5 refresh restored the lock
-in `runtime-ohos` `release/ohos-11.0.1` (`eaf537b45ad`).
+| OpenSSL build | `exportpar 2 8` | `keygenpar 2 4` | `x509par 8` |
+| --- | --- | --- | --- |
+| `no-shared` | 0-1/3 | 0/3 | 0/3 |
+| `shared` + static archives | **3/3** | **3/3** | **3/3** |
+| 3.6.5 GA (shared) | 5/5 | 5/5 | 5/5 |
 
-Release gate: the published shim must export `CryptoNative_Lock` and pass
-`exportpar 2 8` (3/3) plus `x509par 8` before publishing. The direct NativeAOT
-archive must be built from the same lock-enabled sources.
+The r8 refresh therefore:
+- reverts the crypto-lock commits (`runtime-ohos release/ohos-11.0.1` back at
+  the GA source `1cebbe47bab`);
+- builds OpenSSL with `shared no-tests -fPIC` and links the static archives;
+- keeps the lock-free shim.
+
+Release gate: the published shim must pass `exportpar 2 8` 3/3,
+`exportpar 8 8` 2/2, `keygenpar 2 4` 2/2 and `x509par 8` 2/2, twice
+(18/18), before publishing. The NativeAOT archive uses the same shared-build
+static libraries.
 
 ## 4. Dynamic/app-local OpenSSL exploration
 
