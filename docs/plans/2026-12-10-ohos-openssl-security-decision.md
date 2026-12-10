@@ -121,10 +121,11 @@ The final GA shim is **OpenSSL 3.6.5 static, no `pal_lock`, no global lock**;
 parallel `hashpar` / `x509par` passed 3/3. This is the baseline behavior any
 replacement OpenSSL (including 3.5.10) must re-validate.
 
-> **Update (2026-12-10):** §3.5 records a jemalloc fault on 3.6.5 under a
-> stronger parallel probe. It did not reproduce under a later stress rerun, so
-> it is not a confirmed 3.6.5-only regression; 3.5.10 passes the probe and the
-> r4 gate keeps it. The lifecycle argument for 3.5.10 is unchanged.
+> **Update (2026-12-10):** §3.5 shows the lock-free path is not safe under
+> parallel RSA public-key export on the published shim (both 3.6.5 and 3.5.10).
+> The r4 candidate was withdrawn and r5 restores the OpenHarmony-only
+> recursive mutex (`pal_lock.c`), which passes the probe 9/9. The lifecycle
+> argument for 3.5.10 is unchanged.
 
 ### 3.4 AOT pack: shim vs direct static archive
 
@@ -143,54 +144,36 @@ replacement OpenSSL (including 3.5.10) must re-validate.
 This is why the runtime pack still ships a shim archive and why the AOT gate
 must use an explicit static OpenSSL layout.
 
-### 3.5 Stronger parallel crypto probe (2026-12-10)
+### 3.5 Parallel crypto lock is mandatory (2026-12-10)
 
-The 3.6.5 no-lock shim was re-tested with a stronger probe than the original
-`hashpar`/`x509par` sequence: several threads, each performing RSA-2048 key
-generation plus public-key export / `CertificateRequest` / PKCS#12 round-trip
-in a loop.
+A stronger probe than the original `hashpar`/`x509par` sequence exposed a real
+defect in the lock-free static shim: two threads doing `RSA.Create(2048)` plus
+`ExportSubjectPublicKeyInfo()` (or `CertificateRequest` + SKI + PKCS#12)
+double-free inside jemalloc or deadlock.
 
-The GA 11.0.1 root (3.6.5, no `CryptoNative_Lock`) produced a jemalloc double
-free and two hangs during the first run:
+Sequence:
 
-| Probe | First run | Stress rerun (same 3.6.5 shim) |
-| --- | --- | --- |
-| `exportpar 2 8` (`RSA.Create` + `ExportSubjectPublicKeyInfo`) | SIGSEGV / core dump | pass |
-| `keygenpar 2 4` (keygen + SKI + PFX) | deadlock | pass |
-| `x509par 8` | SIGSEGV or hang | pass |
-| `keyonly`, `shaonly`, `hashpar` | pass | pass |
+1. The 11.0.1 GA root (3.6.5, no lock) produced a jemalloc double free and two
+   hangs on the first run; a later stress rerun passed, so that first result was
+   recorded as non-deterministic.
+2. The r4 candidate (3.5.10, still no lock) was then tested with the **published**
+   shim. `exportpar 2 8` hung or crashed in 6/6 runs (3 hangs, 1 SIGSEGV, 2
+   timeouts), and the fault log again showed
+   `je_arena_dalloc_small` inside `libSystem.Security.Cryptography.Native.OpenSsl.so`.
+3. Rebuilding the same shim with the OpenHarmony-only recursive mutex
+   (`pal_lock.c`, `#if defined(TARGET_OPENHARMONY)`, EVP/RSA/X509 entry points)
+   and running the identical probe passed 9/9:
+   `exportpar 2 8` 3/3, `exportpar 8 8` 2/2, `keygenpar 2 4` 2/2,
+   `x509par 8` 2/2.
 
-Fault log excerpt:
+Conclusion: the lock-free shim is not safe for parallel crypto on OpenHarmony.
+The lock is not a 3.6.5-specific workaround; it is required for the static
+11.0.x shim. The r4 assets were withdrawn and the r5 refresh restored the lock
+in `runtime-ohos` `release/ohos-11.0.1` (`eaf537b45ad`).
 
-```text
-Reason:Signal:SIGTRAP(TRAP_BRKPT)
-#00 ... ld-musl-aarch64.so.1(je_arena_dalloc_small)
-#01 ... ld-musl-aarch64.so.1(je_arena_ralloc)
-#04 ... libSystem.Security.Cryptography.Native.OpenSsl.so
-```
-
-**The failure is not deterministic.** A later stress run on the same 3.6.5
-shim passed `exportpar 8 64` 5/5 and `keygenpar 8 32` 2/2. The host had only
-~0.8–1 GB free of 31 GB during the failing window and Roslyn also crashed
-then, so memory pressure is a plausible co-factor. This is **not** evidence of
-a confirmed 3.6.5-only regression.
-
-A 3.5.10 static shim built from the same shim sources passed the matrix:
-
-- `x509par 8` 3/3 runs,
-- `keygenpar 4 8` and `keygenpar 8 4`,
-- `exportpar 8 16` and `exportpar 8 32` 3/3,
-- `hashpar 8`.
-
-Conclusions:
-
-- Keep the stronger probe in the r4 gate; the original sequential
-  `x509par 3/3` did not exercise concurrent public-key export.
-- Validate the **published** 3.5.10 shim with the probe, on a host with
-  enough free memory, and record the result.
-- Do not describe 3.5.10 as fixing a confirmed 3.6.5 crash; the lifecycle
-  argument (3.5.10 LTS to 2030-04-08 vs 3.6.5 EOL 2026-11-01) remains the
-  primary reason for r4.
+Release gate: the published shim must export `CryptoNative_Lock` and pass
+`exportpar 2 8` (3/3) plus `x509par 8` before publishing. The direct NativeAOT
+archive must be built from the same lock-enabled sources.
 
 ## 4. Dynamic/app-local OpenSSL exploration
 
