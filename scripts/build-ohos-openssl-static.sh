@@ -7,16 +7,16 @@
 #
 # Usage:
 #   build-ohos-openssl-static.sh \
-#     --version 3.6.5 \
+#     --version 3.5.10 \
 #     --out-dir /path/to/openssl-static \
-#     [--source-tarball openssl-3.6.5.tar.gz] \
+#     [--source-tarball openssl-3.5.10.tar.gz] \
 #     [--ndk /path/to/ohos-sdk] [--jobs N]
 #
 # The source is downloaded from the upstream OpenSSL release when
 # --source-tarball is omitted. --ndk defaults to OHOS_NDK_HOME / OHOS_SDK_ROOT.
 set -euo pipefail
 
-VERSION=3.6.5
+VERSION=3.5.10
 OUT_DIR=""
 SOURCE_TARBALL=""
 NDK="${OHOS_NDK_HOME:-${OHOS_SDK_ROOT:-}}"
@@ -68,14 +68,20 @@ if [ -z "$TARBALL" ]; then
 fi
 [ -f "$TARBALL" ] || { echo "error: source tarball not found: $TARBALL" >&2; exit 1; }
 
-if [ "$VERSION" = "3.6.5" ]; then
-    EXPECTED="a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb397df98"
+case "$VERSION" in
+    3.5.10) EXPECTED="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03" ;;
+    3.6.5)  EXPECTED="a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb397df98" ;;
+    *)      EXPECTED="" ;;
+esac
+if [ -n "$EXPECTED" ]; then
     GOT="$(sha256sum "$TARBALL" | cut -d' ' -f1)"
     [ "$GOT" = "$EXPECTED" ] || {
         echo "error: OpenSSL $VERSION sha256 mismatch: $GOT (expected $EXPECTED)" >&2
         exit 1
     }
     echo "== source sha256 OK"
+else
+    echo "WARN: no pinned sha256 for OpenSSL $VERSION; verify the source tarball" >&2
 fi
 
 echo "== extracting $TARBALL"
@@ -93,9 +99,11 @@ ln -sf "$LLVM/llvm-nm"       "$WORK/wrap/$TRIP-nm"
 echo "== configuring OpenSSL $VERSION for $TRIP"
 (
     cd "$SRC"
+    # OpenSSL only defines OPENSSL_PIC for a shared build; no-shared omits it
+    # and the static archive corrupts the heap under parallel RSA keygen.
     PATH="$WORK/wrap:$LLVM:$PATH" perl Configure linux-aarch64 \
-        no-shared no-tests -fPIC \
-        --prefix="$OUT_DIR" --cross-compile-prefix="$TRIP-" -static
+        shared no-tests -fPIC \
+        --prefix="$OUT_DIR" --cross-compile-prefix="$TRIP-"
     echo "== building with $JOBS jobs"
     PATH="$WORK/wrap:$LLVM:$PATH" make -j"$JOBS"
     PATH="$WORK/wrap:$LLVM:$PATH" make install_sw

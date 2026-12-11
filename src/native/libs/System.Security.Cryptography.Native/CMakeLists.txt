@@ -87,11 +87,16 @@ set(NATIVECRYPTO_SOURCES
     pal_ocsp.c
     pal_pkcs7.c
     pal_ssl.c
+    pal_tls.c
     pal_x509.c
     pal_x509_name.c
     pal_x509_root.c
     pal_x509ext.c
 )
+
+if (CLR_CMAKE_TARGET_OPENHARMONY)
+    list(APPEND NATIVECRYPTO_SOURCES ohos_x509.c)
+endif()
 
 if (LOCAL_BUILD)
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)

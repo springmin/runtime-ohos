@@ -13,6 +13,10 @@
 
 #include "openssl.h"
 
+#if defined(TARGET_OPENHARMONY)
+#include "ohos_x509.h"
+#endif
+
 #ifndef NAME_MAX
 #error "NAME_MAX is not defined"
 #endif
@@ -284,6 +288,35 @@ int32_t CryptoNative_X509StoreCtxInit(X509_STORE_CTX* ctx, X509_STORE* store, X5
 int32_t CryptoNative_X509VerifyCert(X509_STORE_CTX* ctx)
 {
     ERR_clear_error();
+
+#if defined(TARGET_OPENHARMONY)
+    // Opt-in platform trust backend. It only handles a leaf plus one trust
+    // anchor in the store; every other shape falls through to OpenSSL.
+    int32_t handled = 0;
+    int32_t result = OhosX509_TryVerify(ctx, &handled);
+    if (handled)
+    {
+        // Build the OpenSSL chain in both directions so the managed
+        // X509Chain can enumerate it. The platform result stays authoritative.
+        int32_t platformError = X509_STORE_CTX_get_error(ctx);
+        (void)X509_verify_cert(ctx);
+
+        if (result != 0)
+        {
+            // OpenSSL may reject a self-signed custom root that the platform
+            // accepted; restore success.
+            X509_STORE_CTX_set_error(ctx, X509_V_OK);
+            ERR_clear_error();
+        }
+        else
+        {
+            X509_STORE_CTX_set_error(ctx, platformError);
+        }
+
+        return result;
+    }
+#endif
+
     return X509_verify_cert(ctx);
 }
 
