@@ -19,7 +19,8 @@ as a separate axis. Consequences for this plan:
 - The test matrix runs on API 20 only for now; API 26 is a later validation
   axis, not a current gate.
 - The raw TLS NDK work is independent of 7.0 and still follows the upstream
-  proposal.
+  proposal. Sequencing across API 20/23/26:
+  [`2026-12-11-ohos-platform-tls-x509-minimal-openssl-sequencing.md`](2026-12-11-ohos-platform-tls-x509-minimal-openssl-sequencing.md).
 
 ## 1. Target architecture
 

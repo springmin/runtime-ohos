@@ -177,3 +177,6 @@ Runtime-local TLS PAL before the platform NDK:
 
 Host raw-TLS diagnosis (shell vs app-facing):
 [`2026-12-11-ohos-raw-tls-host-diagnosis.md`](2026-12-11-ohos-raw-tls-host-diagnosis.md).
+
+Sequencing across API 20/23/26 and what "minimal OpenSSL" can remove:
+[`2026-12-11-ohos-platform-tls-x509-minimal-openssl-sequencing.md`](2026-12-11-ohos-platform-tls-x509-minimal-openssl-sequencing.md).
