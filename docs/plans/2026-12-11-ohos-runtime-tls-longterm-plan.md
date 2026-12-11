@@ -241,3 +241,5 @@ optional and can be deferred.
 
 Dynamic app-local switch conditions:
 [`2026-12-11-ohos-dynamic-openssl-switch-conditions.md`](2026-12-11-ohos-dynamic-openssl-switch-conditions.md).
+Static vs app-local comparison and dual-support design:
+[`2026-12-11-ohos-static-vs-applocal-dual-support.md`](2026-12-11-ohos-static-vs-applocal-dual-support.md).

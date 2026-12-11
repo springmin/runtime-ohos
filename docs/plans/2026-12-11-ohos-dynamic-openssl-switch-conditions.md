@@ -131,3 +131,6 @@ it the default.
 3. Phase 3: TLS matrix + CVE drill + device matrix (2–3 weeks).
 4. Phase 4: ship opt-in; two green cycles; then decide on default.
 5. Keep the static build and rollback path for at least one cycle.
+
+Dual-support design (static + app-local, and what cannot be combined):
+[`2026-12-11-ohos-static-vs-applocal-dual-support.md`](2026-12-11-ohos-static-vs-applocal-dual-support.md).
