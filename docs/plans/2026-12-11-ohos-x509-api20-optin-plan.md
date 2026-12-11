@@ -1,11 +1,5 @@
 # Native X.509 opt-in on API 20 (`OH_NetStack_CertVerification`)
 
-
-> **Status (2026-12-11):** the X.509/PAL implementation was moved to
-> `release/ohos-11.0.2` (runtime) and `release/ohos-11.0.102` (SDK). This
-> branch keeps only the 3.5.10/PIC security baseline; the feature work is
-> archived at tag `archive/ohos-12.0-x509-pal-20261211`.
-
 **Date:** 2026-12-11
 **Scope:** OpenHarmony 6.0 / API 20; opt-in only, default stays OpenSSL.
 **Related:** `2026-12-11-ohos-x509-tls-kit-feasibility.md`,
