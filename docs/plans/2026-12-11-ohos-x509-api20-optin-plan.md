@@ -129,3 +129,33 @@ Report the multi-cert crash to OpenHarmony netstack: `CertVerification` should
 reject a blob with more than one certificate with a defined error, not
 `SIGSEGV`. The API 26 sorted-chain call takes an array and is the correct
 multi-level entry point.
+
+## 9. Implementation status (2026-12-11)
+
+Implemented in `src/native/libs/System.Security.Cryptography.Native/ohos_x509.c`:
+
+- `DOTNET_OPENHARMONY_X509_BACKEND=ohos` (default OpenSSL).
+- One PEM certificate per blob; the multi-cert crash is never reachable.
+- Trust anchor selected from `X509_STORE` only, with no untrusted
+  intermediates; multiple anchors or a non-CA candidate fall back.
+- `libnet_ssl.so` is resolved from the NDK namespace and its `dladdr` path must
+  start with `/system/`.
+- Definitive platform errors (expired, not-yet-valid, revoked, invalid CA,
+  signature) map to `X509_V_ERR_*`; issuer/untrusted/decode failures fall back.
+- The OpenSSL chain is built after the platform decision so `X509Chain` can
+  enumerate it.
+
+Matrix result on the API 26 device (built shim, `CustomRootTrust`):
+
+| Case | OpenSSL | OH backend |
+| --- | --- | --- |
+| self-signed + itself | ok=True | ok=True (OH rc=0) |
+| leaf + direct root | ok=True | ok=True (OH rc=0) |
+| leaf + wrong root | ok=False PartialChain | fallback, same |
+| expired | ok=False NotTimeValid | OH 2305010, same |
+| not yet valid | ok=False NotTimeValid | OH 2305009, same |
+| three-level chain + intermediate | ok=True | fallback, same |
+| TLS 1.3 `api.github.com` | n/a | auth=True, TLS 1.3 |
+
+Not handled by design: public multi-level chains (API 20 cannot build them),
+custom verification times, CRL/OCSP policy flags, and multiple trust anchors.
