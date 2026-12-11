@@ -70,6 +70,10 @@ Interpretation:
 - The basic `CertVerification` API verifies a certificate whose issuer is the
   supplied CA (or the system preset store); it does not build a multi-level
   chain by itself.
+- It also crashes (SIGSEGV) when the blob contains more than one certificate.
+  Pass exactly one certificate per blob; never concatenate a chain. The API 20
+  opt-in is therefore limited to self-signed/direct-root certificates; see
+  [`2026-12-11-ohos-x509-api20-optin-plan.md`](2026-12-11-ohos-x509-api20-optin-plan.md).
 - The API 26 sorted-chain call **does** validate a real public chain and the
   hostname, returning the sorted chain. This is a usable X.509 chain backend.
 - Error codes distinguish not-yet-valid, expired, revoked, invalid CA and

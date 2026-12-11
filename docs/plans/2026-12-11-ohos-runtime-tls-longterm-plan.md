@@ -68,8 +68,11 @@ Properties:
 
 - In the crypto shim, replace the `X509_verify_cert` path with
   `OH_NetStack_CertVerification` (API 11+) on the current API 20 target,
-  fallback to OpenSSL. The `OH_NetStack_CreateAndVerifySortedCertChain`
-  (API 26) backend is part of the deferred 7.0 axis.
+  fallback to OpenSSL. API 20 is limited to self-signed/direct-root (a
+  multi-cert blob crashes; public chains are not built); public chains fall
+  back to OpenSSL. The `OH_NetStack_CreateAndVerifySortedCertChain` (API 26)
+  backend is part of the deferred 7.0 axis. See
+  [`2026-12-11-ohos-x509-api20-optin-plan.md`](2026-12-11-ohos-x509-api20-optin-plan.md).
 - Keep OpenSSL for parsing/ASN.1.
 - Exit:
   - X.509 matrix passes (valid, expired, not-yet-valid, untrusted, revoked,
