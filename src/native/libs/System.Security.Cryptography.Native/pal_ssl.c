@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 #include "pal_ssl.h"
+#include "pal_tls.h"
 #include "pal_bio.h"
 #include "openssl.h"
 #include "pal_evp_pkey.h"
@@ -215,7 +216,7 @@ SSL_CTX* CryptoNative_SslCtxCreate(const SSL_METHOD* method)
         return NULL;
     }
 
-    SSL_CTX* ctx = SSL_CTX_new(method);
+    SSL_CTX* ctx = PalTlsContextCreate(method);
 
     if (ctx != NULL)
     {
@@ -317,7 +318,7 @@ void CryptoNative_SslCtxSetProtocolOptions(SSL_CTX* ctx, SslProtocols protocols)
 SSL* CryptoNative_SslCreate(SSL_CTX* ctx)
 {
     ERR_clear_error();
-    SSL* ret = SSL_new(ctx);
+    SSL* ret = PalTlsCreate(ctx);
 
     if (ret != NULL)
     {
@@ -340,18 +341,12 @@ int32_t CryptoNative_SslGetError(SSL* ssl, int32_t ret)
 
 void CryptoNative_SslDestroy(SSL* ssl)
 {
-    if (ssl)
-    {
-        SSL_free(ssl);
-    }
+    PalTlsDestroy(ssl);
 }
 
 void CryptoNative_SslCtxDestroy(SSL_CTX* ctx)
 {
-    if (ctx)
-    {
-        SSL_CTX_free(ctx);
-    }
+    PalTlsContextDestroy(ctx);
 }
 
 void CryptoNative_SslSetConnectState(SSL* ssl)
@@ -401,7 +396,7 @@ int32_t CryptoNative_SslWrite(SSL* ssl, const void* buf, int32_t num, int32_t* e
 {
     ERR_clear_error();
 
-    int32_t result = SSL_write(ssl, buf, num);
+    int32_t result = PalTlsWrite(ssl, buf, num);
 
     // Capture errno before SSL_get_error so a failing send() inside the BIO stays
     // diagnosable; on SSL_ERROR_SYSCALL errno is the caller's primary diagnostic.
@@ -424,7 +419,7 @@ int32_t CryptoNative_SslRead(SSL* ssl, void* buf, int32_t num, int32_t* error)
 {
     ERR_clear_error();
 
-    int32_t result = SSL_read(ssl, buf, num);
+    int32_t result = PalTlsRead(ssl, buf, num);
 
     // See CryptoNative_SslWrite: preserve errno across SSL_get_error.
     int savedErrno = errno;
@@ -494,7 +489,7 @@ int32_t CryptoNative_IsSslRenegotiatePending(SSL* ssl)
 int32_t CryptoNative_SslShutdown(SSL* ssl)
 {
     ERR_clear_error();
-    return SSL_shutdown(ssl);
+    return PalTlsShutdown(ssl);
 }
 
 void CryptoNative_SslSetBio(SSL* ssl, BIO* rbio, BIO* wbio)
