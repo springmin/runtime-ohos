@@ -143,3 +143,8 @@ disappear in the first phase.
   APIs.
 
 Raw TLS NDK proposal: `2026-12-11-ohos-raw-tls-ndk-proposal.md`.
+
+## 7. Runtime-local TLS plan
+
+The runtime-local `PalTls_*` phases, test matrix and exit criteria are in
+[`2026-12-11-ohos-runtime-tls-longterm-plan.md`](2026-12-11-ohos-runtime-tls-longterm-plan.md).

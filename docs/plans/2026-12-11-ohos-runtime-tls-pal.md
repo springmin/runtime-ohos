@@ -114,3 +114,9 @@ the platform API landing.
 This is the same conclusion as
 `2026-12-11-ohos-raw-tls-ndk-proposal.md`: the runtime can own the interface,
 but the OpenHarmony-native TLS implementation belongs in the platform NDK.
+
+## 7. Long-term plan and tests
+
+The phased plan (PAL, native X.509, optional OH Crypto primitives, OH TLS
+backend, default switch) and the complete test matrix are in
+[`2026-12-11-ohos-runtime-tls-longterm-plan.md`](2026-12-11-ohos-runtime-tls-longterm-plan.md).
