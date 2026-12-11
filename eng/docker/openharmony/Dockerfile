@@ -7,7 +7,7 @@ FROM ubuntu:24.04 AS builder
 ARG DEBIAN_FRONTEND=noninteractive
 ARG OHOS_SDK_URL=https://repo.huaweicloud.com/openharmony/os/6.0-Release/ohos-sdk-windows_linux-public.tar.gz
 ARG OHOS_SDK_SHA=a315834ac133625efc912bd078f3e2b2550868d04aef1b5aa4f9679c8b3c9d8e
-ARG OPENSSL_VERSION=3.3.1
+ARG OPENSSL_VERSION=3.5.10
 ARG ICU_VERSION=75.1
 
 RUN apt-get update \

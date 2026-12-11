@@ -6,8 +6,8 @@ set -euo pipefail
 
 OHOS_SDK_URL="${OHOS_SDK_URL:-https://repo.huaweicloud.com/openharmony/os/6.0-Release/ohos-sdk-windows_linux-public.tar.gz}"
 OHOS_SDK_SHA="${OHOS_SDK_SHA:-a315834ac133625efc912bd078f3e2b2550868d04aef1b5aa4f9679c8b3c9d8e}"
-OPENSSL_VERSION="${OPENSSL_VERSION:-3.3.1}"
-OPENSSL_SHA256="${OPENSSL_SHA256:-777cd596284c883375a2a7a11bf5d2786fc5413255efab20c50d6ffe6d020b7e}"
+OPENSSL_VERSION="${OPENSSL_VERSION:-3.5.10}"
+OPENSSL_SHA256="${OPENSSL_SHA256:-809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03}"
 ICU_VERSION="${ICU_VERSION:-75.1}"
 ICU_SHA256="${ICU_SHA256:-cb968df3e4d2e87e8b11c49a5d01c787bd13b9545280fc6642f826527618caef}"
 
@@ -59,7 +59,7 @@ cd "$WORK/openssl-$OPENSSL_VERSION"
 ./Configure linux-aarch64 \
     --cross-compile-prefix="$TOOLCHAIN/aarch64-linux-ohos-" \
     --prefix="$ASSETS/openssl" --openssldir="$ASSETS/openssl/ssl" --libdir=lib \
-    no-shared no-tests no-async no-apps -fPIC
+    shared no-tests no-async no-apps -fPIC
 make -j"$(nproc)"
 make install_sw
 
