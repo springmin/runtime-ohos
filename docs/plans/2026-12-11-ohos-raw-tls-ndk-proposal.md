@@ -8,6 +8,15 @@ OpenSSL-backed TLS client used by the ArkTS `TLSSocket`; the work is a C API
 wrapper, tests and API review, not a new TLS stack. The long pole is the
 OpenHarmony API/SIG review, not the code.
 
+## 0. Alternative: ArkTS TLSSocket HAP bridge
+
+A companion HAP can expose ArkTS `TLSSocket` over loopback and a shell
+`dotnet exec` can use it through a custom stream/handler or a fork-only native
+`SslStream` shim. It is functionally possible but adds a proxy hop, a HAP
+lifecycle dependency, token authentication and client-key handling; it is a
+transitional tool, not the GA backend. See
+[`2026-12-11-ohos-arkts-tls-hap-bridge.md`](2026-12-11-ohos-arkts-tls-hap-bridge.md).
+
 ## 1. What exists today
 
 `openharmony/communication_netstack` (Apache-2.0):

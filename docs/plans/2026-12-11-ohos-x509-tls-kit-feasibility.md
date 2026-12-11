@@ -108,6 +108,9 @@ product-level handler, not a runtime-wide TLS backend.
 
 ### C. ArkTS bridge
 
+Details: [`2026-12-11-ohos-arkts-tls-hap-bridge.md`](2026-12-11-ohos-arkts-tls-hap-bridge.md).
+
+
 A NAPI/ArkTS bridge to `TLSSocket` and `X509CertChain` gives raw TLS and full
 certificate APIs, but only inside a HAP host. A shell-launched `dotnet exec`
 cannot use it. It is viable for HAP-only apps, not for the runtime.
