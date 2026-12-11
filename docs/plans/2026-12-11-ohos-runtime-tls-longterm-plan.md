@@ -239,6 +239,9 @@ optional and can be deferred.
 - **G4 (phase 5):** remove OpenSSL TLS only after two green release cycles;
   keep the fallback build documented.
 
+12.0 gap checklist (what is not done yet):
+[`2026-12-11-ohos-12.0-gap-checklist.md`](2026-12-11-ohos-12.0-gap-checklist.md).
+
 Dynamic app-local switch conditions:
 [`2026-12-11-ohos-dynamic-openssl-switch-conditions.md`](2026-12-11-ohos-dynamic-openssl-switch-conditions.md).
 Static vs app-local comparison and dual-support design:
