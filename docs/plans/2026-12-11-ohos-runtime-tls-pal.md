@@ -120,16 +120,3 @@ but the OpenHarmony-native TLS implementation belongs in the platform NDK.
 The phased plan (PAL, native X.509, optional OH Crypto primitives, OH TLS
 backend, default switch) and the complete test matrix are in
 [`2026-12-11-ohos-runtime-tls-longterm-plan.md`](2026-12-11-ohos-runtime-tls-longterm-plan.md).
-
-## 6. Implementation status (2026-12-11)
-
-`pal_tls.c` / `pal_tls.h` add the runtime-internal seam and `pal_ssl.c` now
-uses it for the core lifecycle and I/O:
-
-- `PalTlsContextCreate` / `PalTlsContextDestroy` (`SSL_CTX_new/free`)
-- `PalTlsCreate` / `PalTlsDestroy` (`SSL_new/free`)
-- `PalTlsRead` / `PalTlsWrite` / `PalTlsShutdown`
-
-The managed ABI still passes `SSL_CTX*`/`SSL*`, so this is a seam, not yet a
-swappable backend. The next step is an opaque-handle refactor of
-`SystemNative_SslStream*`; until then the only backend is OpenSSL.

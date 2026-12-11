@@ -87,7 +87,6 @@ set(NATIVECRYPTO_SOURCES
     pal_ocsp.c
     pal_pkcs7.c
     pal_ssl.c
-    pal_tls.c
     pal_x509.c
     pal_x509_name.c
     pal_x509_root.c
