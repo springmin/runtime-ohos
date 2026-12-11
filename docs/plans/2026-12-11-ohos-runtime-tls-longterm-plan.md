@@ -235,3 +235,6 @@ optional and can be deferred.
 - **G3 (phase 4):** TLS matrix, shell/HAP, mTLS, interop, performance pass.
 - **G4 (phase 5):** remove OpenSSL TLS only after two green release cycles;
   keep the fallback build documented.
+
+Dynamic app-local switch conditions:
+[`2026-12-11-ohos-dynamic-openssl-switch-conditions.md`](2026-12-11-ohos-dynamic-openssl-switch-conditions.md).

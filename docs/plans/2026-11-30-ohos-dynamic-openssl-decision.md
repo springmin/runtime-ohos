@@ -57,6 +57,11 @@ OpenSSL 只保留为 fork-only、opt-in 的 servicing/portability 候选，不�
 - static 3.6.5 已经由 r3 SDK/workload 门禁、真实 AOT HAP、设备门禁验证；
   dynamic 不改变这个结论。
 
+## 切换条件
+
+The concrete trigger/technical/security/validation gates are in
+[`2026-12-11-ohos-dynamic-openssl-switch-conditions.md`](2026-12-11-ohos-dynamic-openssl-switch-conditions.md).
+
 ## 何时重新评估
 
 只有出现具体需求才重新开启，例如客户要求在不发 SDK 的情况下修复 OpenSSL
