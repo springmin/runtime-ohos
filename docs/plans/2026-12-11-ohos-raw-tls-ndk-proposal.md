@@ -22,6 +22,11 @@ API 20. The 7.0 / API 26 line is deferred and will be handled separately after
 the port; the raw TLS NDK proposal is independent of 7.0 and targets the next
 upstream release.
 
+Host diagnosis: the host has no app-facing raw TLS NDK; a shell process can
+load the host OpenSSL 3.0.12 (`/usr/lib/libssl.so.3`, `ext_cmd_lib`) and the
+platformsdk inner OpenSSL, but neither is a supported app API. See
+[`2026-12-11-ohos-raw-tls-host-diagnosis.md`](2026-12-11-ohos-raw-tls-host-diagnosis.md).
+
 ## 1. What exists today
 
 `openharmony/communication_netstack` (Apache-2.0):
