@@ -6,20 +6,14 @@ endif()
 
 add_compile_options(-Wno-incompatible-pointer-types-discards-qualifiers)
 
+include(${CMAKE_CURRENT_LIST_DIR}/extra_libs.cmake)
+
 set(NATIVE_LIBS_EXTRA)
-if (CLR_CMAKE_TARGET_OPENHARMONY)
-    # No krb5/gssapi headers in the OHOS sysroot; link-time stubs keep the
-    # NetSecurityNative_* P/Invokes resolvable for NativeAOT.
-    set(NATIVEGSS_SOURCES
-        pal_gssapi_ohos_stub.c
-    )
-else()
-    include(${CMAKE_CURRENT_LIST_DIR}/extra_libs.cmake)
-    append_extra_security_libs(NATIVE_LIBS_EXTRA)
-    set(NATIVEGSS_SOURCES
-        pal_gssapi.c
-    )
-endif()
+append_extra_security_libs(NATIVE_LIBS_EXTRA)
+
+set(NATIVEGSS_SOURCES
+    pal_gssapi.c
+)
 
 if (GEN_SHARED_LIB)
     add_library(System.Net.Security.Native
@@ -29,9 +23,7 @@ if (GEN_SHARED_LIB)
     )
 endif()
 
-# entrypoints.c includes pal_gssapi.h, which needs the krb5/gssapi headers
-# absent on OHOS; the stub exports every entry point directly instead.
-if (NOT GEN_SHARED_LIB AND NOT CLR_CMAKE_TARGET_APPLE_MOBILE AND NOT CLR_CMAKE_TARGET_ANDROID AND NOT CLR_CMAKE_TARGET_BROWSER AND NOT CLR_CMAKE_TARGET_WASI AND NOT CLR_CMAKE_TARGET_OPENHARMONY)
+if (NOT GEN_SHARED_LIB AND NOT CLR_CMAKE_TARGET_APPLE_MOBILE AND NOT CLR_CMAKE_TARGET_ANDROID AND NOT CLR_CMAKE_TARGET_BROWSER AND NOT CLR_CMAKE_TARGET_WASI)
     set(NATIVEGSS_SOURCES ${NATIVEGSS_SOURCES} entrypoints.c)
 endif()
 
