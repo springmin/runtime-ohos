@@ -137,13 +137,17 @@ Costs:
    dry run; the dynamic trigger is not met.
 2. **Build the PAL** (`PalTls_*` + static backend) now; it is the prerequisite
    for both and does not change behavior.
-3. **12.0:** support both at the build/pack level, **static default**,
-   app-local opt-in only after the G1–G9 gates in
-   `2026-12-11-ohos-dynamic-openssl-switch-conditions.md`.
+3. **12.0:** ship **static only** as the release backend, with the `PalTls_*`
+   boundary in place. Do **not** dual-ship app-local: the measured benefit is
+   zero, the trigger is not met, and a second backend doubles the LTS support
+   surface for no user-visible gain. Keep app-local as a build-flag prototype;
+   ship it only if a trigger in
+   `2026-12-11-ohos-dynamic-openssl-switch-conditions.md` is confirmed before
+   RC, otherwise defer to a later major.
 4. **Never** run static + dynamic OpenSSL in one process; choose one at
    startup. Do not silently fall back from app-local to static.
-5. Ship the app-local pack as a separate, explicit variant (or a workload
-   option), not as an extra file in the default SDK.
+5. If app-local is ever shipped, ship it as a separate, explicit variant (or a
+   workload option), not as an extra file in the default SDK.
 
 ## 6. Exit criteria for dual support
 
@@ -153,3 +157,53 @@ Costs:
 - CVE drill on app-local (replace libs without SDK rebuild).
 - Performance/size within budget; docs and CVE ownership clear.
 - Default selection remains static; app-local is opt-in.
+
+## 7. Why static is the better .NET 12 release plan
+
+.NET 12 is an LTS release. Every shipped backend is a support commitment for
+the whole LTS window, so the question is not "can we build both" but "do we
+want to own both for three years".
+
+| Criterion | Static only | Static + app-local |
+| --- | --- | --- |
+| User-visible benefit | baseline | none measured |
+| Startup / memory | baseline | ~20 ms median difference, no memory gain |
+| Support surface (3 years) | 1 shim, 1 matrix | 2 shims, 2 matrices, 2 AOT recipes |
+| Signing / store review | unchanged | extra signed libs + policy risk |
+| CVE ownership | SDK team, runbook | split; most apps will not update libs |
+| Mixed-mode risk | none | must be tested and rejected |
+| Already validated | JIT, AOT, HAP, shell | loader/self-check/mixed mode are new |
+
+Reasons to pick static for 12.0:
+
+1. **No measured benefit.** The 2026-11-30 spike showed no startup or memory
+   win; the HAP is 1.38 MB smaller compressed but 2.46 MB larger unpacked.
+2. **LTS cost.** A second backend must be validated and supported for the full
+   .NET 12 lifetime, including every servicing release and CVE.
+3. **CVE decoupling is not a 12.0 requirement.** No no-SDK CVE, no customer
+   pinning requirement, no official-support requirement has been confirmed.
+4. **Static is the mature path.** JIT, NativeAOT, HAP and shell are already
+   green; app-local adds loader hardening, self-check and mixed-mode rules.
+5. **The major-version window is better spent elsewhere.** API 26 sorted-chain
+   X.509, performance/trimming and API coverage have higher user value.
+6. **The option stays open.** With `PalTls_*` in place, an app-local variant can
+   be added later without changing the static contract.
+
+Static does not mean "no CVE response": the LTS pin, the CVE watcher and the
+`-rN` runbook are the mitigation. The residual risk is release cadence, not
+backend architecture.
+
+## 8. What would change the 12.0 decision
+
+Ship app-local in 12.0 only if **all** of these hold before RC:
+
+- one trigger from
+  `2026-12-11-ohos-dynamic-openssl-switch-conditions.md` is confirmed
+  (no-SDK CVE, contractual pinning, or official-support requirement);
+- a named owner accepts the app-local CVE/support obligation;
+- G1–G6 are green (PAL, packaging, TLS matrix, CVE drill, performance, device);
+- the default remains static and the variant is opt-in per app.
+
+Otherwise: static only in 12.0, app-local deferred, and revisit at 13.0 or on a
+confirmed trigger. This is a reversible decision because the PAL boundary is
+shipped either way.
