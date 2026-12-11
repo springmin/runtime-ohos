@@ -161,3 +161,6 @@ dotnet run -c Release -- chain api.github.com chain0.pem chain1.pem chain2.pem
 ```
 
 The probe and its README carry the exact commands and measured results.
+
+Runtime-local TLS PAL before the platform NDK:
+[`2026-12-11-ohos-runtime-tls-pal.md`](2026-12-11-ohos-runtime-tls-pal.md).

@@ -170,3 +170,9 @@ review/merge. Do not block the 11.0.x or 12.0 release on it.
   boundary, it does not remove OpenSSL from the OS.
 - OpenHarmony SDK API level: a new NDK is `@since` the next release; older
   devices need a fallback to OpenSSL.
+
+## 8. Runtime-local prototype
+
+Do not put a public `OH_TlsClient_*` ABI in `runtime-ohos`; use an internal
+`PalTls_*` PAL with an OpenSSL backend first, then swap in the platform NDK.
+See [`2026-12-11-ohos-runtime-tls-pal.md`](2026-12-11-ohos-runtime-tls-pal.md).
