@@ -3,20 +3,6 @@
 Feasibility probe for the OpenHarmony/HarmonyOS NetworkKit NDK certificate
 APIs, called from .NET via `NativeLibrary`/P/Invoke.
 
-## Modes
-
-- `single <cert> [ca]` — direct `OH_NetStack_CertVerification` call.
-- `chain <host> <leaf> <intermediate> [root...]` — API 26 sorted chain.
-- `managed <leaf> <ca> [intermediate]` — `X509Chain` with `CustomRootTrust`,
-  exercising `DOTNET_OPENHARMONY_X509_BACKEND=ohos` (or OpenSSL for any other
-  value).
-- `tls <host>` — `SslStream` handshake, protocol and subject.
-
-`run-matrix.sh` generates a local certificate set and compares the OpenSSL and
-OpenHarmony backends for self-signed, direct-root, untrusted, expired,
-not-yet-valid and three-level-chain cases, then runs a public TLS 1.3
-handshake. It refuses to run unless the shim contains the `ohos_x509` backend.
-
 ## APIs
 
 - `OH_NetStack_CertVerification` (`libnet_ssl.so`, since API 11) — verify a
@@ -64,10 +50,9 @@ dotnet run -c Release -- chain api.github.com chain0.pem chain1.pem chain2.pem
 | random blob | `rc=2305069` (decode failure) |
 
 The basic `CertVerification` API expects a certificate whose issuer is the
-provided CA (or the system store); it does not build a multi-level chain and a
-blob must contain exactly one certificate (a multi-cert blob crashes the
-current platform parser). The `CreateAndVerifySortedCertChain` API does build
-the chain, and validated the GitHub chain with the hostname.
+provided CA (or the system store); it does not build a multi-level chain. The
+`CreateAndVerifySortedCertChain` API does, and validated the GitHub chain with
+the hostname.
 
 ## What this proves
 
@@ -78,21 +63,6 @@ the chain, and validated the GitHub chain with the hostname.
   verification only. `libnet_http.so` is an HTTP client (HTTP/1.1/2/3, custom
   CA/client certificate); the raw TLS socket is the ArkTS `@ohos.net.socket`
   `TLSSocket`, not an NDK API.
-
-## Managed backend
-
-The shim implements a narrow opt-in backend:
-
-```sh
-DOTNET_OPENHARMONY_X509_BACKEND=ohos
-```
-
-It only handles a leaf plus one trust anchor already in the `X509_STORE`
-(system or custom root), with no untrusted intermediates. It passes one PEM
-certificate per blob, maps definitive platform errors (expired, revoked,
-invalid CA, signature) to `X509ChainStatus`, and falls back to OpenSSL for
-every unsupported shape. See
-`docs/plans/2026-12-11-ohos-x509-api20-optin-plan.md`.
 
 See `docs/plans/2026-12-11-ohos-x509-tls-kit-feasibility.md` for the full
 assessment.

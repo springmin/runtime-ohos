@@ -1,22 +1,16 @@
-using System.Net.Security;
-using System.Net.Sockets;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography.X509Certificates;
 
 // Probe the OpenHarmony/HarmonyOS NetworkKit NDK certificate APIs from .NET.
 //
 //   dotnet run -c Release -- single <cert.pem> [ca.pem]
 //   dotnet run -c Release -- chain <host> <leaf.pem> <intermediate.pem> [root.pem ...]
-//   dotnet run -c Release -- managed <leaf.pem> <ca.pem> [intermediate.pem]
-//   dotnet run -c Release -- tls <host>
 //
 // "single" calls OH_NetStack_CertVerification (since API 11).
-// "chain" calls OH_NetStack_CreateAndVerifySortedCertChain (since API 26).
-// "managed" builds an X509Chain with CustomRootTrust and exercises the shim's
-// DOTNET_OPENHARMONY_X509_BACKEND=ohos path (or OpenSSL with any other value).
-// "tls" makes an SslStream connection and prints the negotiated protocol.
+// "chain" calls OH_NetStack_CreateAndVerifySortedCertChain (since API 26):
+// it sorts the supplied chain, validates it against the system preset CA and
+// checks the hostname.
 //
-// This is a feasibility/gate probe, not a product backend. The NDK library is
+// This is a feasibility probe, not a product backend. The NDK library is
 // loaded by absolute path so it also works from a shell-launched dotnet; a HAP
 // can use DllImport("libnet_ssl.so").
 
@@ -29,7 +23,7 @@ struct CertBlob
 }
 
 [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-delegate uint CertVerification(IntPtr cert, IntPtr caCert);
+delegate uint CertVerification(ref CertBlob cert, IntPtr caCert);
 
 [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
 delegate uint CreateAndVerify(IntPtr certs, UIntPtr certCount, IntPtr caCert,
@@ -49,17 +43,13 @@ static class Program
         {
             "single" => Single(args),
             "chain" => Chain(args),
-            "managed" => Managed(args),
-            "tls" => Tls(args),
             _ => Usage(),
         };
     }
 
     static int Usage()
     {
-        Console.Error.WriteLine(
-            "usage: single <cert.pem> [ca.pem] | chain <host> <leaf.pem> <intermediate.pem> [root.pem ...] | " +
-            "managed <leaf.pem> <ca.pem> [intermediate.pem] | tls <host>");
+        Console.Error.WriteLine("usage: single <cert.pem> [ca.pem] | chain <host> <leaf.pem> <intermediate.pem> [root.pem ...]");
         return 2;
     }
 
@@ -76,45 +66,30 @@ static class Program
         return new CertBlob { type = 0, size = (uint)bytes.Length, data = Alloc(bytes) };
     }
 
-    static IntPtr BlobPtr(CertBlob blob)
-    {
-        IntPtr p = Marshal.AllocHGlobal(Marshal.SizeOf<CertBlob>());
-        Marshal.StructureToPtr(blob, p, false);
-        return p;
-    }
-
     static void Free(CertBlob blob) => Marshal.FreeHGlobal(blob.data);
 
     static int Single(string[] args)
     {
         if (args.Length < 2) return Usage();
         CertBlob cert = Blob(args[1]);
-        CertBlob ca = default;
-        IntPtr certPtr = IntPtr.Zero;
-        IntPtr caPtr = IntPtr.Zero;
+        IntPtr ca = IntPtr.Zero;
         try
         {
-            certPtr = BlobPtr(cert);
             if (args.Length > 2)
             {
-                ca = Blob(args[2]);
-                caPtr = BlobPtr(ca);
+                CertBlob caBlob = Blob(args[2]);
+                ca = caBlob.data;
             }
             IntPtr lib = NativeLibrary.Load(LibPath);
             var verify = Marshal.GetDelegateForFunctionPointer<CertVerification>(
                 NativeLibrary.GetExport(lib, "OH_NetStack_CertVerification"));
-            uint rc = verify(certPtr, caPtr);
+            uint rc = verify(ref cert, ca);
             Console.WriteLine($"single cert={args[1]} ca={(args.Length > 2 ? args[2] : "<system>")} rc={rc} {Describe(rc)}");
         }
         finally
         {
             Free(cert);
-            if (caPtr != IntPtr.Zero)
-            {
-                Free(ca);
-                Marshal.FreeHGlobal(caPtr);
-            }
-            if (certPtr != IntPtr.Zero) Marshal.FreeHGlobal(certPtr);
+            if (ca != IntPtr.Zero) Marshal.FreeHGlobal(ca);
         }
         return 0;
     }
@@ -150,45 +125,6 @@ static class Program
             Marshal.FreeHGlobal(arr);
         }
         return 0;
-    }
-
-    static int Managed(string[] args)
-    {
-        if (args.Length < 3) return Usage();
-        string backend = Environment.GetEnvironmentVariable("DOTNET_OPENHARMONY_X509_BACKEND") ?? "(unset)";
-
-        var leaf = X509CertificateLoader.LoadCertificateFromFile(args[1]);
-        var ca = X509CertificateLoader.LoadCertificateFromFile(args[2]);
-
-        using var chain = new X509Chain();
-        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-        chain.ChainPolicy.CustomTrustStore.Add(ca);
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-        chain.ChainPolicy.VerificationFlags = X509VerificationFlags.NoFlag;
-        if (args.Length > 3)
-        {
-            chain.ChainPolicy.ExtraStore.Add(X509CertificateLoader.LoadCertificateFromFile(args[3]));
-        }
-
-        bool ok = chain.Build(leaf);
-        string status = string.Join(",", chain.ChainStatus.Select(s => s.Status));
-        Console.WriteLine($"managed backend={backend} leaf={Path.GetFileName(args[1])} ca={Path.GetFileName(args[2])} " +
-            $"extra={(args.Length > 3 ? Path.GetFileName(args[3]) : "-")} ok={ok} status=[{status}]");
-        return ok ? 0 : 1;
-    }
-
-    static int Tls(string[] args)
-    {
-        if (args.Length < 2) return Usage();
-        string host = args[1];
-        string backend = Environment.GetEnvironmentVariable("DOTNET_OPENHARMONY_X509_BACKEND") ?? "(unset)";
-        using var tcp = new TcpClient(host, 443);
-        using var ssl = new SslStream(tcp.GetStream(), false);
-        ssl.AuthenticateAsClient(host);
-        var remote = new X509Certificate2(ssl.RemoteCertificate!);
-        Console.WriteLine($"tls backend={backend} host={host} auth={ssl.IsAuthenticated} " +
-            $"proto={ssl.SslProtocol} subject={remote.GetNameInfo(X509NameType.SimpleName, false)}");
-        return ssl.IsAuthenticated ? 0 : 1;
     }
 
     static string Describe(uint rc) => rc switch
