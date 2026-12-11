@@ -56,6 +56,14 @@ jobs:
           cat /etc/os-release | head -2 || true
           command -v cmake clang ninja || true
           echo "OHOS_NDK_HOME=${OHOS_NDK_HOME:-unset}"
+      - name: Seed OpenHarmony host pack (11.0.1 r8)
+        run: |
+          set -eu
+          pack=.dotnet/packs/Microsoft.NETCore.App.Host.openharmony-arm64/11.0.1
+          mkdir -p "$pack"
+          curl -fsSL "https://github.com/springmin/runtime-ohos/releases/download/v11.0.1-openharmony-r8/Microsoft.NETCore.App.Host.openharmony-arm64.11.0.1.nupkg" -o /tmp/host.nupkg
+          unzip -q /tmp/host.nupkg -d "$pack"
+          find "$pack" -maxdepth 4 -type f | head -5
       - name: Restore
         env:
           SUBSET: ${{ inputs.subset }}
