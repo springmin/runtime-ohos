@@ -17,6 +17,11 @@ lifecycle dependency, token authentication and client-key handling; it is a
 transitional tool, not the GA backend. See
 [`2026-12-11-ohos-arkts-tls-hap-bridge.md`](2026-12-11-ohos-arkts-tls-hap-bridge.md).
 
+**Scope note (2026-12-11):** the current port targets OpenHarmony 6.0 /
+API 20. The 7.0 / API 26 line is deferred and will be handled separately after
+the port; the raw TLS NDK proposal is independent of 7.0 and targets the next
+upstream release.
+
 ## 1. What exists today
 
 `openharmony/communication_netstack` (Apache-2.0):

@@ -25,6 +25,11 @@ The 11.0.x crypto shim links OpenSSL statically
 The 3.5.10 LTS + `OPENSSL_PIC` build fixed the lifecycle and the parallel
 crypto defect. It did not fix the static-redistribution problem.
 
+**Scope note (2026-12-11):** the current port targets OpenHarmony 6.0 /
+API 20. The 7.0 / API 26 line (sorted-chain cert API, 7.0 image, HarmonyOS
+6.0/7.0 SDK) is deferred until the port is complete and will be a separate
+axis.
+
 ## 2. Options
 
 ### A. Static OpenSSL (current)

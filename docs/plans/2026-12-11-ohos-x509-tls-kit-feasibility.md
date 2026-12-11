@@ -9,6 +9,11 @@ TLS socket is the ArkTS `TLSSocket`. A transparent `SslStream` replacement is
 therefore not feasible today. Crypto primitives are available via the native
 CryptoArchitectureKit/HUKS.
 
+**Scope note (2026-12-11):** the current port targets OpenHarmony 6.0 /
+API 20. The 7.0 / API 26 findings here (sorted-chain API, 7.0 image, HarmonyOS
+6.0/7.0 SDK) are recorded for the **post-port** axis and are not current
+release gates.
+
 ## 1. SDK inventory
 
 Two SDKs are relevant:
@@ -125,8 +130,9 @@ full OpenSSL replacement.
 
 1. **11.0.x:** no change; keep static OpenSSL 3.5.10 LTS and the CVE runbook.
 2. **12.0 spike:** implement A + D as an optional
-   `OpenHarmonyCryptoBackend=oh` mode (native chain validation + native
-   primitives), keep OpenSSL for TLS/ASN.1. Measure startup, throughput, binary
+   `OpenHarmonyCryptoBackend=oh` mode. On the current API 20 target, A uses
+   `OH_NetStack_CertVerification`; the API 26 sorted-chain backend is deferred
+   with the 7.0 axis. Keep OpenSSL for TLS/ASN.1. Measure startup, throughput, binary
    size and error mapping.
 3. **HTTP workloads:** evaluate B (`libnet_http` handler) and
    `libnet_websocket` for WebSocket; do not claim `SslStream` coverage.

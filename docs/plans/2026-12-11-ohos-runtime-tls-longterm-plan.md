@@ -7,6 +7,20 @@ OpenHarmony NDK backends, native X.509 and optional OH Crypto primitives.
 `communication_netstack` and upstreamed separately; the runtime only consumes
 it. Until it exists, the OpenSSL backend is the default.
 
+## 0. Scope decision (2026-12-11)
+
+The current port targets **OpenHarmony 6.0 / API 20**. The **7.0 / API 26**
+line (sorted-chain certificate API, 7.0 prereqs image, HarmonyOS 6.0/7.0 SDK
+validation) is **deferred** until the 6.0 port is complete and will be handled
+as a separate axis. Consequences for this plan:
+
+- Phase 2 uses `OH_NetStack_CertVerification` (API 11+) on API 20; the
+  `OH_NetStack_CreateAndVerifySortedCertChain` backend is post-port.
+- The test matrix runs on API 20 only for now; API 26 is a later validation
+  axis, not a current gate.
+- The raw TLS NDK work is independent of 7.0 and still follows the upstream
+  proposal.
+
 ## 1. Target architecture
 
 ```text
@@ -53,8 +67,9 @@ Properties:
 ### Phase 2 — native X.509 trust backend (2-3 weeks)
 
 - In the crypto shim, replace the `X509_verify_cert` path with
-  `OH_NetStack_CreateAndVerifySortedCertChain` (API 26) or
-  `OH_NetStack_CertVerification` (API 11+), fallback to OpenSSL.
+  `OH_NetStack_CertVerification` (API 11+) on the current API 20 target,
+  fallback to OpenSSL. The `OH_NetStack_CreateAndVerifySortedCertChain`
+  (API 26) backend is part of the deferred 7.0 axis.
 - Keep OpenSSL for parsing/ASN.1.
 - Exit:
   - X.509 matrix passes (valid, expired, not-yet-valid, untrusted, revoked,
@@ -143,7 +158,8 @@ Use `openssl s_server`/`s_client` with generated material:
 
 - **Forms:** shell `dotnet exec` console app; HAP-hosted app (`hello-web` JIT
   and NativeAOT).
-- **API levels:** OpenHarmony 6.0 (API 20), HarmonyOS 6.0 (API 26), next.
+- **API levels:** OpenHarmony 6.0 / API 20 (current). API 26 / 7.0 is a
+  post-port axis, not a current gate.
 - **Devices:** phone/tablet/2in1 where available.
 - **Backends:** OpenSSL A, OH B (when present), fallback A on older API.
 - **Network:** Wi-Fi, loopback-only, DNS failure, timeout, reconnect.
@@ -166,7 +182,7 @@ Use `openssl s_server`/`s_client` with generated material:
 
 ### 3.8 Compatibility and release gates
 
-- API 20/26, shell/HAP, arm64 (x86_64 emulator if available).
+- API 20, shell/HAP, arm64 (x86_64 emulator if available); API 26 post-port.
 - Existing crypto gate 18/18, TLS/CA, MTP, Kestrel JIT, NativeAOT + HTTP/3.
 - `audit-release-assets.sh`, clean installer install.
 - New `ohos-tls-gate` workflow with the matrix report attached to the run.
