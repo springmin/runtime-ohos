@@ -1,0 +1,50 @@
+name: ohos-tls-gate
+
+# X.509 and TLS matrix for the OpenHarmony runtime.
+#
+# Runs the managed CustomRootTrust matrix (self-signed, direct root,
+# untrusted, expired, not-yet-valid, three-level fallback) against both the
+# OpenSSL and the opt-in OpenHarmony NDK backend, then makes a public TLS 1.3
+# connection through SslStream.
+#
+# workflow_dispatch only: the job needs a device/self-hosted runner with a
+# built 12.0 .NET root whose crypto shim contains the ohos_x509 backend.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dotnet_root:
+        description: .NET root to test (must contain the 12.0 crypto shim)
+        required: true
+      sdk_root:
+        description: .NET SDK root used to build the probe (may equal dotnet_root)
+        required: true
+      runtime_source:
+        description: runtime-ohos checkout that carries scripts/ohos-cert-probe
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  x509-tls:
+    name: X.509 + TLS matrix
+    runs-on: [self-hosted, openharmony, ohos-arm64]
+    timeout-minutes: 30
+    steps:
+      - name: Run the matrix
+        env:
+          DOTNET_ROOT_INPUT: ${{ inputs.dotnet_root }}
+          SDK_ROOT_INPUT: ${{ inputs.sdk_root }}
+          RUNTIME_SOURCE: ${{ inputs.runtime_source }}
+        run: |
+          set -euo pipefail
+          repo="${RUNTIME_SOURCE:-$PWD}"
+          [ -f "$repo/scripts/ohos-cert-probe/run-matrix.sh" ] || {
+            echo "run-matrix.sh not found under $repo" >&2
+            exit 1
+          }
+          bash "$repo/scripts/ohos-cert-probe/run-matrix.sh" \
+            --dotnet-root "$DOTNET_ROOT_INPUT" \
+            --sdk-root "$SDK_ROOT_INPUT"
