@@ -112,3 +112,57 @@ release decision.
 
 No upstream PR has been opened. The #17723 fork commits are local and not
 pushed.
+
+## 6. Status update — 2026-12-15
+
+The earlier sections are the 2026-12-11 snapshot; the current state is:
+
+- **Arcade #17723** is merged and synced to the 11.0.2 runtime/aspnetcore/sdk
+  branches and to the 12.0 dev branches (`runtime`, `aspnetcore`, `sdk`,
+  `maui`; `maui` received the `#17723` sync on 2026-12-15).
+- **Arcade #17907** is open with the follow-up `NativeAotSupported` checks:
+  `TargetOS=openharmony`, `TargetsOpenHarmony=true`, and
+  `TargetRid`/`PortableTargetRid`/`RuntimeIdentifier` prefix `openharmony`
+  (portable and non-portable `openharmony.<api>` forms). CI is 10/10 green;
+  awaiting maintainer review. A Linux→OpenHarmony `clr.runtime` cross build
+  on 11.0.1 r8 passed with the change
+  (https://github.com/springmin/runtime-ohos/actions/runs/48886507648).
+- **GSSAPI**: 11.0.2 adopted the merged `#136194` skip
+  (`6679fcf6296`); the earlier stub-based approach is obsolete. The 12.0 dev
+  branches already use the upstream skip.
+- **Dev branch sync (2026-12-15)**:
+  - `sdk-ohos feature/openharmony`: cherry-picked the missing stage-4 toolchain
+    guard, ICU host `--build`, and cached-download reuse; fixed
+    `verify_static_crypto_shim` to check `$OPENSSL_VERSION` (3.5.10) instead of
+    hardcoded 3.6.5; fixed the packsplit equivalence test and the
+    clean-machine source/asset fallbacks. `ohos-install-tests` is green.
+  - `maui-ohos feature/openharmony`: synced `#17723` into the vendored
+    `NativeAotSupported.props`.
+  - `ohos-workload master`: ported the generic test/build fixes from the
+    11.0.2 release branch (hello-web `/exec`, offline restore, screen-lock
+    error, external signing, QUIC gate, host-library force re-sign, host
+    status permissions) and calibrated the a11y render-ratio sanity floor for
+    the integrated 52b3f slice. All master workflows pass.
+- **prereqs-docker #1863**: still open. The red `android-graph` checks are the
+  stale vendored `build-rootfs.sh` pin `apk-tools-static-3.0.9-r0` (404 under
+  Alpine v3.24). Arcade `#17896` bumped it to `3.0.11-r0`; the codeflow `#1846`
+  carries that update but is blocked by crossdeps-graph failures. A comment
+  documenting the root cause and requesting a rerun/override was posted on
+  2026-12-15.
+- **Post-#1863 follow-ups (do after the image is rebuilt and its digest is
+  posted)**:
+  1. Update the OpenHarmony container digest in the upstream runtime CI:
+     `dotnet/runtime` `eng/pipelines/common/templates/pipeline-with-resources.yml`
+     (`openharmony:` image `...cross-openharmony-6.0-amd64@sha256:cf6b0cf...`
+     → the new 3.5.10 image digest).
+  2. Upload `openssl-3.5.10.tar.gz` to the `netcorenativeassets` mirror and
+     switch `ARG OPENSSL_URL` in
+     `dotnet-buildtools-prereqs-docker/src/azurelinux/4.0/net12.0/cross/openharmony/6.0/amd64/Dockerfile`
+     from the public GitHub URL to the mirror (keep `OPENSSL_SHA256`).
+  3. Align the fork's `runtime-ohos feature/openharmony` CI workflows
+     (`ohos-cross-build.yml`, `shim-ohos-check.yml`), which still pin the fork
+     ghcr `openssl3.6.5` image, to the 3.5.10 baseline image once it exists.
+- **Remaining blockers**: 11.0.2 runtime validation still waits for the
+  official 11.0.2 runtime/ref packs (expected 2027-01-12); Arcade
+  `release/11.0` still needs a backport of `#17723` + `#17907` before the
+  11.0.2 branches can drop their local `NativeAotSupported` hardcodes.
