@@ -172,5 +172,11 @@ The earlier sections are the 2026-12-11 snapshot; the current state is:
   - `sdk-ohos release/ohos-11.0.102`: `010e911437`
   - `maui-ohos release/ohos-rtm`: `887a5b713e` (includes the missing `#17723`
     check)
-  All four were validated with the MSBuild matrix; the 12.0 dev branches
-  (`feature/openharmony`) will receive `#17907` when it merges upstream.
+  All four were validated with the MSBuild matrix. The 12.0 dev branches
+  (`feature/openharmony`) were also cherry-picked on 2026-12-16:
+  - `runtime-ohos feature/openharmony`: `01cf69f0822`
+  - `aspnetcore-ohos feature/openharmony`: `4b87f8966e`
+  - `sdk-ohos feature/openharmony`: `d98b745d6d`
+  - `maui-ohos feature/openharmony`: `d44fb0f36d`
+  These local copies can be replaced by the normal upstream flow once `#17907`
+  merges.
