@@ -163,6 +163,14 @@ The earlier sections are the 2026-12-11 snapshot; the current state is:
      (`ohos-cross-build.yml`, `shim-ohos-check.yml`), which still pin the fork
      ghcr `openssl3.6.5` image, to the 3.5.10 baseline image once it exists.
 - **Remaining blockers**: 11.0.2 runtime validation still waits for the
-  official 11.0.2 runtime/ref packs (expected 2027-01-12); Arcade
-  `release/11.0` still needs a backport of `#17723` + `#17907` before the
-  11.0.2 branches can drop their local `NativeAotSupported` hardcodes.
+  official 11.0.2 runtime/ref packs (expected 2027-01-12). The upstream Arcade
+  `release/11.0` backport of `#17723` + `#17907` is intentionally skipped;
+  instead `#17907` was cherry-picked to the downstream release branches on
+  2026-12-16:
+  - `runtime-ohos release/ohos-11.0.2`: `2ce6093d5e3`
+  - `aspnetcore-ohos release/ohos-11.0.2`: `74503460ac`
+  - `sdk-ohos release/ohos-11.0.102`: `010e911437`
+  - `maui-ohos release/ohos-rtm`: `887a5b713e` (includes the missing `#17723`
+    check)
+  All four were validated with the MSBuild matrix; the 12.0 dev branches
+  (`feature/openharmony`) will receive `#17907` when it merges upstream.
