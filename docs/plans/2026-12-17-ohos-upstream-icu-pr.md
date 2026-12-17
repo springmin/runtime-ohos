@@ -1,7 +1,7 @@
 # OpenHarmony ICU loader: minimal upstream runtime change
 
 **Date:** 2026-12-17
-**Status:** prepared locally; no upstream PR opened (requires explicit maintainer approval).
+**Status:** opened upstream as dotnet/runtime#139493 (OPEN, mergeable).
 **Local branch:** `pr/ohos-icu-loader` at `e15776705df`, based on `upstream/main` (`472d9fd336e`).
 **Scope:** runtime only — `src/native/libs/System.Globalization.Native/`.
 
@@ -52,7 +52,7 @@ Those stay in the workload/SDK distribution layers. See
 
 ## Submission checklist
 
-- [ ] Confirm with the maintainer that an upstream runtime PR may be opened for this batch.
-- [ ] Push `pr/ohos-icu-loader` and open a single-topic PR (`Add OpenHarmony system ICU loader`).
-- [ ] Do not include `docs/plans/` or workload/SDK staging files in the upstream PR.
+- [x] Confirm with the maintainer that an upstream runtime PR may be opened for this batch.
+- [x] Push `pr/ohos-icu-loader` and open a single-topic PR (`System.Globalization.Native: add OpenHarmony ICU loader`, dotnet/runtime#139493).
+- [x] Do not include `docs/plans/` or workload/SDK staging files in the upstream PR.
 - [ ] After upstream merge, drop the fork branch and keep only the workload/SDK staging layers.
