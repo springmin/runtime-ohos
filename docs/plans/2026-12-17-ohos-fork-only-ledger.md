@@ -50,10 +50,18 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
 - Local released SDK `dotnet --info`, `dotnet build`, child env (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`
   unset) and wrapper/`ICU_DATA` profile selection passed with the rebuilt coreclr and clean
   app-local ICU assets.
-- Target HAP no-compat rerun remains blocked: `hdc list targets` is empty and the local hdc
-  server cannot restart (`DecryptPwd`/HUKS key failure). Prior target HAP evidence used the
-  released coreclr with compat `.74` aliases; the new real-coreclr no-compat HAP gate is ready
-  in `ohos-workload/test/icu-probe/run-device.sh`.
+- Target HAP no-compat E2E (API 26 / HarmonyOS 7.0.0.130, HAD-W24/HAD-W32) passed with the
+  rebuilt signed `libcoreclr.so` (`a67af9c3...`), rebuilt loader glib (`80de7b69...`) and clean
+  manifest-staged ICU assets; no compat aliases were present. Primary ICU 74.2 gate (HAP
+  `03619c1e...`): `GLOBPROBE current=zh-Hans-CN invariant=False cultures=860 ...` and
+  `ICU probe API 26 OK`. ICU 72.1 band override on the same API 26 device (HAP `25bf13b5...`,
+  `icudt72l.dat` only): `cultures=819` with full culture/date/number/currency/casing/
+  normalization/IDN output. An API 20-target HAP is rejected by the API 26 device with
+  `code:9568297` (older sdk version in device), so a physical API 20 device remains required for
+  the full OS/API 20 matrix. See `2026-12-17-ohos-target-icu-e2e.md`.
+- Local hdc recovery note: wireless-debugging port changed to `44041`; old `hdckey` failed with
+  `DecryptPwd`/HUKS error. Replaced with a fresh hdc-generated key pair and connected over
+  `127.0.0.1:44041` (old keys backed up as `~/.harmony/hdckey*.broken-20261217-212035`).
 - 11.0.2 servicing candidates remain blocked on official runtime/aspnetcore 11.0.2 packs
   (expected 2027-01-12); `selftest-packs.sh` T9 retains the known-unpublished-pack baseline.
 - Upstream ICU PR is prepared locally (`pr/ohos-icu-loader`) and not opened; per policy, ask for
