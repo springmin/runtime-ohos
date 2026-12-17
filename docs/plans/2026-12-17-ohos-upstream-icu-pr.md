@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-17
 **Status:** opened upstream as dotnet/runtime#139493 (OPEN, mergeable).
-**Local branch:** `pr/ohos-icu-loader` at `e15776705df`, based on `upstream/main` (`472d9fd336e`).
+**Local branch:** `pr/ohos-icu-loader` at `0f3e7a79928` (two commits), based on `upstream/main` (`472d9fd336e`).
+**Review follow-up:** `0f3e7a79928` keeps the generic versioned-library probe and `DOTNET_ICU_VERSION_OVERRIDE` as a fallback when the OpenHarmony device pair fails; both review comments were answered with on-device validation (see `2026-12-18-ohos-icu-review-validation.md`).
 **Scope:** runtime only — `src/native/libs/System.Globalization.Native/`.
 
 ## Change
@@ -16,6 +17,9 @@ existing mobile ICU loader model:
 - `pal_icushim.c` resolves the two OpenHarmony libraries at runtime, attaches to an
   already-preloaded instance with `RTLD_NOLOAD` first, otherwise opens the library normally,
   and probes versioned symbol suffixes from 255 down to 50.
+- If the OpenHarmony pair cannot be loaded or yields no versioned symbol, the loader falls back
+  to the existing generic versioned-library probe, including `DOTNET_ICU_VERSION_OVERRIDE`
+  handling (follow-up commit `0f3e7a79928`).
 - The existing upstream optional `ucol_clone` path (resolved before the `ucol_safeClone`
   fallback) covers OpenHarmony 6.1, which ships `ucol_clone_74` without `ucol_safeClone_74`;
   this patch does not change the cross-platform collation clone fallback.
@@ -37,6 +41,13 @@ mapping, signing, or distribution policy.
 - Failure paths: invalid/missing ICU data aborts with `Could not load ICU data` plus the
   `ICU_DATA` diagnostic; explicit `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` keeps the supported
   opt-out.
+- Review-follow-up validation on API 26 (HarmonyOS 7.0.0.130) with rebuilt signed coreclr
+  `0e243011...` and PR-built loader:
+  - Packaged HAP with host preload: ICU 74.2 `cultures=860`, ICU 72.1 `cultures=819`, `PROBE ok`;
+  - Direct shell launch without preload: ICU 74.2 `cultures=860`, ICU 72.1 `cultures=819`;
+  - Legacy-only pair fallback: `cultures=860`; `DOTNET_ICU_VERSION_OVERRIDE=72`: `cultures=819`;
+  - Native loader probe direct/preload both bands `LoadICU=1`, legacy fallback `ICUVersion=74.2.0.0`,
+    override `72.1.0.0`. See `2026-12-18-ohos-icu-review-validation.md`.
 
 ## Boundary (out of scope for this PR)
 
