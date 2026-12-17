@@ -7,7 +7,7 @@
 | PR | Branch / commit | Files | Change |
 | --- | --- | --- | --- |
 | dotnet/runtime#139497 | `springmin/runtime-ohos:pr/ohos-aot-static-crypto-archive` @ `eee6ea716e7` | `src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets` (+4/-2) | Add optional `StaticOpenSslCryptoArchive`; when set, link the supplied direct archive and skip the `build-local.sh` build of `System.Security.Cryptography.Native`. |
-| dotnet/runtime#139498 | `springmin/runtime-ohos:pr/ohos-ilcompiler-native-sources` @ `bef69693182` | `src/installer/pkg/projects/Microsoft.DotNet.ILCompiler/runtime.Microsoft.DotNet.ILCompiler.proj` (+1/-1) | Include the native source tree (`System.Globalization.Native`, `System.Security.Cryptography.Native`, `build-local.sh`, `minipal`, `Common`) when `TargetsOpenHarmony=true`, matching Linux packaging. |
+| dotnet/runtime#139498 | `springmin/runtime-ohos:pr/ohos-ilcompiler-native-sources` @ `0e6947532ce` | `src/installer/pkg/projects/Microsoft.DotNet.ILCompiler/runtime.Microsoft.DotNet.ILCompiler.proj` (+1/-1) | Include the native source tree (`System.Globalization.Native`, `System.Security.Cryptography.Native`, `build-local.sh`, `minipal`, `Common`) for all ELF hosts (`TargetsUnix` excluding `TargetsOSX`/`TargetsAppleMobile`); review follow-up `0e6947532ce` applied `am11`'s suggestion. |
 
 ## Validation
 
@@ -19,10 +19,10 @@ toolchain/host package and `dotnet msbuild`; it supports `--repo <checkout>` and
   links the build-local archive and runs `build-local.sh`; override links the supplied archive,
   omits the default archive, skips `build-local.sh`, and keeps `DirectPInvoke` plus
   `-lssl -lcrypto`; `StaticOpenSslLinking=false` leaves static archive inputs off.
-- Candidate 2 (`--candidate 2`): 3/3 checks pass. `TargetOS=openharmony` with
-  `TargetsOpenHarmony=true` evaluates 189 `None` items with `Pack=true` and the five
-  `native/src/...` package groups; Linux packaging is unchanged; Windows has no native source
-  items.
+- Candidate 2 (`--candidate 2`): 7/7 checks pass after the review update. ELF hosts
+  (`openharmony`, `linux`, `android`, `freebsd`) evaluate 189 `None` items with `Pack=true` and
+  the five `native/src/...` package groups; `windows`, `osx`, and `ios` do not expand native
+  source items.
 - Negative controls: candidate 2 check fails on the unmodified branch-1 checkout, and candidate 1
   check fails on unmodified branch-2 checkout.
 

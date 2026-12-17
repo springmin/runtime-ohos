@@ -181,25 +181,40 @@ if old not in src:
     raise SystemExit("unexpected Project element in " + sys.argv[1])
 open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, "<Project>", 1))
 PY
-    eval_items() { # <output-json> <extra properties...>
-        _out="$1"; shift
+    eval_items() { # <output-json> <os> [extra msbuild args...]
+        _out="$1"; _os="$2"; shift 2
+        case "$_os" in
+            openharmony) _props=(-p:TargetOS=openharmony -p:TargetsOpenHarmony=true -p:TargetsUnix=true) ;;
+            linux) _props=(-p:TargetOS=linux -p:TargetsUnix=true) ;;
+            android) _props=(-p:TargetOS=android -p:TargetsUnix=true -p:TargetsAndroid=true) ;;
+            freebsd) _props=(-p:TargetOS=freebsd -p:TargetsUnix=true) ;;
+            windows) _props=(-p:TargetOS=windows) ;;
+            osx) _props=(-p:TargetOS=osx -p:TargetsUnix=true -p:TargetsOSX=true) ;;
+            ios) _props=(-p:TargetOS=ios -p:TargetsUnix=true -p:TargetsAppleMobile=true) ;;
+            *) echo "unknown test OS: $_os" >&2; return 2 ;;
+        esac
         ( cd "$WORK/c2" && "$DOTNET" msbuild runtime.ILCompiler.proj -nologo \
             -p:SharedNativeRoot="$REPO/src/native/" \
             -p:TargetRid=openharmony-arm64 \
             -p:PackageTargetRuntime=openharmony-arm64 \
             -p:CoreCLRILCompilerDir="$WORK/c2/tools/" \
-            -p:TargetOS=linux \
-            "$@" -getItem:None ) > "$_out" 2>&1
+            "${_props[@]}" "$@" -getItem:None ) > "$_out" 2>&1
     }
-    if eval_items "$WORK/c2/oh.json" -p:TargetOS=openharmony -p:TargetsOpenHarmony=true; then
-        if python3 - "$WORK/c2/oh.json" <<'PY'
+    check_c2_items() { # <json> <yes|no>
+        python3 - "$1" "$2" <<'PY'
 import json, sys
 text = open(sys.argv[1], encoding="utf-8").read()
 start = text.find("{")
 if start < 0:
     raise SystemExit("no JSON in output: " + text[:400])
+expect = sys.argv[2]
 data = json.loads(text[start:])
 items = data["Items"]["None"]
+if expect == "no":
+    paths = [i["Identity"] for i in items if "native/src/" in str(i.get("PackagePath", ""))]
+    if paths:
+        raise SystemExit("unexpected native sources: " + str(paths[:3]))
+    raise SystemExit(0)
 paths = {(i["Identity"], i.get("PackagePath"), i.get("Pack")) for i in items}
 expected = [
     "/System.Globalization.Native/",
@@ -216,47 +231,30 @@ for suffix in expected:
         raise SystemExit("item missing Pack=true/PackagePath: " + suffix)
 print(f"NONE_ITEMS={len(items)}")
 PY
-        then
-            pass_ "C2 split project packages all native source groups for TargetOS=openharmony"
+    }
+    for os in openharmony linux android freebsd; do
+        if eval_items "$WORK/c2/$os.json" "$os"; then
+            if check_c2_items "$WORK/c2/$os.json" yes; then
+                pass_ "C2 split project packages native sources for ELF host $os"
+            else
+                fail_ "C2 split project does not package all native source groups for $os"
+            fi
         else
-            fail_ "C2 split project does not package all native source groups for openharmony"
+            fail_ "C2 split project evaluation failed for $os"
+            sed -n '1,80p' "$WORK/c2/$os.json" >&2 || true
         fi
-    else
-        fail_ "C2 split project evaluation failed for openharmony"
-        sed -n '1,80p' "$WORK/c2/oh.json" >&2 || true
-    fi
-    if eval_items "$WORK/c2/linux.json" -p:TargetOS=linux; then
-        if python3 - "$WORK/c2/linux.json" <<'PY'
-import json, sys
-text = open(sys.argv[1], encoding="utf-8").read(); data = json.loads(text[text.find("{"):])
-paths = [i["Identity"] for i in data["Items"]["None"]]
-if not any("/System.Globalization.Native/" in p for p in paths):
-    raise SystemExit("linux missing native sources")
-PY
-        then
-            pass_ "C2 split project keeps linux native source packaging"
+    done
+    for os in windows osx ios; do
+        if eval_items "$WORK/c2/$os.json" "$os"; then
+            if check_c2_items "$WORK/c2/$os.json" no; then
+                pass_ "C2 split project does not expand native sources for $os"
+            else
+                fail_ "C2 split project unexpectedly expands native sources for $os"
+            fi
         else
-            fail_ "C2 split project lost linux native source packaging"
+            fail_ "C2 split project evaluation failed for $os"
         fi
-    else
-        fail_ "C2 split project evaluation failed for linux"
-    fi
-    if eval_items "$WORK/c2/win.json" -p:TargetOS=windows; then
-        if python3 - "$WORK/c2/win.json" <<'PY'
-import json, sys
-text = open(sys.argv[1], encoding="utf-8").read(); data = json.loads(text[text.find("{"):])
-paths = [i["Identity"] for i in data["Items"]["None"] if "native/src/" in str(i.get("PackagePath", ""))]
-if paths:
-    raise SystemExit("windows unexpectedly gets native sources: " + str(paths[:3]))
-PY
-        then
-            pass_ "C2 split project does not expand native sources for windows"
-        else
-            fail_ "C2 split project unexpectedly expands native sources for windows"
-        fi
-    else
-        fail_ "C2 split project evaluation failed for windows"
-    fi
+    done
 elif [ -f "$ILC_OLD" ]; then
     echo "  using pre-split project: $ILC_OLD"
     mkdir -p "$WORK/c2/tools"
