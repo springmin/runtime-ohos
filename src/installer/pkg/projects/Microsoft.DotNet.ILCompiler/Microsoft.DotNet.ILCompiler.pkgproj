@@ -51,7 +51,7 @@
       <File Include="$(OHOS_CXXRUNTIME_DIR)/libgcc_s.so.1" TargetPath="tools" />
     </ItemGroup>
 
-    <ItemGroup Condition="'$(TargetOS)' == 'linux'">
+    <ItemGroup Condition="'$(TargetOS)' == 'linux' or '$(TargetsOpenHarmony)' == 'true'">
       <File Include="$(SharedNativeRoot)libs\System.Globalization.Native\*" TargetPath="native/src/libs/System.Globalization.Native"/>
       <File Include="$(SharedNativeRoot)libs\System.Security.Cryptography.Native\*" TargetPath="native/src/libs/System.Security.Cryptography.Native"/>
       <File Include="$(SharedNativeRoot)libs\build-local.sh" TargetPath="native/src/libs/build-local.sh"/>
