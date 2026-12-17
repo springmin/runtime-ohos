@@ -153,3 +153,22 @@ Raw TLS NDK proposal: `2026-12-11-ohos-raw-tls-ndk-proposal.md`.
 
 The runtime-local `PalTls_*` phases, test matrix and exit criteria are in
 [`2026-12-11-ohos-runtime-tls-longterm-plan.md`](2026-12-11-ohos-runtime-tls-longterm-plan.md).
+
+## 8. Boundary and 11.x baseline decision (2026-12-17)
+
+- **11.x stays static.** OpenSSL 3.5.10 LTS + `OPENSSL_PIC` remains the default for the
+  11.0.x runtime/SDK/workload line. `no-shared` remains forbidden; there is no silent default
+  switch to dynamic OpenSSL.
+- **ICU-style layering.** The runtime carries only the generic loader/hook boundary
+  (`PalTls_*` internal seam now, plus any future generic app-local loader). The workload/SDK
+  distribution layers own app-local asset transport, version/API-band mapping, SHA-256/ELF
+  validation, signing and runtime environment setup.
+- **Dynamic is opt-in only.** A move to dynamic app-local OpenSSL requires the trigger conditions
+  in `2026-12-11-ohos-dynamic-openssl-switch-conditions.md` and a maintainer/product decision;
+  static-only packaging policy is not pushed into upstream runtime core code and no fork-only
+  public ABI is added.
+- **Gates.** Keep `eng/ohos-install/tests/test-openssl-pic-guard.sh`,
+  `check-ohos-toolchain.sh --runtime-tarball` and the TLS/crypto gates as release blockers;
+  keep the workload `OpenHarmonyStaticOpenSsl*` aliases only until consumers migrate to
+  `StaticOpenSslLinking` + `StaticOpenSslCryptoArchive`/`StaticSslLibs`.
+See also `2026-12-17-ohos-openssl-boundary-decision.md` for the consolidated 11.x boundary record.
