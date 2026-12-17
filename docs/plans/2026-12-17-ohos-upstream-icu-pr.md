@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-17
 **Status:** prepared locally; no upstream PR opened (requires explicit maintainer approval).
-**Local branch:** `pr/ohos-icu-loader` at `94ab0de113c`, based on `upstream/main` (`472d9fd336e`).
+**Local branch:** `pr/ohos-icu-loader` at `e15776705df`, based on `upstream/main` (`472d9fd336e`).
 **Scope:** runtime only — `src/native/libs/System.Globalization.Native/`.
 
 ## Change
@@ -16,11 +16,12 @@ existing mobile ICU loader model:
 - `pal_icushim.c` resolves the two OpenHarmony libraries at runtime, attaches to an
   already-preloaded instance with `RTLD_NOLOAD` first, otherwise opens the library normally,
   and probes versioned symbol suffixes from 255 down to 50.
-- Optional `ucol_clone` satisfies the collation clone requirement when `ucol_safeClone` is absent
-  (OpenHarmony 6.1 ships `ucol_clone_74` without `ucol_safeClone_74`).
+- The existing upstream optional `ucol_clone` path (resolved before the `ucol_safeClone`
+  fallback) covers OpenHarmony 6.1, which ships `ucol_clone_74` without `ucol_safeClone_74`;
+  this patch does not change the cross-platform collation clone fallback.
 - Missing ICU data reports the `ICU_DATA` hint without silently switching to invariant mode.
 
-The patch is 3 files / +84 -5 lines and carries no workload staging, asset transport, API-band
+The patch is 3 files / +80 -4 lines and carries no workload staging, asset transport, API-band
 mapping, signing, or distribution policy.
 
 ## Verification evidence
