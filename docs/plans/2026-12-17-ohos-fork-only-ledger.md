@@ -95,3 +95,13 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   rebuilt 1.0.15. The repack includes the `openharmonysdk` dependency key,
   API 20-26 target-platform support with the API 23 ICU/platform band boundary,
   shared API band props, and the generic SDK ICU profile lookup.
+
+- Workload bundles `workload-1.0.14` (dev) and `workload-1.0.15` (r8) were repacked a second
+  time on 2026-12-18: SHA-256 values are now
+  `7ab6509383d7a674136fb34907c776a0c1113fca13a63deae6e83a62a56a613b` and
+  `dffe64364074f5c8e65226e7052b8d634bbd995e698e4be87f4a782c61ecb113` (`workload-latest`
+  refreshed to 1.0.15). The bundles carry the xUnit v3 4.0.4 / MTP 2.5.3 test host, adapter
+  and `ohostest` template, glibc-safe host ICU helper, synced preview.28 shell/abc templates,
+  A7 launch-guard expectation update and refreshed sdk-ohos RID-graph sync pin; workload CI
+  (`ohos-workload-selftest`, `ridgraph-sync`, `interaction-regression`, `host-export-contract`,
+  `pixel-regression`, `p0-gate`, `markdownlint`) is green on master and the branch aliases.
