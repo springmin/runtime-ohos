@@ -5,9 +5,6 @@ name: ohos-nativeaot-gate-probe
 # dispatched manually with a variant. Does not touch upstream.
 
 on:
-  push:
-    branches:
-      - ci/nativeaot-gate-probe
   workflow_dispatch:
     inputs:
       variant:
@@ -18,6 +15,14 @@ on:
           - allpacks
           - components
         default: standard
+      extra_props:
+        description: "Additional MSBuild properties appended to the probe"
+        required: false
+        default: ""
+      restore_only:
+        description: "Run restore only, skip build"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,6 +36,8 @@ jobs:
       options: --platform linux/amd64
     env:
       PROBE_VARIANT: ${{ github.event.inputs.variant || 'standard' }}
+      PROBE_EXTRA_PROPS: ${{ github.event.inputs.extra_props || '' }}
+      PROBE_RESTORE_ONLY: ${{ github.event.inputs.restore_only || 'false' }}
       OHOS_ASSETS: /opt/ohos-assets
       OPENSSL_ROOT_DIR: /opt/ohos-assets/openssl
       CMAKE_INCLUDE_PATH: /opt/ohos-assets/icu/include
@@ -72,8 +79,12 @@ jobs:
               exit 1
               ;;
           esac
+          if [ -n "${PROBE_EXTRA_PROPS:-}" ]; then
+            props="$props $PROBE_EXTRA_PROPS"
+          fi
           echo "PROBE_PROPS=$props" >> "$GITHUB_ENV"
           echo "PROBE_PROPS=$props"
+          echo "PROBE_RESTORE_ONLY=$PROBE_RESTORE_ONLY"
 
       - name: Stage OpenHarmony native assets into sysroot
         run: |
@@ -94,6 +105,7 @@ jobs:
             $PROBE_PROPS
 
       - name: Build probe
+        if: env.PROBE_RESTORE_ONLY != 'true'
         run: |
           set -euo pipefail
           ./build.sh clr+libs+packs \
