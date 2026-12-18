@@ -1,0 +1,126 @@
+name: ohos-nativeaot-arm64-host-probe
+
+# Temporary fork-only probe: run on a native Linux arm64 host (ubuntu-24.04-arm)
+# to exercise the arm64 host -> openharmony-arm64 same-arch cross path in
+# eng/OSArch.props, eng/Subsets.props and Microsoft.NETCore.Native.Unix.targets.
+# Does not touch upstream.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arm64-host-probe:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Check out probe branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Show arm64 host
+        run: |
+          set -eu
+          uname -a
+          echo "machine=$(uname -m)"
+          test "$(uname -m)" = "aarch64" || test "$(uname -m)" = "arm64"
+          echo "=== OpenHarmony SDK host package in this repo ==="
+          grep -n 'native-linux-' eng/docker/openharmony/build-ohos-assets.sh || true
+          cat /etc/os-release | head -2 || true
+
+      - name: Install repo .NET SDK (arm64)
+        run: |
+          set -euo pipefail
+          ./dotnet.sh --info | head -40
+
+      - name: Evaluate arm64 host MSBuild graph (Subsets/RuntimeIdentifier/OSArch)
+        run: |
+          set -euo pipefail
+          mkdir -p probe-out
+          cat > arm64-subsets-probe.proj <<'EOF'
+<Project>
+  <Import Project="Directory.Build.props" />
+  <Target Name="Dump">
+    <Message Importance="high" Text="PROBE host=$(_hostOS) hostArch=$(_hostArch) buildArch=$(BuildArchitecture) targetOS=$(TargetOS) targetArch=$(TargetArchitecture) cross=$(CrossBuild) nativeAotSupported=$(NativeAotSupported) crossOS=$(_UseNativeAotForComponentsCrossOS) useNativeAotForComponents=$(UseNativeAotForComponents) bootstrapSubsets=$(BootstrapSubsets)" />
+  </Target>
+</Project>
+EOF
+          ./dotnet.sh msbuild arm64-subsets-probe.proj -nologo -v:m -t:Dump \
+            -p:Configuration=Release -p:TargetOS=openharmony -p:TargetArchitecture=arm64 \
+            -p:CrossBuild=true -p:NativeAotSupported=true -p:Subset=bootstrap \
+            | tee probe-out/subsets.txt
+          grep -q 'hostArch=arm64' probe-out/subsets.txt
+          grep -q 'buildArch=arm64' probe-out/subsets.txt
+          grep -q 'crossOS=true' probe-out/subsets.txt
+          grep -q 'useNativeAotForComponents=true' probe-out/subsets.txt
+          grep -q 'clr.nativeaotruntime' probe-out/subsets.txt
+          grep -q 'clr.nativeaotlibs' probe-out/subsets.txt
+          grep -q 'libs.native' probe-out/subsets.txt
+          rm -f arm64-subsets-probe.proj
+
+      - name: Evaluate OpenHarmony cross-target props on arm64 host
+        run: |
+          set -euo pipefail
+          work="$PWD/probe-out/unix-targets-probe"
+          rm -rf "$work"
+          mkdir -p "$work/ndk/native/llvm/bin" "$work/ndk/native/sysroot" "$work/host/native/src/libs"
+          printf '#!/bin/sh\nexit 0\n' > "$work/ndk/native/llvm/bin/clang"
+          chmod +x "$work/ndk/native/llvm/bin/clang"
+          cat > "$work/fixture.proj" <<'EOF'
+<Project>
+  <PropertyGroup>
+    <TargetOS>openharmony</TargetOS>
+    <TargetsOpenHarmony>true</TargetsOpenHarmony>
+    <HostOS>linux</HostOS>
+    <BuildArchitecture>arm64</BuildArchitecture>
+    <TargetArchitecture>arm64</TargetArchitecture>
+    <RuntimeIdentifier>openharmony-arm64</RuntimeIdentifier>
+    <_hostOS>linux</_hostOS>
+    <_hostArchitecture>arm64</_hostArchitecture>
+    <_targetArchitecture>arm64</_targetArchitecture>
+    <_originalTargetOS>openharmony</_originalTargetOS>
+    <_targetOS>linux</_targetOS>
+    <_linuxLibcFlavor>musl</_linuxLibcFlavor>
+    <TargetsLinux>true</TargetsLinux>
+    <NativeLib>Shared</NativeLib>
+    <UseSystemZlib>true</UseSystemZlib>
+    <UseSystemBrotli>true</UseSystemBrotli>
+    <UseSystemZstd>true</UseSystemZstd>
+    <CppCompilerAndLinker></CppCompilerAndLinker>
+    <IlcHostPackagePath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'host'))</IlcHostPackagePath>
+    <IlcFrameworkNativePath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'native'))</IlcFrameworkNativePath>
+    <IlcSdkPath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'sdk'))</IlcSdkPath>
+    <OHOS_NDK_HOME>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../ndk'))</OHOS_NDK_HOME>
+    <_IsApplePlatform>false</_IsApplePlatform>
+  </PropertyGroup>
+  <Import Project="$(RepoRoot)src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets" />
+  <Target Name="Dump">
+    <WriteLinesToFile File="$(MSBuildProjectDirectory)/props.txt" Overwrite="true"
+      Lines="CppCompilerAndLinker=$(CppCompilerAndLinker);CppLinker=$(CppLinker);SysRoot=$(SysRoot);LinkerFlavor=$(LinkerFlavor);CrossCompileRid=$(CrossCompileRid);CrossCompileArch=$(CrossCompileArch);CrossCompileAbi=$(CrossCompileAbi);TargetTriple=$(TargetTriple)" />
+  </Target>
+</Project>
+EOF
+          ./dotnet.sh msbuild "$work/fixture.proj" -nologo -v:m -t:SetupOSSpecificProps \
+            "-p:RepoRoot=$PWD/" \
+            "-p:OHOS_NDK_HOME=$work/ndk" \
+            "-p:IlcHostPackagePath=$work/host/" \
+            "-p:CppCompilerAndLinker=" \
+            > probe-out/unix-targets.txt 2>&1 || { cat probe-out/unix-targets.txt; exit 1; }
+          cat "$work/props.txt" | tee -a probe-out/unix-targets.txt
+          grep -q "CppCompilerAndLinker=$work/ndk/native/llvm/bin/clang" "$work/props.txt"
+          grep -q "SysRoot=$work/ndk/native/sysroot" "$work/props.txt"
+          grep -q 'LinkerFlavor=lld' "$work/props.txt"
+          grep -q 'CrossCompileArch=aarch64' "$work/props.txt"
+          grep -q 'CrossCompileAbi=ohos' "$work/props.txt"
+          grep -q 'TargetTriple=aarch64-linux-ohos' "$work/props.txt"
+
+      - name: Upload arm64 host probe summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-nativeaot-arm64-host-probe
+          path: probe-out/**
+          if-no-files-found: warn
