@@ -1,0 +1,137 @@
+name: ohos-nativeaot-gate-probe
+
+# Temporary fork-only probe for the NativeAotSupported gate removal work.
+# Uses the runtime repository's standard bootstrap flow (--bootstrap) instead of
+# manually seeding UseBootstrapLayout directories. Does not touch upstream.
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Probe variant"
+        type: choice
+        options:
+          - standard
+          - allpacks
+          - components
+        default: standard
+      extra_props:
+        description: "Additional MSBuild properties appended to the probe"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    container:
+      image: ghcr.io/springmin/dotnet-buildtools-prereqs:openharmony-6.0-openssl3.6.5@sha256:59ce05e400250f6072efb6cdff06b1cea39395a1ed10052ef0253a28484e43cb
+      options: --platform linux/amd64
+    env:
+      PROBE_VARIANT: ${{ github.event.inputs.variant || 'standard' }}
+      PROBE_EXTRA_PROPS: ${{ github.event.inputs.extra_props || '' }}
+      OHOS_ASSETS: /opt/ohos-assets
+      OPENSSL_ROOT_DIR: /opt/ohos-assets/openssl
+      CMAKE_INCLUDE_PATH: /opt/ohos-assets/icu/include
+      CMAKE_LIBRARY_PATH: /opt/ohos-assets/icu/lib
+      CMAKE_PREFIX_PATH: /opt/ohos-assets/icu:/opt/ohos-assets/openssl
+      ICU_ROOT: /opt/ohos-assets/icu
+      PATH: /opt/ohos-toolchain/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    steps:
+      - name: Check out probe branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Show environment
+        run: |
+          set -eu
+          uname -a
+          cat /etc/os-release | head -2 || true
+          df -h /
+          command -v cmake clang ninja dotnet || true
+          echo "OHOS_NDK_HOME=${OHOS_NDK_HOME:-unset}"
+          echo "PROBE_VARIANT=$PROBE_VARIANT"
+
+      - name: Compute probe MSBuild properties
+        run: |
+          set -eu
+          case "$PROBE_VARIANT" in
+            standard)
+              props="/p:NativeAotSupported=true"
+              ;;
+            allpacks)
+              props="/p:NativeAotSupported=true /p:DotNetBuildAllRuntimePacks=true /p:BuildHostTools=true"
+              ;;
+            components)
+              props="/p:NativeAotSupported=true /p:UseNativeAotForComponents=true"
+              ;;
+            *)
+              echo "Unknown PROBE_VARIANT: $PROBE_VARIANT" >&2
+              exit 1
+              ;;
+          esac
+          if [ -n "${PROBE_EXTRA_PROPS:-}" ]; then
+            props="$props $PROBE_EXTRA_PROPS"
+          fi
+          echo "PROBE_PROPS=$props" >> "$GITHUB_ENV"
+          echo "PROBE_PROPS=$props"
+
+      - name: Stage OpenHarmony native assets into sysroot
+        run: |
+          set -eu
+          SYSROOT="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}/native/sysroot"
+          mkdir -p "$SYSROOT/usr/include" "$SYSROOT/usr/lib"
+          cp -a /opt/ohos-assets/icu/include/unicode "$SYSROOT/usr/include/" 2>/dev/null || true
+          cp -a /opt/ohos-assets/icu/lib/*.a "$SYSROOT/usr/lib/" 2>/dev/null || true
+          cp -a /opt/ohos-assets/openssl/include/openssl "$SYSROOT/usr/include/" 2>/dev/null || true
+          cp -a /opt/ohos-assets/openssl/lib/*.a "$SYSROOT/usr/lib/" 2>/dev/null || true
+          ls "$SYSROOT/usr/include/unicode/ucurr.h" "$SYSROOT/usr/lib" | head -5 || true
+
+      - name: Build probe with standard bootstrap flow
+        run: |
+          set -euo pipefail
+          ./build.sh clr+libs+packs \
+            -c release -arch arm64 -cross -os openharmony \
+            -bootstrap \
+            /p:RestoreUseStaticGraphEvaluation=false \
+            -cmakeargs "-DCMAKE_INCLUDE_PATH=/opt/ohos-assets/icu/include" \
+            -cmakeargs "-DCMAKE_LIBRARY_PATH=/opt/ohos-assets/icu/lib" \
+            -cmakeargs "-DOPENSSL_ROOT_DIR=/opt/ohos-assets/openssl" \
+            -cmakeargs "-DOPENSSL_INCLUDE_DIR=/opt/ohos-assets/openssl/include" \
+            -cmakeargs "-DOPENSSL_CRYPTO_LIBRARY=/opt/ohos-assets/openssl/lib/libcrypto.a" \
+            -cmakeargs "-DOPENSSL_SSL_LIBRARY=/opt/ohos-assets/openssl/lib/libssl.a" \
+            -cmakeargs "-DICU_ROOT=/opt/ohos-assets/icu" \
+            -cmakeargs "-DICU_INCLUDE_DIR=/opt/ohos-assets/icu/include" \
+            -cmakeargs "-DICU_UC_LIBRARY=/opt/ohos-assets/icu/lib/libicuuc.a" \
+            -cmakeargs "-DICU_I18N_LIBRARY=/opt/ohos-assets/icu/lib/libicui18n.a" \
+            $PROBE_PROPS
+
+      - name: Collect probe outputs
+        if: always()
+        run: |
+          set -u
+          mkdir -p probe-out
+          {
+            echo "variant=${PROBE_VARIANT:-}"
+            echo "props=${PROBE_PROPS:-}"
+            uname -a || true
+            df -h / || true
+          } > probe-out/info.txt 2>&1 || true
+          find artifacts -maxdepth 6 \( -name '*.nupkg' -o -name '*.binlog' -o -name '*.log' \) 2>/dev/null | sort > probe-out/files.txt || true
+          find artifacts/bootstrap -maxdepth 5 -type f -printf '%p %s\n' 2>/dev/null | sort > probe-out/bootstrap.txt || true
+          find artifacts/packages -name '*.nupkg' -printf '%p %s\n' 2>/dev/null | sort > probe-out/packages.txt || true
+          ls -lh artifacts/packages/Release/Shipping 2>/dev/null > probe-out/shipping.txt || true
+
+      - name: Upload probe artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-nativeaot-gate-probe-${{ env.PROBE_VARIANT }}
+          path: |
+            artifacts/log/**
+            probe-out/**
+          if-no-files-found: warn

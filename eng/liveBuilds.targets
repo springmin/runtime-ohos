@@ -52,6 +52,7 @@
     <BootstrapAotSdkDir>$(ArtifactsDir)bootstrap/$(TargetRid)/aotsdk</BootstrapAotSdkDir>
     <BootstrapHostDir>$(ArtifactsDir)bootstrap/$(TargetRid)/host</BootstrapHostDir>
     <BootstrapRidGraphDir>$(ArtifactsDir)bootstrap/$(TargetRid)/ridgraph</BootstrapRidGraphDir>
+    <BootstrapBuildIntegrationDir>$(ArtifactsDir)bootstrap/$(TargetRid)/build</BootstrapBuildIntegrationDir>
   </PropertyGroup>
 
   <PropertyGroup>

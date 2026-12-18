@@ -22,7 +22,11 @@
        matching how the shipping SDK imports them. -->
   <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(UseBootstrapLayout)' == 'true'">
     <_IlcReferencedAsPackage>false</_IlcReferencedAsPackage>
-    <ILCompilerTargetsPath>$(CoreCLRBuildIntegrationDir)Microsoft.DotNet.ILCompiler.SingleEntry.targets</ILCompilerTargetsPath>
+    <!-- The bootstrap phase cleans artifacts/bin, so imported tool AOT targets must come
+         from the bootstrap layout when available. -->
+    <_BootstrapILCompilerTargetsPath>$(BootstrapBuildIntegrationDir)/Microsoft.DotNet.ILCompiler.SingleEntry.targets</_BootstrapILCompilerTargetsPath>
+    <ILCompilerTargetsPath Condition="Exists('$(_BootstrapILCompilerTargetsPath)')">$(_BootstrapILCompilerTargetsPath)</ILCompilerTargetsPath>
+    <ILCompilerTargetsPath Condition="'$(ILCompilerTargetsPath)' == ''">$(CoreCLRBuildIntegrationDir)Microsoft.DotNet.ILCompiler.SingleEntry.targets</ILCompilerTargetsPath>
   </PropertyGroup>
 
   <Import Project="$(RepositoryEngineeringDir)common\native\LocateNativeCompiler.targets"
