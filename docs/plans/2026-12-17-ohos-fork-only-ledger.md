@@ -76,9 +76,9 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   archive) and #139498 (all-ELF-host ILCompiler native sources) remain open
   awaiting review/CI; no new upstream PR was opened.
 - Workload refresh for this batch: published ICU-carrying bundles
-  `workload-1.0.14` (dev, SHA-256 `966943b37f23e41e38d4362bc6ded51a8bfe9187f147b7e9ab994e00ba21b563`)
+  `workload-1.0.14` (dev, SHA-256 `f6fd9c982c44a2f9984a236ae0c59b4bd699cd080a240c842c83d6c98a5eadd4`)
   and `workload-1.0.15` (r8, SHA-256
-  `ef88e5ce1abaa6bc37a70b4bd4f6e75e1ae11cdec571ca818fe48c3c7cded3d0`),
+  `598727fa095e526582ea10ba0efd4ab48d888cdba3603bbb4e22a10a870758ce`),
   mirrored to `ohos-workload`; SDK dev/r8 pins updated. MTP device test host
   validated with `dotnet test` on API 26 (2/2 tests passed). The 11.0.2 bundle
   remains blocked on official .NET 11.0.2 runtime/aspnetcore packs.
@@ -88,3 +88,10 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   OpenSSL runtime check and SDK ICU artifact gate all passed; artifact
   `ohos-build-openharmony-arm64-50200969199`).
 - Naming audit follow-up: renamed fork-only internal `ohos_x509.*`/`OhosX509_*`/`OHOS_X509_INTERNAL` and the opt-in backend value `ohos` to `openharmony_x509.*`/`OpenHarmonyX509_*`/`OPENHARMONY_X509_INTERNAL` and `openharmony`; renamed CMake `OHOS_AOT_STATIC_OPENSSL` to `OPENHARMONY_AOT_STATIC_OPENSSL`, the ILCompiler asset env `OHOS_CXXRUNTIME_DIR` to `OPENHARMONY_CXXRUNTIME_DIR`, and the 11.0.1 GSSAPI stub `pal_gssapi_ohos_stub.c` to `pal_gssapi_openharmony_stub.c` where present. Existing release assets, workflow/script filenames and frozen compatibility env/ABI names keep their historical `ohos` spelling.
+
+- Workload bundles `workload-1.0.14` (dev) and `workload-1.0.15` (r8) were
+  repacked on 2026-12-18: SHA-256 values are now `f6fd9c982c44a2f9984a236ae0c59b4bd699cd080a240c842c83d6c98a5eadd4` and
+  `598727fa095e526582ea10ba0efd4ab48d888cdba3603bbb4e22a10a870758ce`, mirrored to `ohos-workload`, and `workload-latest` points at the
+  rebuilt 1.0.15. The repack includes the `openharmonysdk` dependency key,
+  API 20-26 target-platform support with the API 23 ICU/platform band boundary,
+  shared API band props, and the generic SDK ICU profile lookup.
