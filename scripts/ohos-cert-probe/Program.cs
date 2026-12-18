@@ -13,7 +13,7 @@ using System.Security.Cryptography.X509Certificates;
 // "single" calls OH_NetStack_CertVerification (since API 11).
 // "chain" calls OH_NetStack_CreateAndVerifySortedCertChain (since API 26).
 // "managed" builds an X509Chain with CustomRootTrust and exercises the shim's
-// DOTNET_OPENHARMONY_X509_BACKEND=ohos path (or OpenSSL with any other value).
+// DOTNET_OPENHARMONY_X509_BACKEND=openharmony path (or OpenSSL with any other value).
 // "tls" makes an SslStream connection and prints the negotiated protocol.
 //
 // This is a feasibility/gate probe, not a product backend. The NDK library is

@@ -1,4 +1,4 @@
-# OHOS certificate NDK probe
+# OpenHarmony certificate NDK probe
 
 Feasibility probe for the OpenHarmony/HarmonyOS NetworkKit NDK certificate
 APIs, called from .NET via `NativeLibrary`/P/Invoke.
@@ -8,14 +8,14 @@ APIs, called from .NET via `NativeLibrary`/P/Invoke.
 - `single <cert> [ca]` — direct `OH_NetStack_CertVerification` call.
 - `chain <host> <leaf> <intermediate> [root...]` — API 26 sorted chain.
 - `managed <leaf> <ca> [intermediate]` — `X509Chain` with `CustomRootTrust`,
-  exercising `DOTNET_OPENHARMONY_X509_BACKEND=ohos` (or OpenSSL for any other
+  exercising `DOTNET_OPENHARMONY_X509_BACKEND=openharmony` (or OpenSSL for any other
   value).
 - `tls <host>` — `SslStream` handshake, protocol and subject.
 
 `run-matrix.sh` generates a local certificate set and compares the OpenSSL and
 OpenHarmony backends for self-signed, direct-root, untrusted, expired,
 not-yet-valid and three-level-chain cases, then runs a public TLS 1.3
-handshake. It refuses to run unless the shim contains the `ohos_x509` backend.
+handshake. It refuses to run unless the shim contains the `openharmony_x509` backend.
 
 ## APIs
 
@@ -84,7 +84,7 @@ the chain, and validated the GitHub chain with the hostname.
 The shim implements a narrow opt-in backend:
 
 ```sh
-DOTNET_OPENHARMONY_X509_BACKEND=ohos
+DOTNET_OPENHARMONY_X509_BACKEND=openharmony
 ```
 
 It only handles a leaf plus one trust anchor already in the `X509_STORE`

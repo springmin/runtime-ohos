@@ -8,7 +8,7 @@ name: ohos-tls-gate
 # connection through SslStream.
 #
 # workflow_dispatch only: the job needs a device/self-hosted runner with a
-# built 12.0 .NET root whose crypto shim contains the ohos_x509 backend.
+# built 12.0 .NET root whose crypto shim contains the openharmony_x509 backend.
 
 on:
   workflow_dispatch:
