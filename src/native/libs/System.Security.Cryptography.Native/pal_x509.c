@@ -14,7 +14,7 @@
 #include "openssl.h"
 
 #if defined(TARGET_OPENHARMONY)
-#include "ohos_x509.h"
+#include "openharmony_x509.h"
 #endif
 
 #ifndef NAME_MAX
@@ -293,7 +293,7 @@ int32_t CryptoNative_X509VerifyCert(X509_STORE_CTX* ctx)
     // Opt-in platform trust backend. It only handles a leaf plus one trust
     // anchor in the store; every other shape falls through to OpenSSL.
     int32_t handled = 0;
-    int32_t result = OhosX509_TryVerify(ctx, &handled);
+    int32_t result = OpenHarmonyX509_TryVerify(ctx, &handled);
     if (handled)
     {
         // Build the OpenSSL chain in both directions so the managed

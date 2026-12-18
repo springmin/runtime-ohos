@@ -101,8 +101,8 @@ else
     __CMakeArgs="-DFEATURE_DISTRO_AGNOSTIC_SSL=$__FeatureDistroAgnosticSsl $__CMakeArgs"
     __CMakeArgs="-DFEATURE_DISTRO_AGNOSTIC_SSL_STATIC=$__FeatureDistroAgnosticSslStatic $__CMakeArgs"
     # OpenHarmony defaults to the static shared shim; -aotstaticopenssl sets
-    # OHOS_AOT_STATIC_OPENSSL so CMake leaves the direct-call archive untouched.
-    __CMakeArgs="-DOHOS_AOT_STATIC_OPENSSL=$__AotStaticOpenSsl $__CMakeArgs"
+    # OPENHARMONY_AOT_STATIC_OPENSSL so CMake leaves the direct-call archive untouched.
+    __CMakeArgs="-DOPENHARMONY_AOT_STATIC_OPENSSL=$__AotStaticOpenSsl $__CMakeArgs"
     __CMakeArgs="-DCMAKE_STATIC_LIB_LINK=$__StaticLibLink $__CMakeArgs"
 
     if [[ "$__TargetOS" != linux-bionic && "$__TargetOS" != openharmony && "$__TargetArch" != x86 && "$__TargetArch" != x64 && "$__TargetArch" != "$__HostArch" ]]; then

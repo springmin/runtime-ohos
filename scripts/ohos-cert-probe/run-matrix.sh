@@ -4,7 +4,7 @@
 # Usage:
 #   run-matrix.sh [--dotnet-root DIR]
 #
-# Requires: a .NET root whose crypto shim contains the ohos_x509 backend, the
+# Requires: a .NET root whose crypto shim contains the openharmony_x509 backend, the
 # SDK (for `dotnet run`), and the openssl CLI. The script fails if the shim
 # lacks the backend, so it cannot silently pass on an older release.
 set -euo pipefail
@@ -29,13 +29,13 @@ export DOTNET_NOLOGO=1
 
 SHIM="$(find "$ROOT/shared/Microsoft.NETCore.App" -name libSystem.Security.Cryptography.Native.OpenSsl.so 2>/dev/null | sort -V | tail -1)"
 [ -n "$SHIM" ] || { echo "ERROR: crypto shim not found under $ROOT" >&2; exit 1; }
-if [ "$(strings "$SHIM" | grep -c "ohos_x509:")" -eq 0 ]; then
-    echo "ERROR: $SHIM does not contain the ohos_x509 backend" >&2
+if [ "$(strings "$SHIM" | grep -c "openharmony_x509:")" -eq 0 ]; then
+    echo "ERROR: $SHIM does not contain the openharmony_x509 backend" >&2
     echo "       build/install a 12.0 shim first" >&2
     exit 1
 fi
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/ohos-x509-matrix.XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/openharmony-x509-matrix.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT HUP INT TERM
 cd "$WORK"
 
@@ -119,25 +119,25 @@ while IFS='|' read -r name leaf ca extra expected; do
     say "== $name (expected ok=$expected)"
 
     openssl_out="$(run_case openssl "$leaf" "$ca" "$extra" || true)"
-    ohos_out="$(run_case ohos "$leaf" "$ca" "$extra" || true)"
+    openharmony_out="$(run_case openharmony "$leaf" "$ca" "$extra" || true)"
     printf '  %s\n' "$openssl_out"
-    printf '  %s\n' "$ohos_out"
+    printf '  %s\n' "$openharmony_out"
 
     openssl_ok="$(printf '%s' "$openssl_out" | sed -n 's/.* ok=\([^ ]*\).*/\1/p' | tail -1)"
-    ohos_ok="$(printf '%s' "$ohos_out" | sed -n 's/.* ok=\([^ ]*\).*/\1/p' | tail -1)"
+    openharmony_ok="$(printf '%s' "$openharmony_out" | sed -n 's/.* ok=\([^ ]*\).*/\1/p' | tail -1)"
     [ "$openssl_ok" = "$expected" ] || { echo "FAIL: openssl $name ok=$openssl_ok expected=$expected" >&2; exit 1; }
-    [ "$ohos_ok" = "$expected" ] || { echo "FAIL: ohos $name ok=$ohos_ok expected=$expected" >&2; exit 1; }
+    [ "$openharmony_ok" = "$expected" ] || { echo "FAIL: openharmony $name ok=$openharmony_ok expected=$expected" >&2; exit 1; }
 
     openssl_status="$(printf '%s' "$openssl_out" | sed -n 's/.* status=\[\(.*\)\].*/\1/p' | tail -1)"
-    ohos_status="$(printf '%s' "$ohos_out" | sed -n 's/.* status=\[\(.*\)\].*/\1/p' | tail -1)"
-    [ "$openssl_status" = "$ohos_status" ] || {
-        echo "FAIL: $name status differs: openssl=[$openssl_status] ohos=[$ohos_status]" >&2
+    openharmony_status="$(printf '%s' "$openharmony_out" | sed -n 's/.* status=\[\(.*\)\].*/\1/p' | tail -1)"
+    [ "$openssl_status" = "$openharmony_status" ] || {
+        echo "FAIL: $name status differs: openssl=[$openssl_status] openharmony=[$openharmony_status]" >&2
         exit 1
     }
 done < <(printf '%s\n' "$CASES")
 
 say "== TLS"
-DOTNET_ROOT="$ROOT" DOTNET_OPENHARMONY_X509_BACKEND=ohos \
+DOTNET_ROOT="$ROOT" DOTNET_OPENHARMONY_X509_BACKEND=openharmony \
     "$DOTNET" "$PROBE" tls api.github.com \
     | sed 's/^/  /' || failed=1
 

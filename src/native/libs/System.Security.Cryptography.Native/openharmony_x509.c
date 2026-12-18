@@ -8,7 +8,7 @@
 // does not build multi-level chains and it crashes when a blob contains more
 // than one certificate. This file therefore:
 //
-//   * only runs when DOTNET_OPENHARMONY_X509_BACKEND=ohos is set;
+//   * only runs when DOTNET_OPENHARMONY_X509_BACKEND=openharmony is set;
 //   * only handles a leaf whose issuer is a single trust anchor already in the
 //     X509_STORE (system or custom root), with no untrusted intermediates;
 //   * passes exactly one PEM certificate per blob;
@@ -19,7 +19,7 @@
 // The library is loaded from the NDK namespace and its resolved path must be
 // under /system/ to reject an app-local libnet_ssl.so (CWE-427).
 
-#include "ohos_x509.h"
+#include "openharmony_x509.h"
 
 #if defined(TARGET_OPENHARMONY)
 
@@ -41,12 +41,12 @@ typedef struct
     int32_t type; // 0 = PEM, 1 = DER
     uint32_t size;
     uint8_t* data;
-} OhosCertBlob;
+} OpenHarmonyCertBlob;
 
-typedef uint32_t (*OhosCertVerificationFn)(const OhosCertBlob* cert, const OhosCertBlob* caCert);
+typedef uint32_t (*OpenHarmonyCertVerificationFn)(const OpenHarmonyCertBlob* cert, const OpenHarmonyCertBlob* caCert);
 
 static pthread_once_t g_loadOnce = PTHREAD_ONCE_INIT;
-static OhosCertVerificationFn g_verify;
+static OpenHarmonyCertVerificationFn g_verify;
 static void* g_library;
 
 static int IsSystemPath(const char* path)
@@ -79,7 +79,7 @@ static void LoadLibrary(void)
             continue;
         }
 
-        OhosCertVerificationFn verify;
+        OpenHarmonyCertVerificationFn verify;
         memcpy(&verify, &symbol, sizeof(verify));
         g_library = library;
         g_verify = verify;
@@ -235,12 +235,12 @@ static int IsDefinitive(uint32_t rc)
     }
 }
 
-OHOS_X509_INTERNAL int32_t OhosX509_TryVerify(X509_STORE_CTX* ctx, int32_t* handled)
+OPENHARMONY_X509_INTERNAL int32_t OpenHarmonyX509_TryVerify(X509_STORE_CTX* ctx, int32_t* handled)
 {
     *handled = 0;
 
     const char* backend = getenv("DOTNET_OPENHARMONY_X509_BACKEND");
-    if (backend == NULL || strcmp(backend, "ohos") != 0)
+    if (backend == NULL || strcmp(backend, "openharmony") != 0)
     {
         return 0;
     }
@@ -250,7 +250,7 @@ OHOS_X509_INTERNAL int32_t OhosX509_TryVerify(X509_STORE_CTX* ctx, int32_t* hand
     {
         if (DebugEnabled())
         {
-            fprintf(stderr, "ohos_x509: libnet_ssl.so unavailable; falling back to OpenSSL\n");
+            fprintf(stderr, "openharmony_x509: libnet_ssl.so unavailable; falling back to OpenSSL\n");
         }
         return 0;
     }
@@ -268,7 +268,7 @@ OHOS_X509_INTERNAL int32_t OhosX509_TryVerify(X509_STORE_CTX* ctx, int32_t* hand
     {
         if (DebugEnabled())
         {
-            fprintf(stderr, "ohos_x509: intermediates present; falling back to OpenSSL\n");
+            fprintf(stderr, "openharmony_x509: intermediates present; falling back to OpenSSL\n");
         }
         return 0;
     }
@@ -282,7 +282,7 @@ OHOS_X509_INTERNAL int32_t OhosX509_TryVerify(X509_STORE_CTX* ctx, int32_t* hand
         unsigned long flags = X509_VERIFY_PARAM_get_flags(param);
         if (DebugEnabled())
         {
-            fprintf(stderr, "ohos_x509: flags=0x%lx\n", flags);
+            fprintf(stderr, "openharmony_x509: flags=0x%lx\n", flags);
         }
         unsigned long allowed = X509_V_FLAG_CHECK_SS_SIGNATURE | X509_V_FLAG_TRUSTED_FIRST;
 
@@ -296,7 +296,7 @@ OHOS_X509_INTERNAL int32_t OhosX509_TryVerify(X509_STORE_CTX* ctx, int32_t* hand
             {
                 if (DebugEnabled())
                 {
-                    fprintf(stderr, "ohos_x509: custom verification time; falling back\n");
+                    fprintf(stderr, "openharmony_x509: custom verification time; falling back\n");
                 }
                 return 0;
             }
@@ -307,7 +307,7 @@ OHOS_X509_INTERNAL int32_t OhosX509_TryVerify(X509_STORE_CTX* ctx, int32_t* hand
         {
             if (DebugEnabled())
             {
-                fprintf(stderr, "ohos_x509: unsupported verify flags 0x%lx; falling back\n", flags & ~allowed);
+                fprintf(stderr, "openharmony_x509: unsupported verify flags 0x%lx; falling back\n", flags & ~allowed);
             }
             return 0;
         }
@@ -318,7 +318,7 @@ OHOS_X509_INTERNAL int32_t OhosX509_TryVerify(X509_STORE_CTX* ctx, int32_t* hand
     {
         if (DebugEnabled())
         {
-            fprintf(stderr, "ohos_x509: no single trust anchor in the store; falling back to OpenSSL\n");
+            fprintf(stderr, "openharmony_x509: no single trust anchor in the store; falling back to OpenSSL\n");
         }
         return 0;
     }
@@ -334,8 +334,8 @@ OHOS_X509_INTERNAL int32_t OhosX509_TryVerify(X509_STORE_CTX* ctx, int32_t* hand
         return 0;
     }
 
-    OhosCertBlob certBlob = { 0, certLength, certPem };
-    OhosCertBlob caBlob = { 0, caLength, caPem };
+    OpenHarmonyCertBlob certBlob = { 0, certLength, certPem };
+    OpenHarmonyCertBlob caBlob = { 0, caLength, caPem };
     uint32_t rc = g_verify(&certBlob, &caBlob);
 
     OPENSSL_free(certPem);
@@ -343,7 +343,7 @@ OHOS_X509_INTERNAL int32_t OhosX509_TryVerify(X509_STORE_CTX* ctx, int32_t* hand
 
     if (DebugEnabled())
     {
-        fprintf(stderr, "ohos_x509: rc=%u definitive=%d\n", rc, IsDefinitive(rc));
+        fprintf(stderr, "openharmony_x509: rc=%u definitive=%d\n", rc, IsDefinitive(rc));
     }
 
     if (rc == 0)
