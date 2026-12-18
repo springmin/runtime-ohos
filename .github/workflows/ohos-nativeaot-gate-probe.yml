@@ -124,6 +124,17 @@ jobs:
             echo "seeded bootstrap host from $ap"
           fi
           find "$B" -maxdepth 4 -type f -printf '%p %s\n' | head -30 || true
+          # Mirror build-ohos-all's runtime band alias so ProductVersion-framework tools
+          # (e.g. ILLink.Tasks built with ProductVersion=12.0.0) can run on the
+          # prerelease SDK runtime installed in .dotnet.
+          rtbase=".dotnet/shared/Microsoft.NETCore.App"
+          if [ -d "$rtbase" ]; then
+            first_rt="$(ls -d "$rtbase"/* 2>/dev/null | head -1 || true)"
+            if [ -n "$first_rt" ] && [ ! -e "$rtbase/12.0.0" ]; then
+              cp -a "$first_rt" "$rtbase/12.0.0"
+              echo "seeded runtime alias 12.0.0 from $(basename "$first_rt")"
+            fi
+          fi
 
       - name: Build probe
         if: env.PROBE_RESTORE_ONLY != 'true'
