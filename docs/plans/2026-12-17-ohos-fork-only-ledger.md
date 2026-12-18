@@ -113,3 +113,7 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   Android/Windows/OSX/iOS no); #139497 reviewer question answered with the OpenHarmony
   workload `OpenHarmony.Hap.targets` property mapping. Docker prereqs #1863 remains
   blocked on the upstream `openssl-3.5.10.tar.gz` mirror (still 404 on 2026-12-18).
+- Arcade #17907 review reply (2026-12-18): answered jkotas that dotnet/runtime#139497 and
+  #139498 are actively enabling NativeAOT on OpenHarmony and that #17907 only guards
+  cross-build shapes that do not set `TargetOS=openharmony`; offered to drop the extra
+  checks and rely on `TargetOS` alone if maintainers prefer closing the workaround.
