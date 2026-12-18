@@ -8,10 +8,10 @@ add_compile_options(-Wno-incompatible-pointer-types-discards-qualifiers)
 
 set(NATIVE_LIBS_EXTRA)
 if (CLR_CMAKE_TARGET_OPENHARMONY)
-    # No krb5/gssapi headers in the OHOS sysroot; link-time stubs keep the
+    # No krb5/gssapi headers in the OpenHarmony sysroot; link-time stubs keep the
     # NetSecurityNative_* P/Invokes resolvable for NativeAOT.
     set(NATIVEGSS_SOURCES
-        pal_gssapi_ohos_stub.c
+        pal_gssapi_openharmony_stub.c
     )
 else()
     include(${CMAKE_CURRENT_LIST_DIR}/extra_libs.cmake)
