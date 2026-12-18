@@ -90,9 +90,9 @@ jobs:
               <UseSystemBrotli>true</UseSystemBrotli>
               <UseSystemZstd>true</UseSystemZstd>
               <CppCompilerAndLinker></CppCompilerAndLinker>
-              <IlcHostPackagePath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'host'))</IlcHostPackagePath>
-              <IlcFrameworkNativePath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'native'))</IlcFrameworkNativePath>
-              <IlcSdkPath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'sdk'))</IlcSdkPath>
+              <IlcHostPackagePath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'host'))</IlcHostPackagePath>
+              <IlcFrameworkNativePath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'native'))</IlcFrameworkNativePath>
+              <IlcSdkPath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'sdk'))</IlcSdkPath>
               <OHOS_NDK_HOME>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../ndk'))</OHOS_NDK_HOME>
               <_IsApplePlatform>false</_IsApplePlatform>
             </PropertyGroup>
