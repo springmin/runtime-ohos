@@ -117,3 +117,10 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   #139498 are actively enabling NativeAOT on OpenHarmony and that #17907 only guards
   cross-build shapes that do not set `TargetOS=openharmony`; offered to drop the extra
   checks and rely on `TargetOS` alone if maintainers prefer closing the workaround.
+
+- Full-build validation (2026-12-18): `sdk-ohos` run `50229413714` (`release/ohos-11.0.101-r8`,
+  runtime/aspnetcore `release/ohos-11.0.1`, `skip_sdk=false`, `upload_release=false`) completed
+  **success** with the repacked `workload-1.0.15` pin (`dffe6436...`); the runtime OpenSSL pin
+  check and SDK ICU/invariant artifact gate passed (`sdk-artifact: PASS`), producing artifact
+  `ohos-build-openharmony-arm64-50229413714` (528,358,256 bytes, SHA-256
+  `841f64e6393e7282f58154b974b7e1494a2284cac6449f05ceea4d3f788faf54`).
