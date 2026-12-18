@@ -432,6 +432,25 @@ jobs:
           find artifacts/packages -name '*.nupkg' -printf '%p %s\n' 2>/dev/null | sort > probe-out/packages.txt || true
           ls -lh artifacts/packages/Release/Shipping 2>/dev/null > probe-out/shipping.txt || true
 
+      - name: Upload runtime feed packs (allpacks)
+        if: success() && env.PROBE_VARIANT == 'allpacks'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-nativeaot-runtime-feed-${{ env.PROBE_VARIANT }}
+          path: |
+            artifacts/packages/Release/Shipping/Microsoft.DotNet.ILCompiler.*.nupkg
+            artifacts/packages/Release/Shipping/runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler.*.nupkg
+            artifacts/packages/Release/Shipping/runtime.linux-x64.Microsoft.DotNet.ILCompiler.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Runtime.openharmony-arm64.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Ref.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Host.openharmony-arm64.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Crossgen2.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NET.ILLink.Tasks.*.nupkg
+            artifacts/packages/Release/Shipping/dotnet-runtime-*.tar.gz
+            !artifacts/packages/Release/Shipping/*.symbols.nupkg
+          if-no-files-found: warn
+
       - name: Upload probe artifacts
         if: always()
         uses: actions/upload-artifact@v4
