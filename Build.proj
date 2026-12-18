@@ -28,6 +28,8 @@
       <RefPackFile Include="$(MicrosoftNetCoreAppRefPackDir)/**/*" />
       <RuntimePackFile Include="$(MicrosoftNetCoreAppRuntimePackDir)/**/*" />
       <RidGraphFile Include="$(ArtifactsBinDir)Microsoft.NETCore.Platforms/*.json" />
+      <RidGraphFile Include="$(LibrariesProjectRoot)Microsoft.NETCore.Platforms/src/runtime.json" />
+      <RidGraphFile Include="$(LibrariesProjectRoot)Microsoft.NETCore.Platforms/src/PortableRuntimeIdentifierGraph.json" />
       <BuildIntegrationFile Include="$(CoreCLRBuildIntegrationDir)*"
                             Condition="Exists('$(CoreCLRBuildIntegrationDir)')" />
 
