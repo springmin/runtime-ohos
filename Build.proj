@@ -19,7 +19,7 @@
     <ItemGroup>
       <AotSdkFile
         Include="$(CoreCLRAotSdkDir)/*"
-        Condition="'$(UseNativeAotForComponents)' == 'true'" />
+        Condition="'$(UseNativeAotForComponents)' == 'true' or '$(NativeAotSupported)' == 'true'" />
       <AppHostFile
         Include="$([MSBuild]::NormalizePath('$(DotNetHostBinDir)', 'apphost$(ExeSuffix)'))" />
       <AppHostFile

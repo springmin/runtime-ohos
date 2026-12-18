@@ -113,7 +113,8 @@
 
     <BootstrapSubsets>host.native+libs.sfx+libs.pretest</BootstrapSubsets>
     <BootstrapSubsets Condition="'$(UseNativeAotForComponents)' != 'true'">$(BootstrapSubsets)+clr.runtime+clr.corelib</BootstrapSubsets>
-    <BootstrapSubsets Condition="'$(UseNativeAotForComponents)' == 'true'">$(BootstrapSubsets)+clr.nativeaotlibs+clr.nativeaotruntime+libs.native</BootstrapSubsets>
+    <BootstrapSubsets Condition="'$(NativeAotSupported)' == 'true'">$(BootstrapSubsets)+clr.nativeaotlibs+clr.nativeaotruntime</BootstrapSubsets>
+    <BootstrapSubsets Condition="'$(UseNativeAotForComponents)' == 'true'">$(BootstrapSubsets)+libs.native</BootstrapSubsets>
 
     <SwapNativeForIL Condition="$(_subset.Contains('+bootstrap+'))">true</SwapNativeForIL>
 
