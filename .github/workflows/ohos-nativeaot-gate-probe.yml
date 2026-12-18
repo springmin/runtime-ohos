@@ -148,6 +148,12 @@ jobs:
                       ])]
                       for n in selected[:100]:
                           print('  ', n)
+                      if 'runtime.json' in names:
+                          try:
+                              rj = z.read('runtime.json').decode('utf-8', errors='replace')
+                              print('   runtime.json:', rj[:2000].replace('\n', ' '))
+                          except Exception as exc:
+                              print('   runtime.json read failed:', exc)
                       if 'tools/ilc' in names:
                           info = z.getinfo('tools/ilc')
                           with z.open('tools/ilc') as fh:
