@@ -124,3 +124,12 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   check and SDK ICU/invariant artifact gate passed (`sdk-artifact: PASS`), producing artifact
   `ohos-build-openharmony-arm64-50229413714` (528,358,256 bytes, SHA-256
   `841f64e6393e7282f58154b974b7e1494a2284cac6449f05ceea4d3f788faf54`).
+
+- Upstream review follow-up (2026-12-18, later): jkotas asked on #139497 why the direct
+  `libSystem.Security.Cryptography.Native.OpenSsl.a` cannot simply be included in the OpenHarmony
+  runtime pack; answered that the runtime pack ships only the shared `.so` (no OpenSSL binaries),
+  while a direct archive is tied to a matching static `libssl.a`/`libcrypto.a` build and the
+  workload supplies that matched trio through `StaticOpenSslCryptoArchive`/`StaticSslLibs`.
+  On Arcade #17907, confirmed that once NativeAOT works on OpenHarmony the OS should be removed
+  from the unsupported list entirely; offered to close the temporary cross-target workaround if
+  maintainers prefer relying on `TargetOS=openharmony`.
