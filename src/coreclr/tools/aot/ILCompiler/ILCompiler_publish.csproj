@@ -7,8 +7,8 @@
     <PublishDir>$(RuntimeBinDir)ilc-published/</PublishDir>
     <SelfContained>true</SelfContained>
     <PublishTrimmed>true</PublishTrimmed>
-    <PublishTrimmed Condition="'$(TargetsOpenHarmony)' == 'true'">false</PublishTrimmed>
-    <PublishSingleFile Condition="'$(TargetsOpenHarmony)' == 'true'">false</PublishSingleFile>
+    <PublishTrimmed Condition="'$(TargetsOpenHarmony)' == 'true' and '$(UseNativeAotForComponents)' != 'true'">false</PublishTrimmed>
+    <PublishSingleFile Condition="'$(TargetsOpenHarmony)' == 'true' and '$(UseNativeAotForComponents)' != 'true'">false</PublishSingleFile>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <AotOrSingleFile>true</AotOrSingleFile>
     <HostBundleIdentifier>com.microsoft.dotnet.ilc</HostBundleIdentifier>
