@@ -104,7 +104,7 @@ jobs:
             </Target>
           </Project>
           EOF
-          ./dotnet.sh msbuild "$work/fixture.proj" -nologo -v:m -t:SetupOSSpecificProps \
+          ./dotnet.sh msbuild "$work/fixture.proj" -nologo -v:m "-t:SetupOSSpecificProps;Dump" \
             "-p:RepoRoot=$PWD/" \
             "-p:OHOS_NDK_HOME=$work/ndk" \
             "-p:IlcHostPackagePath=$work/host/" \
