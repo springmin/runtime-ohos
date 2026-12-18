@@ -75,6 +75,10 @@
                          ILCompilerPackVersion="$(ProductVersion)"
                          ILCompilerRuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
                          Condition="'$(UseLocalILCompilerPack)' == 'true' and '@(KnownILCompilerPack->AnyHaveMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))' != 'true'" />
+    <!-- The Include above is skipped when the SDK has an entry; update the current entry's RIDs. -->
+    <KnownILCompilerPack Update="@(KnownILCompilerPack->WithMetadataValue('Identity', 'Microsoft.DotNet.ILCompiler')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                         ILCompilerRuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
+                         Condition="'$(UseLocalILCompilerPack)' == 'true'" />
     <KnownCrossgen2Pack Include="$(LocalFrameworkOverrideName).Crossgen2"
                         TargetFramework="$(NetCoreAppCurrent)"
                         Crossgen2PackNamePattern="$(LocalFrameworkOverrideName).Crossgen2.**RID**"
