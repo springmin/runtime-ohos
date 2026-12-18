@@ -95,7 +95,7 @@ jobs:
               <IlcSdkPath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'sdk'))</IlcSdkPath>
               <OHOS_NDK_HOME>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/ndk'))</OHOS_NDK_HOME>
               <_IsApplePlatform>false</_IsApplePlatform>
-    <StripSymbols>false</StripSymbols>
+              <StripSymbols>false</StripSymbols>
             </PropertyGroup>
             <Import Project="$(RepoRoot)src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets" />
             <Target Name="Dump">
