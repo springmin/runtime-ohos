@@ -60,6 +60,7 @@ jobs:
           command -v cmake clang ninja dotnet || true
           echo "OHOS_NDK_HOME=${OHOS_NDK_HOME:-unset}"
           echo "PROBE_VARIANT=$PROBE_VARIANT"
+          echo "PROBE_SUBSET=$PROBE_SUBSET"
 
       - name: Compute probe MSBuild properties
         run: |
@@ -120,43 +121,43 @@ jobs:
           set -euo pipefail
           mkdir -p probe-out
           python3 - <<'PY' > probe-out/package-checks.txt
-import glob, os, struct, zipfile
-ship = 'artifacts/packages/Release/Shipping'
-patterns = [
-    'Microsoft.DotNet.ILCompiler.*.nupkg',
-    'runtime.*.Microsoft.DotNet.ILCompiler.*.nupkg',
-    'Microsoft.NETCore.App.Runtime.NativeAOT.*.nupkg',
-]
-for pat in patterns:
-    matches = sorted(f for f in glob.glob(os.path.join(ship, pat)) if '.symbols.' not in f)
-    print(f'== {pat}: {len(matches)} ==')
-    for f in matches:
-        print(os.path.basename(f), os.path.getsize(f))
-        with zipfile.ZipFile(f) as z:
-            names = sorted(z.namelist())
-            selected = [n for n in names if any(k in n for k in [
-                'build/Microsoft.DotNet.ILCompiler.SingleEntry.targets',
-                'tools/ilc', 'tools/native/src', 'runtime.json',
-                'data/RuntimeList.xml',
-                'runtimes/openharmony-arm64/native/libSystem.Globalization.Native',
-                'runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native',
-                'runtimes/openharmony-arm64/lib/',
-                'runtimes/openharmony-arm64/native/libRuntime',
-                'runtimes/openharmony-arm64/native/libaotminipal',
-                'runtimes/openharmony-arm64/native/libbootstrapper',
-            ])]
-            for n in selected[:100]:
-                print('  ', n)
-            if 'tools/ilc' in names:
-                info = z.getinfo('tools/ilc')
-                with z.open('tools/ilc') as fh:
-                    data = fh.read(20)
-                if data.startswith(b'\x7fELF') and len(data) >= 20:
-                    machine = struct.unpack_from('<H', data, 18)[0]
-                    print('   tools/ilc ELF machine:', machine, 'size:', info.file_size)
-                else:
-                    print('   tools/ilc header:', data[:8].hex(), 'size:', info.file_size)
-PY
+          import glob, os, struct, zipfile
+          ship = 'artifacts/packages/Release/Shipping'
+          patterns = [
+              'Microsoft.DotNet.ILCompiler.*.nupkg',
+              'runtime.*.Microsoft.DotNet.ILCompiler.*.nupkg',
+              'Microsoft.NETCore.App.Runtime.NativeAOT.*.nupkg',
+          ]
+          for pat in patterns:
+              matches = sorted(f for f in glob.glob(os.path.join(ship, pat)) if '.symbols.' not in f)
+              print(f'== {pat}: {len(matches)} ==')
+              for f in matches:
+                  print(os.path.basename(f), os.path.getsize(f))
+                  with zipfile.ZipFile(f) as z:
+                      names = sorted(z.namelist())
+                      selected = [n for n in names if any(k in n for k in [
+                          'build/Microsoft.DotNet.ILCompiler.SingleEntry.targets',
+                          'tools/ilc', 'tools/native/src', 'runtime.json',
+                          'data/RuntimeList.xml',
+                          'runtimes/openharmony-arm64/native/libSystem.Globalization.Native',
+                          'runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native',
+                          'runtimes/openharmony-arm64/lib/',
+                          'runtimes/openharmony-arm64/native/libRuntime',
+                          'runtimes/openharmony-arm64/native/libaotminipal',
+                          'runtimes/openharmony-arm64/native/libbootstrapper',
+                      ])]
+                      for n in selected[:100]:
+                          print('  ', n)
+                      if 'tools/ilc' in names:
+                          info = z.getinfo('tools/ilc')
+                          with z.open('tools/ilc') as fh:
+                              data = fh.read(20)
+                          if data.startswith(b'\x7fELF') and len(data) >= 20:
+                              machine = struct.unpack_from('<H', data, 18)[0]
+                              print('   tools/ilc ELF machine:', machine, 'size:', info.file_size)
+                          else:
+                              print('   tools/ilc header:', data[:8].hex(), 'size:', info.file_size)
+          PY
           hostpk=$(ls artifacts/packages/Release/Shipping/runtime.linux-x64.Microsoft.DotNet.ILCompiler.*.nupkg 2>/dev/null | grep -v symbols | head -1 || true)
           if [ -n "$hostpk" ]; then
             tmp=$(mktemp -d)
@@ -183,6 +184,7 @@ PY
           mkdir -p probe-out
           {
             echo "variant=${PROBE_VARIANT:-}"
+            echo "subset=${PROBE_SUBSET:-}"
             echo "props=${PROBE_PROPS:-}"
             uname -a || true
             df -h / || true
