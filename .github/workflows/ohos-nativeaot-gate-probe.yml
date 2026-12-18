@@ -97,7 +97,6 @@ jobs:
           ./build.sh clr+libs+packs \
             -c release -arch arm64 -cross -os openharmony \
             -bootstrap \
-            /p:RestoreUseStaticGraphEvaluation=false \
             -cmakeargs "-DCMAKE_INCLUDE_PATH=/opt/ohos-assets/icu/include" \
             -cmakeargs "-DCMAKE_LIBRARY_PATH=/opt/ohos-assets/icu/lib" \
             -cmakeargs "-DOPENSSL_ROOT_DIR=/opt/ohos-assets/openssl" \
