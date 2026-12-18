@@ -7,6 +7,8 @@
     <PublishDir>$(RuntimeBinDir)crossgen2-published/</PublishDir>
     <SelfContained>true</SelfContained>
     <PublishTrimmed>true</PublishTrimmed>
+    <PublishTrimmed Condition="'$(TargetsOpenHarmony)' == 'true'">false</PublishTrimmed>
+    <PublishSingleFile Condition="'$(TargetsOpenHarmony)' == 'true'">false</PublishSingleFile>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <AotOrSingleFile>true</AotOrSingleFile>
     <HostBundleIdentifier>com.microsoft.dotnet.crossgen2</HostBundleIdentifier>

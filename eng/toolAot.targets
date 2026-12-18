@@ -15,7 +15,13 @@
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(AotOrSingleFile)' == 'true' and '$(UseNativeAotForComponents)' != 'true'">
-    <PublishSingleFile>true</PublishSingleFile>
+    <!-- OpenHarmony tools run from a CoreCLR split layout on device. The trimmed
+         single-file bundle loses interface-dispatched methods in ILCompiler.TypeSystem
+         (CustomAttributeTypeProvider.GetPrimitiveType and friends), so keep the
+         publish split and untrimmed for TargetsOpenHarmony. -->
+    <PublishSingleFile Condition="'$(TargetsOpenHarmony)' != 'true'">true</PublishSingleFile>
+    <PublishSingleFile Condition="'$(TargetsOpenHarmony)' == 'true'">false</PublishSingleFile>
+    <PublishTrimmed Condition="'$(TargetsOpenHarmony)' == 'true'">false</PublishTrimmed>
   </PropertyGroup>
 
   <!-- Use the SDK's ILCompilerTargetsPath hook to import ILC targets in the correct order,
