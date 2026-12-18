@@ -114,6 +114,68 @@ jobs:
             -cmakeargs "-DICU_I18N_LIBRARY=/opt/ohos-assets/icu/lib/libicui18n.a" \
             $PROBE_PROPS
 
+      - name: Validate built packages
+        if: success()
+        run: |
+          set -euo pipefail
+          mkdir -p probe-out
+          python3 - <<'PY' > probe-out/package-checks.txt
+import glob, os, struct, zipfile
+ship = 'artifacts/packages/Release/Shipping'
+patterns = [
+    'Microsoft.DotNet.ILCompiler.*.nupkg',
+    'runtime.*.Microsoft.DotNet.ILCompiler.*.nupkg',
+    'Microsoft.NETCore.App.Runtime.NativeAOT.*.nupkg',
+]
+for pat in patterns:
+    matches = sorted(f for f in glob.glob(os.path.join(ship, pat)) if '.symbols.' not in f)
+    print(f'== {pat}: {len(matches)} ==')
+    for f in matches:
+        print(os.path.basename(f), os.path.getsize(f))
+        with zipfile.ZipFile(f) as z:
+            names = sorted(z.namelist())
+            selected = [n for n in names if any(k in n for k in [
+                'build/Microsoft.DotNet.ILCompiler.SingleEntry.targets',
+                'tools/ilc', 'tools/native/src', 'runtime.json',
+                'data/RuntimeList.xml',
+                'runtimes/openharmony-arm64/native/libSystem.Globalization.Native',
+                'runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native',
+                'runtimes/openharmony-arm64/lib/',
+                'runtimes/openharmony-arm64/native/libRuntime',
+                'runtimes/openharmony-arm64/native/libaotminipal',
+                'runtimes/openharmony-arm64/native/libbootstrapper',
+            ])]
+            for n in selected[:100]:
+                print('  ', n)
+            if 'tools/ilc' in names:
+                info = z.getinfo('tools/ilc')
+                with z.open('tools/ilc') as fh:
+                    data = fh.read(20)
+                if data.startswith(b'\x7fELF') and len(data) >= 20:
+                    machine = struct.unpack_from('<H', data, 18)[0]
+                    print('   tools/ilc ELF machine:', machine, 'size:', info.file_size)
+                else:
+                    print('   tools/ilc header:', data[:8].hex(), 'size:', info.file_size)
+PY
+          hostpk=$(ls artifacts/packages/Release/Shipping/runtime.linux-x64.Microsoft.DotNet.ILCompiler.*.nupkg 2>/dev/null | grep -v symbols | head -1 || true)
+          if [ -n "$hostpk" ]; then
+            tmp=$(mktemp -d)
+            python3 -m zipfile -e "$hostpk" "$tmp"
+            ilc=$(find "$tmp" -path '*/tools/ilc' -type f | head -1 || true)
+            if [ -n "$ilc" ]; then
+              chmod +x "$ilc"
+              set +e
+              "$ilc" --version > "$tmp/ilc.out" 2>&1
+              rc=$?
+              set -e
+              {
+                echo "host_ilc_rc=$rc"
+                head -20 "$tmp/ilc.out"
+              } >> probe-out/package-checks.txt
+            fi
+            rm -rf "$tmp"
+          fi
+
       - name: Collect probe outputs
         if: always()
         run: |
