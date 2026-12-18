@@ -19,6 +19,10 @@ on:
         description: "Additional MSBuild properties appended to the probe"
         required: false
         default: ""
+      subset:
+        description: "Build subset passed to build.sh"
+        required: false
+        default: "clr+libs+packs"
 
 permissions:
   contents: read
@@ -33,6 +37,7 @@ jobs:
     env:
       PROBE_VARIANT: ${{ github.event.inputs.variant || 'standard' }}
       PROBE_EXTRA_PROPS: ${{ github.event.inputs.extra_props || '' }}
+      PROBE_SUBSET: ${{ github.event.inputs.subset || 'clr+libs+packs' }}
       OHOS_ASSETS: /opt/ohos-assets
       OPENSSL_ROOT_DIR: /opt/ohos-assets/openssl
       CMAKE_INCLUDE_PATH: /opt/ohos-assets/icu/include
@@ -94,7 +99,7 @@ jobs:
       - name: Build probe with standard bootstrap flow
         run: |
           set -euo pipefail
-          ./build.sh clr+libs+packs \
+          ./build.sh "$PROBE_SUBSET" \
             -c release -arch arm64 -cross -os openharmony \
             -bootstrap \
             -cmakeargs "-DCMAKE_INCLUDE_PATH=/opt/ohos-assets/icu/include" \
