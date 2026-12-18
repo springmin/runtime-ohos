@@ -93,8 +93,9 @@ jobs:
               <IlcHostPackagePath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'host'))</IlcHostPackagePath>
               <IlcFrameworkNativePath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'native'))</IlcFrameworkNativePath>
               <IlcSdkPath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'sdk'))</IlcSdkPath>
-              <OHOS_NDK_HOME>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../ndk'))</OHOS_NDK_HOME>
+              <OHOS_NDK_HOME>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/ndk'))</OHOS_NDK_HOME>
               <_IsApplePlatform>false</_IsApplePlatform>
+    <StripSymbols>false</StripSymbols>
             </PropertyGroup>
             <Import Project="$(RepoRoot)src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets" />
             <Target Name="Dump">
@@ -107,7 +108,6 @@ jobs:
             "-p:RepoRoot=$PWD/" \
             "-p:OHOS_NDK_HOME=$work/ndk" \
             "-p:IlcHostPackagePath=$work/host/" \
-            "-p:CppCompilerAndLinker=" \
             > probe-out/unix-targets.txt 2>&1 || { cat probe-out/unix-targets.txt; exit 1; }
           cat "$work/props.txt" | tee -a probe-out/unix-targets.txt
           grep -q "CppCompilerAndLinker=$work/ndk/native/llvm/bin/clang" "$work/props.txt"
