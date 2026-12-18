@@ -41,13 +41,13 @@ jobs:
           set -euo pipefail
           mkdir -p probe-out
           cat > arm64-subsets-probe.proj <<'EOF'
-<Project>
-  <Import Project="Directory.Build.props" />
-  <Target Name="Dump">
-    <Message Importance="high" Text="PROBE host=$(_hostOS) hostArch=$(_hostArch) buildArch=$(BuildArchitecture) targetOS=$(TargetOS) targetArch=$(TargetArchitecture) cross=$(CrossBuild) nativeAotSupported=$(NativeAotSupported) crossOS=$(_UseNativeAotForComponentsCrossOS) useNativeAotForComponents=$(UseNativeAotForComponents) bootstrapSubsets=$(BootstrapSubsets)" />
-  </Target>
-</Project>
-EOF
+          <Project>
+            <Import Project="Directory.Build.props" />
+            <Target Name="Dump">
+              <Message Importance="high" Text="PROBE host=$(_hostOS) hostArch=$(_hostArch) buildArch=$(BuildArchitecture) targetOS=$(TargetOS) targetArch=$(TargetArchitecture) cross=$(CrossBuild) nativeAotSupported=$(NativeAotSupported) crossOS=$(_UseNativeAotForComponentsCrossOS) useNativeAotForComponents=$(UseNativeAotForComponents) bootstrapSubsets=$(BootstrapSubsets)" />
+            </Target>
+          </Project>
+          EOF
           ./dotnet.sh msbuild arm64-subsets-probe.proj -nologo -v:m -t:Dump \
             -p:Configuration=Release -p:TargetOS=openharmony -p:TargetArchitecture=arm64 \
             -p:CrossBuild=true -p:NativeAotSupported=true -p:Subset=bootstrap \
@@ -70,39 +70,39 @@ EOF
           printf '#!/bin/sh\nexit 0\n' > "$work/ndk/native/llvm/bin/clang"
           chmod +x "$work/ndk/native/llvm/bin/clang"
           cat > "$work/fixture.proj" <<'EOF'
-<Project>
-  <PropertyGroup>
-    <TargetOS>openharmony</TargetOS>
-    <TargetsOpenHarmony>true</TargetsOpenHarmony>
-    <HostOS>linux</HostOS>
-    <BuildArchitecture>arm64</BuildArchitecture>
-    <TargetArchitecture>arm64</TargetArchitecture>
-    <RuntimeIdentifier>openharmony-arm64</RuntimeIdentifier>
-    <_hostOS>linux</_hostOS>
-    <_hostArchitecture>arm64</_hostArchitecture>
-    <_targetArchitecture>arm64</_targetArchitecture>
-    <_originalTargetOS>openharmony</_originalTargetOS>
-    <_targetOS>linux</_targetOS>
-    <_linuxLibcFlavor>musl</_linuxLibcFlavor>
-    <TargetsLinux>true</TargetsLinux>
-    <NativeLib>Shared</NativeLib>
-    <UseSystemZlib>true</UseSystemZlib>
-    <UseSystemBrotli>true</UseSystemBrotli>
-    <UseSystemZstd>true</UseSystemZstd>
-    <CppCompilerAndLinker></CppCompilerAndLinker>
-    <IlcHostPackagePath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'host'))</IlcHostPackagePath>
-    <IlcFrameworkNativePath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'native'))</IlcFrameworkNativePath>
-    <IlcSdkPath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'sdk'))</IlcSdkPath>
-    <OHOS_NDK_HOME>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../ndk'))</OHOS_NDK_HOME>
-    <_IsApplePlatform>false</_IsApplePlatform>
-  </PropertyGroup>
-  <Import Project="$(RepoRoot)src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets" />
-  <Target Name="Dump">
-    <WriteLinesToFile File="$(MSBuildProjectDirectory)/props.txt" Overwrite="true"
-      Lines="CppCompilerAndLinker=$(CppCompilerAndLinker);CppLinker=$(CppLinker);SysRoot=$(SysRoot);LinkerFlavor=$(LinkerFlavor);CrossCompileRid=$(CrossCompileRid);CrossCompileArch=$(CrossCompileArch);CrossCompileAbi=$(CrossCompileAbi);TargetTriple=$(TargetTriple)" />
-  </Target>
-</Project>
-EOF
+          <Project>
+            <PropertyGroup>
+              <TargetOS>openharmony</TargetOS>
+              <TargetsOpenHarmony>true</TargetsOpenHarmony>
+              <HostOS>linux</HostOS>
+              <BuildArchitecture>arm64</BuildArchitecture>
+              <TargetArchitecture>arm64</TargetArchitecture>
+              <RuntimeIdentifier>openharmony-arm64</RuntimeIdentifier>
+              <_hostOS>linux</_hostOS>
+              <_hostArchitecture>arm64</_hostArchitecture>
+              <_targetArchitecture>arm64</_targetArchitecture>
+              <_originalTargetOS>openharmony</_originalTargetOS>
+              <_targetOS>linux</_targetOS>
+              <_linuxLibcFlavor>musl</_linuxLibcFlavor>
+              <TargetsLinux>true</TargetsLinux>
+              <NativeLib>Shared</NativeLib>
+              <UseSystemZlib>true</UseSystemZlib>
+              <UseSystemBrotli>true</UseSystemBrotli>
+              <UseSystemZstd>true</UseSystemZstd>
+              <CppCompilerAndLinker></CppCompilerAndLinker>
+              <IlcHostPackagePath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', 'host'))</IlcHostPackagePath>
+              <IlcFrameworkNativePath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'native'))</IlcFrameworkNativePath>
+              <IlcSdkPath>$([System.IO.Path]::NormalizeDirectory('$(MSBuildProjectDirectory)', 'sdk'))</IlcSdkPath>
+              <OHOS_NDK_HOME>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../ndk'))</OHOS_NDK_HOME>
+              <_IsApplePlatform>false</_IsApplePlatform>
+            </PropertyGroup>
+            <Import Project="$(RepoRoot)src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets" />
+            <Target Name="Dump">
+              <WriteLinesToFile File="$(MSBuildProjectDirectory)/props.txt" Overwrite="true"
+                Lines="CppCompilerAndLinker=$(CppCompilerAndLinker);CppLinker=$(CppLinker);SysRoot=$(SysRoot);LinkerFlavor=$(LinkerFlavor);CrossCompileRid=$(CrossCompileRid);CrossCompileArch=$(CrossCompileArch);CrossCompileAbi=$(CrossCompileAbi);TargetTriple=$(TargetTriple)" />
+            </Target>
+          </Project>
+          EOF
           ./dotnet.sh msbuild "$work/fixture.proj" -nologo -v:m -t:SetupOSSpecificProps \
             "-p:RepoRoot=$PWD/" \
             "-p:OHOS_NDK_HOME=$work/ndk" \
