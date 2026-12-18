@@ -135,6 +135,13 @@ jobs:
               echo "seeded runtime alias 12.0.0 from $(basename "$first_rt")"
             fi
           fi
+          if [ "${PROBE_VARIANT:-}" = "components" ]; then
+            bdir="$PWD/artifacts/bin/coreclr/openharmony.arm64.Release/build"
+            mkdir -p "$bdir"
+            cp -f src/coreclr/nativeaot/BuildIntegration/* "$bdir/"
+            echo "seeded BuildIntegration targets into $bdir"
+            ls "$bdir" | head -20 || true
+          fi
 
       - name: Build probe
         if: env.PROBE_RESTORE_ONLY != 'true'
