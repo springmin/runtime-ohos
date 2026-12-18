@@ -176,6 +176,7 @@ jobs:
             fi
             rm -rf "$tmp"
           fi
+          cat probe-out/package-checks.txt
 
       - name: Collect probe outputs
         if: always()
@@ -202,4 +203,12 @@ jobs:
           path: |
             artifacts/log/**
             probe-out/**
+          if-no-files-found: warn
+
+      - name: Upload probe summary artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-nativeaot-probe-out-${{ env.PROBE_VARIANT }}
+          path: probe-out/**
           if-no-files-found: warn
