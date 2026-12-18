@@ -104,6 +104,27 @@ jobs:
             -c release -arch arm64 -cross -os openharmony -restore \
             $PROBE_PROPS
 
+      - name: Seed bootstrap layout for UseBootstrapLayout probes
+        if: env.PROBE_RESTORE_ONLY != 'true' && contains(env.PROBE_PROPS, 'UseBootstrapLayout=true')
+        run: |
+          set -eu
+          B="$PWD/artifacts/bootstrap/openharmony-arm64"
+          ref="$(ls -d .dotnet/packs/Microsoft.NETCore.App.Ref/* 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -n "$ref" ]; then
+            mkdir -p "$B/microsoft.netcore.app/ref"
+            cp -a "$ref"/. "$B/microsoft.netcore.app/ref/"
+            echo "seeded bootstrap ref from $ref"
+          fi
+          ap="$(find .dotnet/packs -path '*Microsoft.NETCore.App.Host.linux-x64*/runtimes/linux-x64/native/apphost' 2>/dev/null | head -1 || true)"
+          if [ -n "$ap" ]; then
+            mkdir -p "$B/host"
+            cp -f "$ap" "$B/host/apphost"
+            sf="$(dirname "$ap")/singlefilehost"
+            [ -f "$sf" ] && cp -f "$sf" "$B/host/singlefilehost" || true
+            echo "seeded bootstrap host from $ap"
+          fi
+          find "$B" -maxdepth 4 -type f -printf '%p %s\n' | head -30 || true
+
       - name: Build probe
         if: env.PROBE_RESTORE_ONLY != 'true'
         run: |
