@@ -186,11 +186,11 @@ PY
         case "$_os" in
             openharmony) _props=(-p:TargetOS=openharmony -p:TargetsOpenHarmony=true -p:TargetsUnix=true) ;;
             linux) _props=(-p:TargetOS=linux -p:TargetsUnix=true) ;;
-            android) _props=(-p:TargetOS=android -p:TargetsUnix=true -p:TargetsAndroid=true) ;;
+            android) _props=(-p:TargetOS=android -p:TargetsUnix=true -p:TargetsAndroid=true -p:TargetsMobile=true) ;;
             freebsd) _props=(-p:TargetOS=freebsd -p:TargetsUnix=true) ;;
             windows) _props=(-p:TargetOS=windows) ;;
             osx) _props=(-p:TargetOS=osx -p:TargetsUnix=true -p:TargetsOSX=true) ;;
-            ios) _props=(-p:TargetOS=ios -p:TargetsUnix=true -p:TargetsAppleMobile=true) ;;
+            ios) _props=(-p:TargetOS=ios -p:TargetsUnix=true -p:TargetsAppleMobile=true -p:TargetsMobile=true) ;;
             *) echo "unknown test OS: $_os" >&2; return 2 ;;
         esac
         ( cd "$WORK/c2" && "$DOTNET" msbuild runtime.ILCompiler.proj -nologo \
@@ -232,7 +232,7 @@ for suffix in expected:
 print(f"NONE_ITEMS={len(items)}")
 PY
     }
-    for os in openharmony linux android freebsd; do
+    for os in openharmony linux freebsd; do
         if eval_items "$WORK/c2/$os.json" "$os"; then
             if check_c2_items "$WORK/c2/$os.json" yes; then
                 pass_ "C2 split project packages native sources for ELF host $os"
@@ -244,7 +244,7 @@ PY
             sed -n '1,80p' "$WORK/c2/$os.json" >&2 || true
         fi
     done
-    for os in windows osx ios; do
+    for os in android windows osx ios; do
         if eval_items "$WORK/c2/$os.json" "$os"; then
             if check_c2_items "$WORK/c2/$os.json" no; then
                 pass_ "C2 split project does not expand native sources for $os"

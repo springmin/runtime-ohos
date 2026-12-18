@@ -1,8 +1,8 @@
 # OpenHarmony ICU loader: minimal upstream runtime change
 
 **Date:** 2026-12-17
-**Status:** opened upstream as dotnet/runtime#139493 (OPEN, mergeable).
-**Local branch:** `pr/ohos-icu-loader` at `0f3e7a79928` (two commits), based on `upstream/main` (`472d9fd336e`).
+**Status:** MERGED upstream as dotnet/runtime#139493 (merge commit `926e92a13d47807e03999ebb83708296c782cea3`, 2026-12-18).
+**Local branch:** `pr/ohos-icu-loader` at `0f3e7a79928` (two commits), based on `upstream/main` (`472d9fd336e`); fork branch deleted after merge.
 **Review follow-up:** `0f3e7a79928` keeps the generic versioned-library probe and `DOTNET_ICU_VERSION_OVERRIDE` as a fallback when the OpenHarmony device pair fails; both review comments were answered with on-device validation (see `2026-12-18-ohos-icu-review-validation.md`).
 **Scope:** runtime only — `src/native/libs/System.Globalization.Native/`.
 
@@ -66,4 +66,4 @@ Those stay in the workload/SDK distribution layers. See
 - [x] Confirm with the maintainer that an upstream runtime PR may be opened for this batch.
 - [x] Push `pr/ohos-icu-loader` and open a single-topic PR (`System.Globalization.Native: add OpenHarmony ICU loader`, dotnet/runtime#139493).
 - [x] Do not include `docs/plans/` or workload/SDK staging files in the upstream PR.
-- [ ] After upstream merge, drop the fork branch and keep only the workload/SDK staging layers.
+- [x] After upstream merge, drop the fork branch and keep only the workload/SDK staging layers.
