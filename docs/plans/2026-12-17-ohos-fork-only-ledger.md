@@ -66,3 +66,22 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   (expected 2027-01-12); `selftest-packs.sh` T9 retains the known-unpublished-pack baseline.
 - Upstream ICU PR dotnet/runtime#139493 is open (branch pushed to `springmin/runtime-ohos:pr/ohos-icu-loader`); mergeability is clean. Review follow-up `0f3e7a79928` keeps the generic ICU probe and `DOTNET_ICU_VERSION_OVERRIDE` as fallback; both review comments were answered. On API 26: HAP preloaded ICU 74.2 `cultures=860` / ICU 72.1 `cultures=819`, direct shell no-preload `860`/`819`, legacy-only fallback `860`, override=72 fallback `819`; native loader probe direct/preload `LoadICU=1`. See `2026-12-18-ohos-icu-review-validation.md`. Full SDK CLI redist rebuild/artifact verification is wired into `ohos-full-build.yml` and awaits a Linux CI build; local SDK source changes and offline artifact gates passed.
 - NativeAOT candidate validation added (`scripts/test-ohos-aot-upstream-candidates.sh`): candidate 1 9/9 checks, candidate 2 7/7 checks (after #139498 review change: openharmony/linux/android/freebsd included; windows/osx/ios excluded), plus negative controls fail on the unmodified peer checkout. Upstream PRs dotnet/runtime#139497 (`pr/ohos-aot-static-crypto-archive` @ `eee6ea716e7`, +4/-2) and dotnet/runtime#139498 (`pr/ohos-ilcompiler-native-sources` @ `0e6947532ce`, all-ELF-host condition applied from review) are OPEN and mergeable. See `2026-12-17-ohos-upstream-nativeaot-prs.md`.
+
+## Closeout status (2026-12-18)
+
+- Fork branches pushed: dev `feature/openharmony` (`c15f3c28114`), 11.0.2
+  `release/ohos-11.0.2` (`15fa4f41c03`), r8 `release/ohos-11.0.1`
+  (`9feb66c7411`), plus matching `feat/ohos-porting-upstream-aligned*` aliases.
+  Upstream PRs #139493 (ICU fallback + override), #139497 (static crypto
+  archive) and #139498 (all-ELF-host ILCompiler native sources) remain open
+  awaiting review/CI; no new upstream PR was opened.
+- Workload refresh for this batch: published ICU-carrying bundles
+  `workload-1.0.14` (dev, SHA-256 `966943b37f23e41e38d4362bc6ded51a8bfe9187f147b7e9ab994e00ba21b563`)
+  and `workload-1.0.15` (r8, SHA-256
+  `ef88e5ce1abaa6bc37a70b4bd4f6e75e1ae11cdec571ca818fe48c3c7cded3d0`),
+  mirrored to `ohos-workload`; SDK dev/r8 pins updated. MTP device test host
+  validated with `dotnet test` on API 26 (2/2 tests passed). The 11.0.2 bundle
+  remains blocked on official .NET 11.0.2 runtime/aspnetcore packs.
+- SDK validation full-build workflow run `50193829502` was dispatched for
+  `release/ohos-11.0.101-r8` with `runtime_ref=release/ohos-11.0.1`,
+  `aspnetcore_ref=release/ohos-11.0.1` and `upload_release=false`.
