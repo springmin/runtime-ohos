@@ -129,15 +129,19 @@ jobs:
         run: |
           set -euo pipefail
           ship="$PWD/artifacts/packages/Release/Shipping"
+          version="$(ls "$ship"/Microsoft.DotNet.ILCompiler.*.nupkg | grep -v symbols | head -1 | xargs basename | sed 's/^Microsoft\.DotNet\.ILCompiler\.//; s/\.nupkg$//')"
           if ! ls "$ship"/Microsoft.NET.ILLink.Tasks.*.nupkg >/dev/null 2>&1; then
             ./dotnet.sh pack --no-build --no-restore \
               /p:Configuration=Release \
               /p:ToolsConfiguration=Release \
+              /p:VersionSuffix=dev \
+              /p:PackageVersion="$version" \
               /p:ContinuousIntegrationBuild=true \
               /p:DisablePackageBaselineValidation=true \
               "$PWD/src/tools/illink/src/ILLink.Tasks/ILLink.Tasks.csproj"
           fi
           ls -lh "$ship"/Microsoft.NET.ILLink.Tasks*.nupkg
+          test -f "$ship/Microsoft.NET.ILLink.Tasks.$version.nupkg"
 
       - name: Validate built packages
         if: success()
@@ -295,8 +299,8 @@ jobs:
           dotnet_bin="$PWD/.dotnet/dotnet"
           [ -x "$dotnet_bin" ] || dotnet_bin="$(command -v dotnet)"
           version="$(ls "$ship"/Microsoft.DotNet.ILCompiler.*.nupkg | grep -v symbols | head -1 | xargs basename | sed 's/^Microsoft\.DotNet\.ILCompiler\.//; s/\.nupkg$//')"
-          ridgraph="$PWD/artifacts/bootstrap/openharmony-arm64/ridgraph/runtime.json"
-          [ -f "$ridgraph" ] || ridgraph="$PWD/src/libraries/Microsoft.NETCore.Platforms/src/runtime.json"
+          ridgraph="$PWD/artifacts/bootstrap/openharmony-arm64/ridgraph/PortableRuntimeIdentifierGraph.json"
+          [ -f "$ridgraph" ] || ridgraph="$PWD/src/libraries/Microsoft.NETCore.Platforms/src/PortableRuntimeIdentifierGraph.json"
           echo "local feed version: $version"
           echo "RID graph: $ridgraph"
           work="$PWD/probe-out/consumer-e2e"
@@ -332,6 +336,7 @@ jobs:
                 RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
               <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler"
                 ILCompilerPackVersion="$version"
+                ILCompilerRuntimePackNamePattern="Microsoft.NETCore.App.Runtime.NativeAOT.**RID**"
                 ILCompilerRuntimeIdentifiers="%(ILCompilerRuntimeIdentifiers);openharmony-arm64"
                 ILCompilerPortableRuntimeIdentifiers="%(ILCompilerPortableRuntimeIdentifiers);openharmony-arm64" />
               <KnownAppHostPack Update="Microsoft.NETCore.App"
