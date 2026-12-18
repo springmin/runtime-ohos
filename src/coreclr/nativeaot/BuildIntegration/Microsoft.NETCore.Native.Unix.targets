@@ -16,7 +16,12 @@ The .NET Foundation licenses this file to you under the MIT license.
   <PropertyGroup>
     <CppCompilerAndLinkerAlternative />
     <CppCompilerAndLinkerAlternative Condition="'$(CppCompilerAndLinker)' == '' and '$(_IsApplePlatform)' != 'true'">gcc</CppCompilerAndLinkerAlternative>
+    <!-- OpenHarmony NDK ships its own clang/sysroot; prefer it when the build environment provides OHOS_NDK_HOME. -->
+    <_OpenHarmonyNdkRoot Condition="'$(OHOS_NDK_HOME)' != ''">$([MSBuild]::EnsureTrailingSlash('$(OHOS_NDK_HOME)'))</_OpenHarmonyNdkRoot>
+    <_OpenHarmonyClang Condition="'$(_OpenHarmonyNdkRoot)' != '' and Exists('$(_OpenHarmonyNdkRoot)native/llvm/bin/clang')">$(_OpenHarmonyNdkRoot)native/llvm/bin/clang</_OpenHarmonyClang>
+    <CppCompilerAndLinker Condition="'$(CppCompilerAndLinker)' == '' and '$(_OpenHarmonyClang)' != '' and ('$(_originalTargetOS)' == 'openharmony' or '$(TargetsOpenHarmony)' == 'true')">$(_OpenHarmonyClang)</CppCompilerAndLinker>
     <CppCompilerAndLinker Condition="'$(CppCompilerAndLinker)' == ''">clang</CppCompilerAndLinker>
+    <SysRoot Condition="'$(SysRoot)' == '' and '$(_OpenHarmonyNdkRoot)' != '' and Exists('$(_OpenHarmonyNdkRoot)native/sysroot') and ('$(_originalTargetOS)' == 'openharmony' or '$(TargetsOpenHarmony)' == 'true')">$(_OpenHarmonyNdkRoot)native/sysroot</SysRoot>
     <CppLinker>$(CppCompilerAndLinker)</CppLinker>
     <CppLibCreator>ar</CppLibCreator>
     <_SymbolPrefix Condition="'$(_IsApplePlatform)' == 'true'">_</_SymbolPrefix>
@@ -47,7 +52,7 @@ The .NET Foundation licenses this file to you under the MIT license.
       <CrossCompileRid />
       <CrossCompileRid Condition="'$(_hostOS)' != '$(_originalTargetOS)' or '$(_hostArchitecture)' != '$(_targetArchitecture)'">$(RuntimeIdentifier)</CrossCompileRid>
 
-      <CrossCompileArch Condition="'$(_hostArchitecture)' != '$(_targetArchitecture)'">$(_targetArchitecture)</CrossCompileArch>
+      <CrossCompileArch Condition="'$(_hostArchitecture)' != '$(_targetArchitecture)' or '$(_hostOS)' != '$(_originalTargetOS)'">$(_targetArchitecture)</CrossCompileArch>
       <CrossCompileArch Condition="$(CrossCompileRid.EndsWith('-x64'))">x86_64</CrossCompileArch>
       <CrossCompileArch Condition="$(CrossCompileRid.EndsWith('-arm64')) and '$(_IsApplePlatform)' != 'true'">aarch64</CrossCompileArch>
       <CrossCompileArch Condition="$(CrossCompileRid.EndsWith('-arm64')) and '$(_IsApplePlatform)' == 'true'">arm64</CrossCompileArch>

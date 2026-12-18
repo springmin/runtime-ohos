@@ -11,7 +11,7 @@
     <!-- Use .dwarf files instead of .dsym files since our symbol exporting may not safely handle folders. -->
     <NativeSymbolExt Condition="'$(_IsApplePlatformToolAot)' == 'true'">.dwarf</NativeSymbolExt>
     <DsymUtilOptions Condition="'$(_IsApplePlatformToolAot)' == 'true'">--flat >/dev/null 2>&amp;1</DsymUtilOptions>
-    <UseCommonLocateNativeCompilerTarget Condition="'$(HostOS)' != 'windows'">true</UseCommonLocateNativeCompilerTarget>
+    <UseCommonLocateNativeCompilerTarget Condition="'$(HostOS)' != 'windows' and '$(PortableOS)' != 'openharmony' and '$(TargetsOpenHarmony)' != 'true'">true</UseCommonLocateNativeCompilerTarget>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(AotOrSingleFile)' == 'true' and '$(UseNativeAotForComponents)' != 'true'">
