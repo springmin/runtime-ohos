@@ -416,3 +416,54 @@
 
 - 极简 12.0 SDK 已证明可由现有 runtime feed + aspnetcore 12.0 pack 构建并在真机完成 JIT、self-contained 与 NativeAOT 发布/运行（NativeAOT 需 `CompressSymbols=false` + host 工具签名；加密功能需静态 OpenSSL direct archive）。
 - 下一步：构建并发布包含 workload manifests/packs 的 12.0 OpenHarmony workload bundle（含 CLI ICU wrapper/环境、host 工具签名方案与静态 OpenSSL 资产），再跑 `maui-ohos` HostApp AOT / IL gate 与 `sdk-ohos` 完整 restore 验证；之后处理最终 Arcade unsupported 条目删除（需用户确认）。
+
+---
+
+## 4.4 12.0 workload bundle、workload 真机闭环与 MAUI HostApp gate（2026-12-19 下午）
+
+### 12.0 OpenHarmony workload bundle 1.0.16（fork，非正式发布）
+
+- 在 `ohos-workload` 新增 fork 分支 `feature/openharmony-12`（远端 layout commit `969f3f9521ad`，docs commit `d39c4b2151d6`），新增 `manifests/12.0.100/microsoft.net.sdk.openharmony/`、`Microsoft.OpenHarmony.Sdk/1.0.5`、`Ref/Runtime.*/1.0.1`（`frameworkList`/`RuntimeList` TFM `12.0`）、`Templates/1.0.4`（模板 TFM `net12.0-openharmony*`），并补充 `docs/12.0-openharmony-workload.md`。
+- Sdk pack 1.0.5 相对 11.0 的修正：
+  - manifest `platforms` 增加 `openharmony-arm64`（否则设备端 `dotnet workload install openharmony` 报 `Workload ID openharmony isn't supported on this platform`）；安装后 `dotnet workload list` 显示 `openharmony 1.0.16/12.0.100`。
+  - `Sdk/Sdk.targets` 对无 API 后缀的 `net12.0-openharmony` 默认 `TargetPlatformVersion=20.0`（此前为 `0.0`，触发 `SupportedOSPlatformVersion must be between 20.0 and 0.0` / `NETSDK1135`）。
+  - `OpenHarmony.PlatformItems.targets` 的 `Microsoft.OpenHarmony` `KnownFrameworkReference` 由 `net11.0` 改为 `net12.0`；AspNetCore 旧版 pin 仍仅限 v11.0，net12 使用 SDK 自带 AspNetCore targeting/runtime pack 引用。
+  - `templates/OpenHarmonyAppContextInitializer.cs` 增加 `#nullable enable` 与 `#pragma warning disable CA2255`，避免注入到 nullable disabled/warnings-as-errors 的库项目时编译失败。
+  - `OpenHarmony.BuildContracts.targets` 的 local ILLink fallback 警告条件增加 `Exists(.../build/Microsoft.NET.ILLink.targets)`，消除空路径假警告。
+  - `OpenHarmony.NativeAot.targets` 默认 `CompressSymbols=false`（NDK `ld.lld` 无 zlib，`-gz=zlib` 会链接失败）；新增 `_OpenHarmonyCodesignIlcTools` target：在 OpenHarmony host 的 NativeAOT publish 中于 `IlcCompile` 前调用 workload 自带 `OpenHarmonyCodesign`（ElfSigner）签名 NuGet ILCompiler pack 的 `tools/` ELF，x64 Linux 交叉构建自动跳过。
+- 构建与发布：使用现有 runtime feed artifact `17277428662` + aspnetcore 12.0 pack，在本地完成 feed/ICU/asset 布局与 `SDK_BAND=12.0.100 sh scripts/pack-workload-bundle.sh`，产物发布到 fork prerelease `springmin/ohos-workload@ci-openharmony-workload-12`：
+  - `openharmony-workload-1.0.16.tar.gz`：54,870,287 B，SHA-256 `8d19ec588da42559af200d25221f7fb50ad871b0eb91d2b3e71db11a747773ce`；
+  - `ohos-aot-static-openssl-11.0.1-3.5.10-pic.tar.gz`：3,995,475 B，SHA-256 `47adb1cb01b21e4559354ff4976ea61c270a98ee23adf4a2638e09fca5d40b6d`（11.0.1 体系构建的 3.5.10 PIC 静态 OpenSSL + direct crypto archive，作为本次探针静态资产；12.0 专属资产仍需重建/pin）；
+  - 同 release 的 `SHA256SUMS`。
+- 探针限制（记录，不冒充产品完成）：Ref/Runtime pack 的受管 DLL 仍沿用 11.0 构建产物放入 `net12.0` 布局（restore/build 证明兼容，但正式 12.0 bundle 应以 `net12.0` 重编）；`scripts/prepare-packs.sh` 仍只服务 11.0 布局，需参数化；ICU `.so/.dat` 与 `libopenharmonyhost.so` 仍按仓库约定不入 git，由资产 bundle 物化。
+
+### 12.0 workload 真机闭环（minimal SDK + workload 1.0.16）
+
+- 把最终 bundle 安装到 minimal 12.0 SDK（API 26 设备）后：`net12.0-openharmony20.0` 与无版本 `net12.0-openharmony` 均 restore/build 成功；`net12.0-openharmony20.0` AOT publish 用全新 NuGet cache 验证自动签名路径：不手动 selfsign、不传 `CompressSymbols=false`，仅 `PublishAot=true`/`PublishAotUsingRuntimePack=true` 即 `publish_rc=0`，产出 `libhello-aot2.so`（1.1 MB，AArch64 ELF64 shared object，`.codesign` 存在，`NEEDED` 仅 `libc.so`）与 `libhello-aot2.so.dbg`（4.2 MB），证明 `_OpenHarmonyCodesignIlcTools` 与 `CompressSymbols` 默认生效。
+- CLI ICU 环境：在 minimal SDK 上验证 `sdk-ohos/eng/ohos-install/dotnet-ohos` wrapper 无需手工环境即可 `--version`→`12.0.100`（通过 `param get const.ohos.apiversion`=26 选择 `icu/OpenHarmony-v6.1-Release` 并设置 `ICU_DATA`/`LD_LIBRARY_PATH`）；安装器 `setup_profile` 写同逻辑 profile。裸解压 minimal SDK tarball 直调 `dotnet` 仍需显式设这两项环境（或使用安装器/wrapper）。
+
+### maui-ohos HostApp restore/build/AOT gate（fork 探针）
+
+- fork 分支 `springmin/maui-ohos@ci/hostapp-12-aot-probe`（远端 commit `bdc7721596df`，本地 `0e00bb2f60`）做探针修补（未改上游/正式 feature 分支）：
+  - `src/Core/maps/src/Maps.csproj`：`-openharmony` 编入 3 个 `*.Standard.cs` handler fallback，满足 `MapHandler`/`MapPinHandler`/`MapElementHandler` 接口（OpenHarmony 无原生地图实现）。
+  - `src/Controls/src/Core/TabbedPage/TabbedPage.Mapper.cs`：`InstallPlatformViewFactory` 的 `#if PLATFORM` 改为 `#if PLATFORM && !OPENHARMONY`（OpenHarmony 无 `OnCreatePlatformView`）。
+  - `src/BlazorWebView/src/Maui/OpenHarmony/BlazorWebViewHandler.OpenHarmony.cs`：新增最小 OpenHarmony partial（原包只有 Android/iOS/Windows/Standard partial，且 `PLATFORM` 已定义，主文件引用缺失成员）。
+  - `src/Graphics/src/Graphics/PlatformImage.cs`：`#if !PLATFORM` 改为 `#if !PLATFORM || OPENHARMONY`，提供通用 `PlatformImage` 供共享 HostApp 测试页编译（真实绘制后端仍是 `Microsoft.OpenHarmony.Maui.Graphics`）。
+  - `src/Controls/tests/TestCases.HostApp/**`：移除 56 个 `[XamlCompilation(...)]` 属性（含 1 个 assembly 级属性）；`XamlCompilationAttribute` 在 `NET12_0_OR_GREATER` 下是 `Obsolete(..., error: true)`。
+- 探针环境/参数（如实记录 quirk）：
+  - restore 用 minimal 12 SDK + 已安装 12.0 workload + runtime feed `/tmp/opencode/sdk12-feed`，不传旧的 `-p:RuntimeFrameworkVersion=12.0.0-dev`/`-p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev`（后者会把平台 runtime pack 版本强改为 12.0.0-dev 并从 NuGet 下载，导致 `NU1101 Microsoft.OpenHarmony.Runtime.20.0.openharmony-arm64` 而非使用已安装 1.0.1 pack）；restore **成功**（12 个项目）。
+  - `.buildtasks` 由缓存 NuGet 包 `11.0.10` 的 Microsoft.Maui.Core / Controls.BuildTasks / Resizetizer 任务文件与本次重编 SourceGen/BindingSourceGen/HybridWebViewSourceGen DLL 拼装；干净 `Microsoft.Maui.BuildTasks.slnf` 构建仍受 Resizetizer 的 Skia/Svg NuGet 依赖网络恢复缓慢阻塞（`Resizetizer` assets 缺失）。
+  - net12 编译器拒绝 MAUI 11 代的 `updated-memory-safety-rules` feature flag，且既有 OpenHarmony `extern` P/Invoke 未标 `unsafe`/`safe`（CS9389），因此探针用 `-p:Features= -p:MemorySafetyRulesVersion=1 -p:TreatWarningsAsErrors=false`；正式迁移应修源码而不是长期禁用规则。
+  - 发布/还原必须让 `NUGET_PACKAGES` 与 restore 使用的目录一致（探针为 `/tmp/opencode/sdk12-cli-home/.nuget/packages`）；否则 MSBuild `NuGetPackageRoot` 落到 `/storage/...`，ILCompiler targets 未导入，会静默退化成普通 self-contained publish（第一轮 publish 曾出现此假成功，已识别并重跑）。
+  - AOT 命令：`dotnet publish -c Release -f net12.0-openharmony -r openharmony-arm64 --no-restore -p:NativeAotSupported=true -p:_UseNativeAot=true -p:OpenHarmonyStaticOpenSsl=true -p:OpenHarmonyStaticOpenSslDir=...`。
+- 结果：
+  - `dotnet build -c Release -f net12.0-openharmony` **成功**（2m10s；`Controls.TestCases.HostApp.dll` 11 MB；11 个工程依赖全部构建，含 Core/Controls/Maps/BlazorWebView/Foldable）。
+  - `dotnet publish`（真实 NativeAOT，含 ILLink/ILC/静态 OpenSSL direct archive 链接）**publish_rc=0**：日志选择 11.0.1/3.5.10-PIC direct archive 并 `Generating native code`，产出 `libControls.TestCases.HostApp.so`（1.1 MB，AArch64 ELF shared object，`.codesign` 存在，`NEEDED` 仅 `libc.so`）+ `.so.dbg`（4.2 MB），0 warning/error shell 输出。
+  - 说明：in-tree HostApp 在无 MAUI workload 的探针形态下没有 `openharmony_app_main`/managed Main 入口（workload 将 AOT OutputType 归一为 Library/Shared），因此 ILC 只 root 了共享库最小表面，`.so` 仅 1.1 MB；这是完整 NativeAOT 编译/链接链路的 gate 证据，不是可运行 HostApp HAP 产物。可运行 HostApp HAP 仍需 workload 的 HAP AOT entry-point 接线与后续 IL 裁剪告警整理。
+
+### 下一步
+
+1. 在 `ohos-workload` 12.0 分支补 `prepare-packs.sh` 的 `net12.0`/12.0 runtime pack 参数化，重编 `net12.0` 受管 Ref/Runtime 组件并刷新 12.0 bundle；补 12.0 selftest。
+2. 生成并 pin 12.0 专属静态 OpenSSL 3.5.10 LTS + PIC direct archive（禁用 `no-shared`，保持静态默认），以及 12.0 workload ICU 资产 release 引用。
+3. 修正 MAUI net12 编译兼容项（memory safety/feature flag、正式 OpenHarmony Maps/BlazorWebView/PlatformImage 支持或裁剪）并跑可运行 HostApp HAP AOT/IL gate；跑 `sdk-ohos` 完整 restore 验证。
+4. 最后按用户确认处理 Arcade unsupported 条目删除/全仓同步。
