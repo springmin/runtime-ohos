@@ -36,6 +36,10 @@ on:
         description: "Run maui job"
         type: boolean
         default: true
+      run_sdk_build:
+        description: "Run minimal 12.0 SDK build job"
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -565,4 +569,142 @@ jobs:
         with:
           name: downstream-e2e-maui
           path: evidence/**
+          if-no-files-found: warn
+
+  sdk-12-build:
+    name: minimal 12.0 SDK redist build
+    if: ${{ github.event.inputs.run_sdk_build == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    container:
+      image: ghcr.io/springmin/dotnet-buildtools-prereqs:openharmony-6.0-openssl3.6.5@sha256:59ce05e400250f6072efb6cdff06b1cea39395a1ed10052ef0253a28484e43cb
+      options: --platform linux/amd64
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+    steps:
+      - name: Download runtime feed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ohos-nativeaot-runtime-feed-allpacks
+          run-id: 50408930780
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: feed-dl
+
+      - name: Download aspnetcore pack artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: downstream-e2e-aspnetcore
+          run-id: 50420812260
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: aspnet-pack
+
+      - name: Clone sdk-ohos
+        run: |
+          set -euo pipefail
+          git clone --depth 1 -b feature/openharmony https://github.com/springmin/sdk-ohos.git sdk
+          mkdir -p work/feed work/assets/Runtime/12.0.0-alpha.1.26564.101 work/assets/Runtime/12.0.0-dev evidence
+
+      - name: Prepare feed, assets, selfsign and asset server
+        run: |
+          set -euo pipefail
+          WORK="$GITHUB_WORKSPACE/work"
+          cp -f feed-dl/*.nupkg "$WORK/feed/"
+          cp -f aspnet-pack/aspnetcore-pack/*.nupkg "$WORK/feed/" 2>/dev/null || true
+          rm -f "$WORK/feed/"*.symbols.nupkg
+          tarball="feed-dl/dotnet-runtime-12.0.0-dev-openharmony-arm64.tar.gz"
+          test -f "$tarball"
+          cp -f "$tarball" "$WORK/assets/Runtime/12.0.0-alpha.1.26564.101/"
+          cp -f "$tarball" "$WORK/assets/Runtime/12.0.0-dev/"
+          echo "12.0.0-dev" > "$WORK/rt-version.txt"
+          ls -lh "$WORK/feed" > "$GITHUB_WORKSPACE/evidence/feed.txt"
+          cat "$GITHUB_WORKSPACE/evidence/feed.txt"
+          curl -fsSL --retry 3 -o "$WORK/openharmony-workload-1.0.15.tar.gz" \
+            https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.15/openharmony-workload-1.0.15.tar.gz
+          curl -fsSL --retry 3 -o "$WORK/selfsign" \
+            https://github.com/springmin/sdk-ohos/releases/download/v11.0.101-openharmony-r8/selfsign-linux-x64
+          chmod +x "$WORK/selfsign"
+          ls -lh "$WORK/openharmony-workload-1.0.15.tar.gz" "$WORK/selfsign" | tee -a "$GITHUB_WORKSPACE/evidence/feed.txt"
+          nohup python3 -m http.server 8000 --bind 127.0.0.1 --directory "$WORK/assets" \
+            > "$WORK/assets-server.log" 2>&1 &
+          sleep 1
+          curl -sfI "http://127.0.0.1:8000/Runtime/12.0.0-alpha.1.26564.101/dotnet-runtime-12.0.0-dev-openharmony-arm64.tar.gz" \
+            | tee -a "$GITHUB_WORKSPACE/evidence/feed.txt"
+
+      - name: Install pinned SDK (sdk-ohos)
+        working-directory: sdk
+        run: |
+          set -euo pipefail
+          bash ./eng/common/dotnet.sh --version
+          bash ./eng/common/dotnet.sh --info | head -30
+
+      - name: Build minimal 12.0 SDK redist (pack-sdk.sh)
+        working-directory: sdk
+        env:
+          RT_VERSION: "12.0.0-dev"
+          OPENSSL_VERSION: "3.6.5"
+          ASSET_PORT: "8000"
+        run: |
+          set -euo pipefail
+          WORK="$GITHUB_WORKSPACE/work"
+          export DOTNET="$PWD/.dotnet/dotnet"
+          export SDK_REPO="$PWD"
+          export RUNTIME_REPO="$GITHUB_WORKSPACE"
+          export WORK FEED="$WORK/feed" LOG="$WORK/build.log"
+          set +e
+          bash eng/ohos-install/build/pack-sdk.sh \
+            --sdk-repo="$SDK_REPO" \
+            --runtime-repo="$RUNTIME_REPO" \
+            --work="$WORK" \
+            --feed="$FEED" \
+            --log="$LOG" \
+            --arch=arm64 \
+            --rid=openharmony-arm64 \
+            --config=Release \
+            --buildid=20261219.1 \
+            --workload-bundle="$WORK/openharmony-workload-1.0.15.tar.gz" \
+            2>&1 | tee "$GITHUB_WORKSPACE/evidence/pack-sdk-console.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "pack_sdk_rc=$rc" > "$GITHUB_WORKSPACE/evidence/pack-sdk-result.txt"
+          echo "pack_sdk_rc=$rc"
+          find artifacts -maxdepth 6 \( -name 'dotnet-sdk-*.tar.gz' -o -name '*.nupkg' -o -name '*.codesign' \) -printf '%p %s\n' 2>/dev/null | sort > "$GITHUB_WORKSPACE/evidence/sdk-artifacts.txt" || true
+          cat "$GITHUB_WORKSPACE/evidence/sdk-artifacts.txt"
+          exit "$rc"
+
+      - name: Inspect built SDK tarball
+        if: success()
+        run: |
+          set -euo pipefail
+          WORK="$GITHUB_WORKSPACE/work"
+          tb="$(find sdk/artifacts -maxdepth 6 -name 'dotnet-sdk-*-openharmony-arm64.tar.gz' | head -1)"
+          test -n "$tb"
+          echo "tarball=$tb" | tee "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+          ls -lh "$tb" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+          tar -tzf "$tb" | head -60 | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+          tmp="$(mktemp -d)"
+          tar -xzf "$tb" -C "$tmp" ./dotnet 2>/dev/null || tar -xzf "$tb" -C "$tmp" dotnet
+          file "$tmp/dotnet" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+          python3 - "$tmp/dotnet" <<'PY' | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+          import struct, sys
+          data = open(sys.argv[1], "rb").read(20)
+          assert data.startswith(b"\x7fELF")
+          print("dotnet ELF machine", struct.unpack_from("<H", data, 18)[0])
+          PY
+          cp -f "$tb" "$GITHUB_WORKSPACE/evidence/$(basename "$tb")"
+          for f in sdk/artifacts/packages/Release/Shipping/*.nupkg; do [ -f "$f" ] && cp -f "$f" "$GITHUB_WORKSPACE/evidence/"; done
+          rm -rf "$tmp"
+
+      - name: Upload minimal SDK evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minimal-sdk-12-e2e
+          path: |
+            evidence/**
+            work/build.log
+            work/assets-server.log
           if-no-files-found: warn
