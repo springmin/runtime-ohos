@@ -6,6 +6,7 @@
     <PublishDir>$(RuntimeBinDir)$(BuildArchitecture)/ilc/</PublishDir>
     <SelfContained>true</SelfContained>
     <PublishTrimmed>true</PublishTrimmed>
+    <PublishTrimmed Condition="'$(TargetsOpenHarmony)' == 'true'">false</PublishTrimmed>
     <PublishSingleFile>true</PublishSingleFile>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
   </PropertyGroup>

@@ -64,6 +64,24 @@
     <ProjectReferenceTargets Include="PublishItemsOutputGroup" Targets="GetCopyToOutputDirectoryItems" />
   </ItemGroup>
 
+  <!-- OpenHarmony target tools (ilc/crossgen2) run on the device with the NDK's
+       libc++ ABI. Copy libc++_shared.so from the same NDK that built the native
+       runtime so the published tools directory and package are self-contained. -->
+  <PropertyGroup Condition="'$(TargetsOpenHarmony)' == 'true' and '$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('openharmony'))">
+    <_OpenHarmonyNdkRoot Condition="'$(OHOS_NDK_HOME)' != ''">$(OHOS_NDK_HOME)</_OpenHarmonyNdkRoot>
+    <_OpenHarmonyLibCxxTriple Condition="'$(TargetArchitecture)' == 'arm64'">aarch64-linux-ohos</_OpenHarmonyLibCxxTriple>
+    <_OpenHarmonyLibCxxTriple Condition="'$(TargetArchitecture)' == 'x64'">x86_64-linux-ohos</_OpenHarmonyLibCxxTriple>
+    <_OpenHarmonyLibCxxShared Condition="'$(_OpenHarmonyNdkRoot)' != '' and '$(_OpenHarmonyLibCxxTriple)' != ''">$(_OpenHarmonyNdkRoot)/native/llvm/lib/$(_OpenHarmonyLibCxxTriple)/libc++_shared.so</_OpenHarmonyLibCxxShared>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_OpenHarmonyLibCxxShared)' != '' and Exists('$(_OpenHarmonyLibCxxShared)')">
+    <Content Include="$(_OpenHarmonyLibCxxShared)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true"
+             Link="libc++_shared.so" />
+  </ItemGroup>
+
   <!-- Expand the wildcard after the native producer runs, not during graph construction. -->
   <Target Name="IncludeAotCompilerJitLibraries"
           BeforeTargets="AssignTargetPaths"

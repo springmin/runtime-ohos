@@ -69,18 +69,33 @@
                       RuntimePackRuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
                       RuntimePackLabels="NativeAOT"
                       Condition="'$(UseLocalTargetingRuntimePack)' == 'true' and ('@(KnownRuntimePack)' == '' or '@(KnownRuntimePack->WithMetadataValue('Identity', 'Microsoft.NETCore.App')->WithMetadataValue('RuntimePackLabels', 'NativeAOT')->AnyHaveMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))' != 'true')" />
+    <!-- The SDK also ships a NativeAOT KnownRuntimePack for the current TFM; update it
+         so clean restores can resolve local RIDs such as openharmony-arm64. -->
+    <KnownRuntimePack Update="@(KnownRuntimePack->WithMetadataValue('Identity', 'Microsoft.NETCore.App')->WithMetadataValue('RuntimePackLabels', 'NativeAOT')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                      RuntimePackRuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
+                      Condition="'$(UseLocalTargetingRuntimePack)' == 'true'" />
     <KnownILCompilerPack Include="Microsoft.DotNet.ILCompiler"
                          ILCompilerPackNamePattern="runtime.**RID**.Microsoft.DotNet.ILCompiler"
                          TargetFramework="$(NetCoreAppCurrent)"
                          ILCompilerPackVersion="$(ProductVersion)"
                          ILCompilerRuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
                          Condition="'$(UseLocalILCompilerPack)' == 'true' and '@(KnownILCompilerPack->AnyHaveMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))' != 'true'" />
+    <!-- The Include above is skipped when the SDK has an entry; update the current entry's RIDs. -->
+    <KnownILCompilerPack Update="@(KnownILCompilerPack->WithMetadataValue('Identity', 'Microsoft.DotNet.ILCompiler')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                         ILCompilerRuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
+                         ILCompilerPortableRuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
+                         Condition="'$(UseLocalILCompilerPack)' == 'true'" />
     <KnownCrossgen2Pack Include="$(LocalFrameworkOverrideName).Crossgen2"
                         TargetFramework="$(NetCoreAppCurrent)"
                         Crossgen2PackNamePattern="$(LocalFrameworkOverrideName).Crossgen2.**RID**"
                         Crossgen2PackVersion="$(ProductVersion)"
                         Crossgen2RuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
                         Condition="'$(UseLocalCrossgen2Pack)' == 'true' and '@(KnownCrossgen2Pack->AnyHaveMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))' != 'true'" />
+    <!-- The Include above is skipped when the SDK has an entry; update the current entry's RIDs. -->
+    <KnownCrossgen2Pack Update="@(KnownCrossgen2Pack->WithMetadataValue('Identity', '$(LocalFrameworkOverrideName).Crossgen2')->WithMetadataValue('TargetFramework', '$(NetCoreAppCurrent)'))"
+                        Crossgen2RuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
+                        Crossgen2PortableRuntimeIdentifiers="$(_LocalAppHostRuntimeIdentifiers)"
+                        Condition="'$(UseLocalCrossgen2Pack)' == 'true'" />
     <!-- The SDK-shipped apphost pack lists only official RIDs; replace it with the local
          list (official RIDs plus openharmony) so clean restores resolve openharmony. -->
     <KnownAppHostPack Remove="$(LocalFrameworkOverrideName)"

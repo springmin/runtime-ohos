@@ -1,0 +1,502 @@
+name: ohos-nativeaot-gate-probe
+
+# Temporary fork-only probe for the NativeAotSupported gate removal work.
+# Uses the runtime repository's standard bootstrap flow (--bootstrap) instead of
+# manually seeding UseBootstrapLayout directories. Does not touch upstream.
+# NativeAotSupported is no longer forced via /p:NativeAotSupported=true: the
+# vendored Arcade props must default it to true for OpenHarmony.
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Probe variant"
+        type: choice
+        options:
+          - standard
+          - allpacks
+          - components
+        default: standard
+      extra_props:
+        description: "Additional MSBuild properties appended to the probe"
+        required: false
+        default: ""
+      subset:
+        description: "Build subset passed to build.sh"
+        required: false
+        default: "clr+libs+packs"
+      run_consumer_e2e:
+        description: "Run clean local-feed consumer PublishAot E2E (allpacks only)"
+        type: choice
+        options:
+          - "true"
+          - "false"
+        default: "true"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    container:
+      image: ghcr.io/springmin/dotnet-buildtools-prereqs:openharmony-6.0-openssl3.6.5@sha256:59ce05e400250f6072efb6cdff06b1cea39395a1ed10052ef0253a28484e43cb
+      options: --platform linux/amd64
+    env:
+      PROBE_VARIANT: ${{ github.event.inputs.variant || 'standard' }}
+      PROBE_EXTRA_PROPS: ${{ github.event.inputs.extra_props || '' }}
+      PROBE_SUBSET: ${{ github.event.inputs.subset || 'clr+libs+packs' }}
+      PROBE_RUN_CONSUMER_E2E: ${{ github.event.inputs.run_consumer_e2e || 'true' }}
+      OHOS_ASSETS: /opt/ohos-assets
+      OPENSSL_ROOT_DIR: /opt/ohos-assets/openssl
+      CMAKE_INCLUDE_PATH: /opt/ohos-assets/icu/include
+      CMAKE_LIBRARY_PATH: /opt/ohos-assets/icu/lib
+      CMAKE_PREFIX_PATH: /opt/ohos-assets/icu:/opt/ohos-assets/openssl
+      ICU_ROOT: /opt/ohos-assets/icu
+      PATH: /opt/ohos-toolchain/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    steps:
+      - name: Check out probe branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Show environment
+        run: |
+          set -eu
+          uname -a
+          cat /etc/os-release | head -2 || true
+          df -h /
+          command -v cmake clang ninja dotnet || true
+          echo "OHOS_NDK_HOME=${OHOS_NDK_HOME:-unset}"
+          echo "PROBE_VARIANT=$PROBE_VARIANT"
+          echo "PROBE_SUBSET=$PROBE_SUBSET"
+
+      - name: Compute probe MSBuild properties
+        run: |
+          set -eu
+          case "$PROBE_VARIANT" in
+            standard)
+              props=""
+              ;;
+            allpacks)
+              props="/p:DotNetBuildAllRuntimePacks=true /p:BuildHostTools=true"
+              ;;
+            components)
+              props="/p:UseNativeAotForComponents=true"
+              ;;
+            *)
+              echo "Unknown PROBE_VARIANT: $PROBE_VARIANT" >&2
+              exit 1
+              ;;
+          esac
+          if [ -n "${PROBE_EXTRA_PROPS:-}" ]; then
+            props="$props $PROBE_EXTRA_PROPS"
+          fi
+          echo "PROBE_PROPS=$props" >> "$GITHUB_ENV"
+          echo "PROBE_PROPS=$props"
+          echo "PROBE_RUN_CONSUMER_E2E=$PROBE_RUN_CONSUMER_E2E"
+
+      - name: Stage OpenHarmony native assets into sysroot
+        run: |
+          set -eu
+          SYSROOT="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}/native/sysroot"
+          mkdir -p "$SYSROOT/usr/include" "$SYSROOT/usr/lib"
+          cp -a /opt/ohos-assets/icu/include/unicode "$SYSROOT/usr/include/" 2>/dev/null || true
+          cp -a /opt/ohos-assets/icu/lib/*.a "$SYSROOT/usr/lib/" 2>/dev/null || true
+          cp -a /opt/ohos-assets/openssl/include/openssl "$SYSROOT/usr/include/" 2>/dev/null || true
+          cp -a /opt/ohos-assets/openssl/lib/*.a "$SYSROOT/usr/lib/" 2>/dev/null || true
+          ls "$SYSROOT/usr/include/unicode/ucurr.h" "$SYSROOT/usr/lib" | head -5 || true
+
+      - name: Build probe with standard bootstrap flow
+        run: |
+          set -euo pipefail
+          ./build.sh "$PROBE_SUBSET" \
+            -c release -arch arm64 -cross -os openharmony \
+            -bootstrap \
+            -cmakeargs "-DCMAKE_INCLUDE_PATH=/opt/ohos-assets/icu/include" \
+            -cmakeargs "-DCMAKE_LIBRARY_PATH=/opt/ohos-assets/icu/lib" \
+            -cmakeargs "-DOPENSSL_ROOT_DIR=/opt/ohos-assets/openssl" \
+            -cmakeargs "-DOPENSSL_INCLUDE_DIR=/opt/ohos-assets/openssl/include" \
+            -cmakeargs "-DOPENSSL_CRYPTO_LIBRARY=/opt/ohos-assets/openssl/lib/libcrypto.a" \
+            -cmakeargs "-DOPENSSL_SSL_LIBRARY=/opt/ohos-assets/openssl/lib/libssl.a" \
+            -cmakeargs "-DICU_ROOT=/opt/ohos-assets/icu" \
+            -cmakeargs "-DICU_INCLUDE_DIR=/opt/ohos-assets/icu/include" \
+            -cmakeargs "-DICU_UC_LIBRARY=/opt/ohos-assets/icu/lib/libicuuc.a" \
+            -cmakeargs "-DICU_I18N_LIBRARY=/opt/ohos-assets/icu/lib/libicui18n.a" \
+            $PROBE_PROPS
+
+      - name: Verify NativeAotSupported defaults for OpenHarmony
+        run: |
+          set -eu
+          dotnet_bin="$PWD/.dotnet/dotnet"
+          [ -x "$dotnet_bin" ] || dotnet_bin="$(command -v dotnet)"
+          [ -x "$dotnet_bin" ] || { echo "dotnet SDK not available for props check"; exit 1; }
+          work=$(mktemp -d)
+          cat > "$work/check.proj" <<EOF
+          <Project>
+            <Import Project="$PWD/eng/common/native/NativeAotSupported.props" />
+            <Target Name="Check">
+              <Message Importance="high" Text="NativeAotSupported=[\$(NativeAotSupported)]" />
+              <Error Condition="'\$(NativeAotSupported)' != 'true'" Text="NativeAotSupported did not default to true for OpenHarmony" />
+            </Target>
+          </Project>
+          EOF
+          for args in \
+            "-p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64" \
+            "-p:TargetsOpenHarmony=true" \
+            "-p:PortableTargetRid=openharmony-arm64" \
+            "-p:RuntimeIdentifier=openharmony-arm64"; do
+            "$dotnet_bin" msbuild "$work/check.proj" -nologo -v:m -t:Check $args
+          done
+          rm -rf "$work"
+
+      - name: Pack local ILLink tasks package
+        if: success() && env.PROBE_VARIANT == 'allpacks' && env.PROBE_RUN_CONSUMER_E2E == 'true'
+        run: |
+          set -euo pipefail
+          ship="$PWD/artifacts/packages/Release/Shipping"
+          version="$(ls "$ship"/Microsoft.DotNet.ILCompiler.*.nupkg | grep -v symbols | head -1 | xargs basename | sed 's/^Microsoft\.DotNet\.ILCompiler\.//; s/\.nupkg$//')"
+          if ! ls "$ship"/Microsoft.NET.ILLink.Tasks.*.nupkg >/dev/null 2>&1; then
+            ./dotnet.sh pack --no-build --no-restore \
+              /p:Configuration=Release \
+              /p:ToolsConfiguration=Release \
+              /p:VersionSuffix=dev \
+              /p:PackageVersion="$version" \
+              /p:ContinuousIntegrationBuild=true \
+              /p:DisablePackageBaselineValidation=true \
+              "$PWD/src/tools/illink/src/ILLink.Tasks/ILLink.Tasks.csproj"
+          fi
+          ls -lh "$ship"/Microsoft.NET.ILLink.Tasks*.nupkg
+          test -f "$ship/Microsoft.NET.ILLink.Tasks.$version.nupkg"
+
+      - name: Validate built packages
+        if: success()
+        run: |
+          set -euo pipefail
+          mkdir -p probe-out
+          python3 - <<'PY' > probe-out/package-checks.txt
+          import glob, os, struct, zipfile, tempfile, subprocess, shutil
+
+          ship = 'artifacts/packages/Release/Shipping'
+          readelf = shutil.which('readelf') or shutil.which('llvm-readelf')
+
+          def elf_machine(data):
+              if data.startswith(b'\x7fELF') and len(data) >= 20:
+                  return struct.unpack_from('<H', data, 18)[0]
+              return None
+
+          def needed_for(z, member):
+              if not readelf:
+                  return '<no readelf>'
+              fd, path = tempfile.mkstemp(prefix='probe-elf-')
+              try:
+                  with os.fdopen(fd, 'wb') as fh:
+                      fh.write(z.read(member))
+                  out = subprocess.run([readelf, '-d', path], capture_output=True, text=True).stdout
+                  return '; '.join(line.strip() for line in out.splitlines() if 'NEEDED' in line)
+              except Exception as exc:
+                  return f'<readelf failed: {exc}>'
+              finally:
+                  try: os.unlink(path)
+                  except OSError: pass
+
+          def print_tools_summary(z, names):
+              tools = [n for n in names if n.startswith('tools/') and not n.endswith('/')]
+              top = sorted({n.split('/', 2)[1] if n.count('/') >= 2 else n[6:] for n in tools})
+              print('   tools entries:', len(tools))
+              selected = [n for n in tools if n in (
+                  'tools/ilc', 'tools/ilc.dll', 'tools/ilc.deps.json', 'tools/ilc.runtimeconfig.json',
+                  'tools/crossgen2', 'tools/crossgen2.dll', 'tools/crossgen2.deps.json',
+                  'tools/libcoreclr.so', 'tools/libhostfxr.so', 'tools/libhostpolicy.so',
+                  'tools/System.Private.CoreLib.dll', 'tools/libc++_shared.so',
+                  'tools/libstdc++.so.6', 'tools/libgcc_s.so.1')]
+              print('   tools selected:', ', '.join(selected) if selected else '(none)')
+              print('   tools direct names:', ', '.join(top[:70]))
+              return tools
+
+          def check_missing(names, required, label):
+              missing = [r for r in required if r not in names]
+              print(f'   {label} missing:', ', '.join(missing) if missing else '(none)')
+
+          patterns = [
+              'Microsoft.DotNet.ILCompiler.*.nupkg',
+              'runtime.*.Microsoft.DotNet.ILCompiler.*.nupkg',
+              'Microsoft.NETCore.App.Crossgen2.*.nupkg',
+              'Microsoft.NETCore.App.Runtime.NativeAOT.*.nupkg',
+              'Microsoft.NETCore.App.Runtime.openharmony-arm64.*.nupkg',
+              'Microsoft.NET.ILLink.Tasks.*.nupkg',
+          ]
+          for pat in patterns:
+              matches = sorted(f for f in glob.glob(os.path.join(ship, pat)) if '.symbols.' not in f)
+              print(f'== {pat}: {len(matches)} ==')
+              for f in matches:
+                  base = os.path.basename(f)
+                  print(base, os.path.getsize(f))
+                  with zipfile.ZipFile(f) as z:
+                      names = set(z.namelist())
+                      if 'runtime.json' in names:
+                          try:
+                              import json as _json
+                              parsed = _json.loads(z.read('runtime.json').decode('utf-8', errors='replace'))
+                              oh = parsed.get('runtimes', {}).get('openharmony-arm64')
+                              print('   runtime.json has openharmony-arm64:', oh is not None, oh)
+                          except Exception as exc:
+                              print('   runtime.json read failed:', exc)
+                      native = sorted(n for n in names if n.startswith('runtimes/openharmony-arm64/native/'))
+                      if native:
+                          print('   native files:', len(native))
+                          for n in native[:50]:
+                              print('    ', n)
+                      runtime_lib = sorted(n for n in names if n.startswith('runtimes/openharmony-arm64/lib/net12.0/'))
+                      if runtime_lib:
+                          print('   runtime lib files:', len(runtime_lib))
+                      tool_native = sorted(n for n in names if n.startswith('tools/native/src/'))
+                      if tool_native:
+                          print('   tools/native/src files:', len(tool_native))
+                      if base.startswith(('runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler.', 'Microsoft.NETCore.App.Crossgen2.openharmony-arm64.')):
+                          print_tools_summary(z, names)
+                          if base.startswith('runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler.'):
+                              check_missing(names, [
+                                  'tools/ilc', 'tools/ilc.dll', 'tools/ilc.deps.json',
+                                  'tools/libcoreclr.so', 'tools/libhostfxr.so', 'tools/libhostpolicy.so',
+                                  'tools/System.Private.CoreLib.dll', 'tools/libc++_shared.so'], 'target ilc')
+                              if 'tools/ilc' in names:
+                                  data = z.read('tools/ilc')[:20]
+                                  print('   target ilc ELF machine:', elf_machine(data))
+                                  print('   target ilc NEEDED:', needed_for(z, 'tools/ilc'))
+                              for lib in ('tools/libcoreclr.so', 'tools/libhostfxr.so', 'tools/libhostpolicy.so'):
+                                  if lib in names:
+                                      print(f'   {lib} NEEDED:', needed_for(z, lib))
+                          else:
+                              check_missing(names, [
+                                  'tools/crossgen2', 'tools/crossgen2.dll', 'tools/crossgen2.deps.json',
+                                  'tools/libcoreclr.so', 'tools/libhostfxr.so', 'tools/libhostpolicy.so',
+                                  'tools/System.Private.CoreLib.dll', 'tools/libc++_shared.so'], 'target crossgen2')
+                              if 'tools/crossgen2' in names:
+                                  data = z.read('tools/crossgen2')[:20]
+                                  print('   target crossgen2 ELF machine:', elf_machine(data))
+                                  print('   target crossgen2 NEEDED:', needed_for(z, 'tools/crossgen2'))
+                              for lib in ('tools/libcoreclr.so', 'tools/libhostfxr.so', 'tools/libhostpolicy.so'):
+                                  if lib in names:
+                                      print(f'   {lib} NEEDED:', needed_for(z, lib))
+                      elif base.startswith('runtime.linux-x64.Microsoft.DotNet.ILCompiler.'):
+                          print_tools_summary(z, names)
+                          if 'tools/ilc' in names:
+                              data = z.read('tools/ilc')[:20]
+                              print('   host ilc ELF machine:', elf_machine(data))
+                      elif base.startswith('Microsoft.NETCore.App.Runtime.openharmony-arm64.'):
+                          for so in ('libSystem.Security.Cryptography.Native.OpenSsl.so',
+                                     'libSystem.Globalization.Native.so',
+                                     'libSystem.Native.so'):
+                              member = f'runtimes/openharmony-arm64/native/{so}'
+                              if member in names:
+                                  print(f'   {so} NEEDED:', needed_for(z, member))
+                      elif base.startswith('Microsoft.NETCore.App.Runtime.NativeAOT.'):
+                          check_missing(names, [
+                              'data/RuntimeList.xml',
+                              'runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native.OpenSsl.a',
+                              'runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native.OpenSsl.so'], 'nativeaot runtime pack')
+          PY
+          hostpk=$(ls artifacts/packages/Release/Shipping/runtime.linux-x64.Microsoft.DotNet.ILCompiler.*.nupkg 2>/dev/null | grep -v symbols | head -1 || true)
+          if [ -n "$hostpk" ]; then
+            tmp=$(mktemp -d)
+            python3 -m zipfile -e "$hostpk" "$tmp"
+            ilc=$(find "$tmp" -path '*/tools/ilc' -type f | head -1 || true)
+            if [ -n "$ilc" ]; then
+              chmod +x "$ilc"
+              set +e
+              "$ilc" --version > "$tmp/ilc.out" 2>&1
+              rc=$?
+              set -e
+              {
+                echo "host_ilc_rc=$rc"
+                head -20 "$tmp/ilc.out"
+              } >> probe-out/package-checks.txt
+            fi
+            rm -rf "$tmp"
+          fi
+          cat probe-out/package-checks.txt
+
+      - name: Clean local-feed consumer E2E (PublishAot)
+        if: success() && env.PROBE_VARIANT == 'allpacks' && env.PROBE_RUN_CONSUMER_E2E == 'true'
+        run: |
+          set -euo pipefail
+          ship="$PWD/artifacts/packages/Release/Shipping"
+          dotnet_bin="$PWD/.dotnet/dotnet"
+          [ -x "$dotnet_bin" ] || dotnet_bin="$(command -v dotnet)"
+          version="$(ls "$ship"/Microsoft.DotNet.ILCompiler.*.nupkg | grep -v symbols | head -1 | xargs basename | sed 's/^Microsoft\.DotNet\.ILCompiler\.//; s/\.nupkg$//')"
+          ridgraph="$PWD/artifacts/bootstrap/openharmony-arm64/ridgraph/PortableRuntimeIdentifierGraph.json"
+          [ -f "$ridgraph" ] || ridgraph="$PWD/src/libraries/Microsoft.NETCore.Platforms/src/PortableRuntimeIdentifierGraph.json"
+          echo "local feed version: $version"
+          echo "RID graph: $ridgraph"
+          work="$PWD/probe-out/consumer-e2e"
+          rm -rf "$work"
+          mkdir -p "$work"
+          cat > "$work/NuGet.config" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="local" value="$ship" />
+            </packageSources>
+          </configuration>
+          EOF
+          cat > "$work/Directory.Build.props" <<EOF
+          <Project>
+            <PropertyGroup>
+              <RuntimeFrameworkVersion>$version</RuntimeFrameworkVersion>
+              <RuntimeIdentifierGraphPath>$ridgraph</RuntimeIdentifierGraphPath>
+            </PropertyGroup>
+          </Project>
+          EOF
+          cat > "$work/Directory.Build.targets" <<EOF
+          <Project>
+            <ItemGroup>
+              <KnownFrameworkReference Update="Microsoft.NETCore.App"
+                TargetingPackVersion="$version"
+                DefaultRuntimeFrameworkVersion="$version"
+                LatestRuntimeFrameworkVersion="$version"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownRuntimePack Update="Microsoft.NETCore.App"
+                LatestRuntimeFrameworkVersion="$version"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler"
+                ILCompilerPackVersion="$version"
+                ILCompilerRuntimePackNamePattern="Microsoft.NETCore.App.Runtime.NativeAOT.**RID**"
+                ILCompilerRuntimeIdentifiers="%(ILCompilerRuntimeIdentifiers);openharmony-arm64"
+                ILCompilerPortableRuntimeIdentifiers="%(ILCompilerPortableRuntimeIdentifiers);openharmony-arm64" />
+              <KnownAppHostPack Update="Microsoft.NETCore.App"
+                AppHostPackVersion="$version"
+                AppHostRuntimeIdentifiers="%(AppHostRuntimeIdentifiers);openharmony-arm64" />
+              <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks"
+                ILLinkPackVersion="$version" />
+            </ItemGroup>
+          </Project>
+          EOF
+          cat > "$work/hello.csproj" <<'EOF'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFramework>net12.0</TargetFramework>
+              <RuntimeIdentifier>openharmony-arm64</RuntimeIdentifier>
+              <PublishAot>true</PublishAot>
+              <AssemblyName>hello</AssemblyName>
+            </PropertyGroup>
+          </Project>
+          EOF
+          cat > "$work/Program.cs" <<'EOF'
+          using System;
+          using System.Security.Cryptography;
+
+          var data = new byte[] { 1, 2, 3, 4 };
+          var hash = SHA256.HashData(data);
+          Console.WriteLine(Convert.ToHexString(hash));
+          EOF
+          set +e
+          (
+            cd "$work"
+            "$dotnet_bin" --info > dotnet-info.txt 2>&1
+            "$dotnet_bin" restore hello.csproj -v:n > restore.log 2>&1
+            restore_rc=$?
+            publish_rc=99
+            if [ "$restore_rc" -eq 0 ]; then
+              "$dotnet_bin" publish hello.csproj -c Release --no-restore -v:n > publish.log 2>&1
+              publish_rc=$?
+            fi
+            echo "restore_rc=$restore_rc" > result.txt
+            echo "publish_rc=$publish_rc" >> result.txt
+            if [ "$restore_rc" -ne 0 ]; then
+              echo "--- restore.log tail ---"
+              tail -120 restore.log
+            fi
+            if [ "$publish_rc" -ne 0 ] && [ "$publish_rc" -ne 99 ]; then
+              echo "--- publish.log tail ---"
+              tail -160 publish.log
+            fi
+            if [ "$restore_rc" -eq 0 ] && [ "$publish_rc" -eq 0 ]; then
+              pub="bin/Release/net12.0/openharmony-arm64/publish"
+              echo "publish files:" >> result.txt
+              find "$pub" -maxdepth 1 -type f -printf '%f %s\n' | sort >> result.txt
+              python3 - >> result.txt <<'PY'
+          import glob, os, struct, shutil, subprocess
+          pub = 'bin/Release/net12.0/openharmony-arm64/publish'
+          files = sorted(f for f in glob.glob(os.path.join(pub, '*')) if os.path.isfile(f))
+          for f in files:
+              with open(f, 'rb') as fh:
+                  data = fh.read(20)
+              if data.startswith(b'\x7fELF') and len(data) >= 20:
+                  print('ELF', os.path.basename(f), 'machine', struct.unpack_from('<H', data, 18)[0], 'size', os.path.getsize(f))
+          readelf = shutil.which('readelf') or shutil.which('llvm-readelf')
+          elfs = [f for f in files if open(f, 'rb').read(4) == b'\x7fELF']
+          for f in elfs:
+              if readelf:
+                  out = subprocess.run([readelf, '-d', f], capture_output=True, text=True).stdout
+                  print('NEEDED', os.path.basename(f), '; '.join(line.strip() for line in out.splitlines() if 'NEEDED' in line))
+          PY
+            fi
+            exit $(( restore_rc != 0 || publish_rc != 0 ))
+          )
+          rc=$?
+          set -e
+          cat "$work/result.txt" >> probe-out/package-checks.txt || true
+          if [ "$rc" -ne 0 ]; then
+            echo "consumer E2E failed (rc=$rc)"
+            exit "$rc"
+          fi
+          cat "$work/result.txt"
+
+      - name: Collect probe outputs
+        if: always()
+        run: |
+          set -u
+          mkdir -p probe-out
+          {
+            echo "variant=${PROBE_VARIANT:-}"
+            echo "subset=${PROBE_SUBSET:-}"
+            echo "props=${PROBE_PROPS:-}"
+            echo "consumer_e2e=${PROBE_RUN_CONSUMER_E2E:-}"
+            uname -a || true
+            df -h / || true
+          } > probe-out/info.txt 2>&1 || true
+          find artifacts -maxdepth 6 \( -name '*.nupkg' -o -name '*.binlog' -o -name '*.log' \) 2>/dev/null | sort > probe-out/files.txt || true
+          find artifacts/bootstrap -maxdepth 5 -type f -printf '%p %s\n' 2>/dev/null | sort > probe-out/bootstrap.txt || true
+          find artifacts/packages -name '*.nupkg' -printf '%p %s\n' 2>/dev/null | sort > probe-out/packages.txt || true
+          ls -lh artifacts/packages/Release/Shipping 2>/dev/null > probe-out/shipping.txt || true
+
+      - name: Upload runtime feed packs (allpacks)
+        if: success() && env.PROBE_VARIANT == 'allpacks'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-nativeaot-runtime-feed-${{ env.PROBE_VARIANT }}
+          path: |
+            artifacts/packages/Release/Shipping/Microsoft.DotNet.ILCompiler.*.nupkg
+            artifacts/packages/Release/Shipping/runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler.*.nupkg
+            artifacts/packages/Release/Shipping/runtime.linux-x64.Microsoft.DotNet.ILCompiler.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Runtime.openharmony-arm64.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Ref.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Host.openharmony-arm64.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Crossgen2.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NET.ILLink.Tasks.*.nupkg
+            artifacts/packages/Release/Shipping/dotnet-runtime-*.tar.gz
+            !artifacts/packages/Release/Shipping/*.symbols.nupkg
+          if-no-files-found: warn
+
+      - name: Upload probe artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-nativeaot-gate-probe-${{ env.PROBE_VARIANT }}
+          path: |
+            artifacts/log/**
+            probe-out/**
+          if-no-files-found: warn
+
+      - name: Upload probe summary artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-nativeaot-probe-out-${{ env.PROBE_VARIANT }}
+          path: probe-out/**
+          if-no-files-found: warn
