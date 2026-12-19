@@ -124,7 +124,7 @@ if [ ! -f "$OHOS_NDK_HOME/native/build/cmake/ohos.toolchain.cmake" ]; then
     exit 1
 fi
 
-OUT_CONFIG="net11.0-openharmony-aotstatic-$ARCH"
+OUT_CONFIG="net12.0-openharmony-aotstatic-$ARCH"
 OUT_DIR="${OUT_DIR:-$REPO_ROOT/artifacts/bin/ohos-aot-static-openssl/openharmony-$ARCH}"
 OUT_DIR="$(mkdir -p "$OUT_DIR" && cd "$OUT_DIR" && pwd -P)"
 
