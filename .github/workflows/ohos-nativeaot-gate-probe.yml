@@ -142,6 +142,7 @@ jobs:
           mkdir -p aspnetcore-pack
           cp -f aspnetcore/artifacts/packages/Release/Shipping/Microsoft.AspNetCore.App.Runtime.openharmony-* aspnetcore-pack/ 2>/dev/null || true
           cp -f aspnetcore/artifacts/packages/Release/Shipping/aspnetcore-runtime-*openharmony-*.tar.gz aspnetcore-pack/ 2>/dev/null || true
+          cp -f aspnetcore-pack/Microsoft.AspNetCore.App.Runtime.openharmony-*.nupkg "$GITHUB_WORKSPACE/feed/" 2>/dev/null || true
           ls -lh aspnetcore-pack
 
       - name: Prepare consumer harness for bundled tools AOT
@@ -156,6 +157,13 @@ jobs:
                 LatestRuntimeFrameworkVersion="12.0.0-dev"
                 RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
               <KnownRuntimePack Update="Microsoft.NETCore.App"
+                LatestRuntimeFrameworkVersion="12.0.0-dev"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownFrameworkReference Update="Microsoft.AspNetCore.App"
+                DefaultRuntimeFrameworkVersion="12.0.0-dev"
+                LatestRuntimeFrameworkVersion="12.0.0-dev"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownRuntimePack Update="Microsoft.AspNetCore.App"
                 LatestRuntimeFrameworkVersion="12.0.0-dev"
                 RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
               <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler"
@@ -280,6 +288,64 @@ jobs:
             -getProperty:NativeAotSupported,ExcludeFromBuild,PublishAot,SelfContained,TargetFramework,RuntimeIdentifier,RuntimeIdentifiers \
             | tee "$GITHUB_WORKSPACE/evidence/nativeaot-testapp-props.json"
 
+      - name: Publish NativeAotTestApp for OpenHarmony (actual NativeAOT E2E asset)
+        if: success()
+        working-directory: aspnetcore
+        run: |
+          set -euo pipefail
+          graph="$GITHUB_WORKSPACE/sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          feed="$GITHUB_WORKSPACE/feed"
+          aot_dir="$GITHUB_WORKSPACE/aot-static-openssl"
+          if [ ! -f "$aot_dir/libSystem.Security.Cryptography.Native.OpenSsl.a" ]; then
+            chmod +x "$GITHUB_WORKSPACE/runtime-src/scripts/build-ohos-aot-static-openssl.sh"
+            OHOS_SDK_ROOT="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}" \
+              OHOS_NDK_HOME="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}" \
+              "$GITHUB_WORKSPACE/runtime-src/scripts/build-ohos-aot-static-openssl.sh" \
+                --openssl-dir /opt/ohos-assets/openssl \
+                --icu-dir /opt/ohos-assets/icu \
+                --out-dir "$aot_dir" \
+                2>&1 | tee "$GITHUB_WORKSPACE/evidence/aot-static-openssl-build.log"
+          fi
+          set +e
+          ./.dotnet/dotnet publish src/Components/Testing/testassets/NativeAotTestApp/NativeAotTestApp.csproj \
+            -c Release -r openharmony-arm64 \
+            -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 \
+            -p:RuntimeIdentifier=openharmony-arm64 \
+            -p:SelfContained=true -p:PublishAot=true -p:E2ECompileTestHarness=true \
+            -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev \
+            -p:RuntimeFrameworkVersion=12.0.0-dev \
+            -p:RuntimeIdentifierGraphPath="$graph" \
+            -p:RestoreAdditionalProjectSources="$feed" \
+            -p:StaticOpenSslLinking=true \
+            -p:OhosAotStaticOpenSslDir="$aot_dir" \
+            -p:StaticOpenSslCryptoArchive="$aot_dir/libSystem.Security.Cryptography.Native.OpenSsl.a" \
+            -p:IncludeComponentsWebAssets=false \
+            -v:m > "$GITHUB_WORKSPACE/evidence/nativeaot-testapp-publish.log" 2>&1
+          rc=$?
+          set -e
+          echo "nativeaot_testapp_publish_rc=$rc" | tee "$GITHUB_WORKSPACE/evidence/nativeaot-testapp-result.txt"
+          if [ "$rc" -ne 0 ]; then
+            tail -240 "$GITHUB_WORKSPACE/evidence/nativeaot-testapp-publish.log"
+            exit "$rc"
+          fi
+          pub="$(find artifacts/bin/NativeAotTestApp -type d -path '*openharmony-arm64/publish' | head -1)"
+          test -n "$pub"
+          find "$pub" -maxdepth 2 -type f -printf '%P %s\n' | sort | tee "$GITHUB_WORKSPACE/evidence/nativeaot-testapp-outputs.txt"
+          mkdir -p "$GITHUB_WORKSPACE/nativeaot-testapp-publish"
+          cp -a "$pub"/. "$GITHUB_WORKSPACE/nativeaot-testapp-publish/"
+          python3 - "$pub" <<'PY' | tee "$GITHUB_WORKSPACE/evidence/nativeaot-testapp-elf.txt"
+import glob, os, struct, subprocess, sys
+pub = sys.argv[1]
+for f in sorted(glob.glob(os.path.join(pub, '*'))):
+    if not os.path.isfile(f):
+        continue
+    data = open(f, 'rb').read(20)
+    if data.startswith(b'\x7fELF'):
+        print('ELF', os.path.basename(f), 'machine', struct.unpack_from('<H', data, 18)[0], 'size', os.path.getsize(f))
+        out = subprocess.run(['readelf', '-d', f], capture_output=True, text=True).stdout
+        print('NEEDED', os.path.basename(f), '; '.join(l.strip() for l in out.splitlines() if 'NEEDED' in l or 'SONAME' in l))
+PY
+
       - name: Upload aspnetcore evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -288,6 +354,7 @@ jobs:
           path: |
             evidence/**
             aspnetcore-pack/**
+            nativeaot-testapp-publish/**
           if-no-files-found: warn
 
   sdk-e2e:
@@ -572,7 +639,7 @@ jobs:
           if-no-files-found: warn
 
   sdk-12-build:
-    name: minimal 12.0 SDK redist build
+    name: standard 12.0 full product build (runtime feed -> aspnetcore -> SDK)
     if: ${{ github.event.inputs.run_sdk_build == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -583,176 +650,112 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+      OPENSSL_VERSION: "3.5.10"
     steps:
-      - name: Download runtime feed artifact
+      - name: Download standard runtime feed artifact
         uses: actions/download-artifact@v4
         with:
           name: ohos-nativeaot-runtime-feed-allpacks
-          run-id: 50408930780
+          run-id: ${{ inputs.feed_run_id }}
           repository: ${{ github.repository }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: feed-dl
+          path: runtime-feed
 
-      - name: Download aspnetcore pack artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: downstream-e2e-aspnetcore
-          run-id: 50420812260
-          repository: ${{ github.repository }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: aspnet-pack
-
-      - name: Clone sdk-ohos
+      - name: Clone downstream checkouts
         run: |
           set -euo pipefail
-          git clone --depth 1 -b feature/openharmony https://github.com/springmin/sdk-ohos.git sdk
-          mkdir -p work/feed work/assets/Runtime/12.0.0-alpha.1.26564.101 work/assets/Runtime/12.0.0-dev evidence
+          git clone --depth 1 -b "${{ inputs.sdk_ref }}" https://github.com/springmin/sdk-ohos.git sdk
+          git clone --depth 1 -b "${{ inputs.aspnetcore_ref }}" https://github.com/springmin/aspnetcore-ohos.git aspnetcore
+          git -C aspnetcore submodule update --init --depth 1 src/submodules/MessagePack-CSharp \
+            || git -C aspnetcore submodule update --init src/submodules/MessagePack-CSharp
+          mkdir -p work/tmp evidence
 
-      - name: Prepare feed, assets, selfsign and asset server
+      - name: Install pinned SDKs (sdk + aspnetcore)
         run: |
           set -euo pipefail
-          WORK="$GITHUB_WORKSPACE/work"
-          cp -f feed-dl/*.nupkg "$WORK/feed/"
-          cp -f aspnet-pack/aspnetcore-pack/*.nupkg "$WORK/feed/" 2>/dev/null || true
-          rm -f "$WORK/feed/"*.symbols.nupkg
-          python3 - "$WORK/feed" <<'PY'
-          import os, sys, zipfile
-          feed = sys.argv[1]
-          ver = "12.0.0-dev"
-          for rid in ("win-x86", "win-x64", "win-arm64"):
-              pkg = f"Microsoft.NETCore.App.Runtime.{rid}"
-              path = os.path.join(feed, f"{pkg}.{ver}.nupkg")
-              nuspec = (
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">\n'
-                  '  <metadata>\n'
-                  f'    <id>{pkg}</id>\n'
-                  f'    <version>{ver}</version>\n'
-                  '    <authors>local-probe</authors>\n'
-                  '    <description>local stub for minimal SDK project restore</description>\n'
-                  '  </metadata>\n'
-                  '</package>\n'
-              )
-              ct = (
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n'
-                  '  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n'
-                  '  <Default Extension="nuspec" ContentType="application/octet-stream"/>\n'
-                  '  <Default Extension="dll" ContentType="application/octet-stream"/>\n'
-                  '</Types>\n'
-              )
-              rels = (
-                  '<?xml version="1.0" encoding="utf-8"?>\n'
-                  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n'
-                  f'  <Relationship Type="http://schemas.microsoft.com/packaging/2010/07/manifest" Target="/{pkg}.nuspec" Id="R1"/>\n'
-                  '</Relationships>\n'
-              )
-              with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
-                  z.writestr("[Content_Types].xml", ct)
-                  z.writestr("_rels/.rels", rels)
-                  z.writestr(f"{pkg}.nuspec", nuspec)
-                  z.writestr(f"runtimes/{rid}/native/hostfxr.dll", b"MZ" + b"\0" * 1022)
-              print("stub", path)
-          PY
-          tarball="feed-dl/dotnet-runtime-12.0.0-dev-openharmony-arm64.tar.gz"
-          test -f "$tarball"
-          cp -f "$tarball" "$WORK/assets/Runtime/12.0.0-alpha.1.26564.101/"
-          cp -f "$tarball" "$WORK/assets/Runtime/12.0.0-dev/"
-          echo "12.0.0-dev" > "$WORK/rt-version.txt"
-          ls -lh "$WORK/feed" > "$GITHUB_WORKSPACE/evidence/feed.txt"
-          cat "$GITHUB_WORKSPACE/evidence/feed.txt"
-          curl -fsSL --retry 3 -o "$WORK/openharmony-workload-1.0.15.tar.gz" \
-            https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.15/openharmony-workload-1.0.15.tar.gz
-          curl -fsSL --retry 3 -o "$WORK/selfsign" \
-            https://github.com/springmin/sdk-ohos/releases/download/v11.0.101-openharmony-r8/selfsign-linux-x64
-          chmod +x "$WORK/selfsign"
-          ls -lh "$WORK/openharmony-workload-1.0.15.tar.gz" "$WORK/selfsign" | tee -a "$GITHUB_WORKSPACE/evidence/feed.txt"
-          nohup python3 -m http.server 8000 --bind 127.0.0.1 --directory "$WORK/assets" \
-            > "$WORK/assets-server.log" 2>&1 &
-          sleep 1
-          curl -sfI "http://127.0.0.1:8000/Runtime/12.0.0-alpha.1.26564.101/dotnet-runtime-12.0.0-dev-openharmony-arm64.tar.gz" \
-            | tee -a "$GITHUB_WORKSPACE/evidence/feed.txt"
+          (cd sdk && bash ./eng/common/dotnet.sh --version && bash ./eng/common/dotnet.sh --info | head -20)
+          (cd aspnetcore && bash ./eng/common/dotnet.sh --version && bash ./eng/common/dotnet.sh --info | head -20)
 
-      - name: Install pinned SDK (sdk-ohos)
+      - name: Download pinned workload bundle (verified)
+        run: |
+          set -euo pipefail
+          out="work/openharmony-workload-1.0.18.tar.gz"
+          curl -fL --retry 5 --connect-timeout 20 -o "$out" \
+            "https://github.com/springmin/ohos-workload/releases/download/ci-openharmony-workload-12-r3/openharmony-workload-1.0.18.tar.gz"
+          echo "178495df7f208113a110441e98d943ff86364919a3c47ba5dc509f59039b07f6  $out" | sha256sum -c -
+          echo "TMPDIR=$GITHUB_WORKSPACE/work/tmp" >> "$GITHUB_ENV"
+          ls -lh "$out" | tee evidence/workload.txt
+
+      - name: Build standard full product (build-ohos-standard.sh)
         working-directory: sdk
         run: |
           set -euo pipefail
-          bash ./eng/common/dotnet.sh --version
-          bash ./eng/common/dotnet.sh --info | head -30
-
-      - name: Build minimal 12.0 SDK redist (pack-sdk.sh)
-        working-directory: sdk
-        env:
-          RT_VERSION: "12.0.0-dev"
-          OPENSSL_VERSION: "3.6.5"
-          ASSET_PORT: "8000"
-        run: |
-          set -euo pipefail
-          WORK="$GITHUB_WORKSPACE/work"
-          export DOTNET="$PWD/.dotnet/dotnet"
           export SDK_REPO="$PWD"
-          export RUNTIME_REPO="$GITHUB_WORKSPACE"
-          export WORK FEED="$WORK/feed" LOG="$WORK/build.log"
-          export TMPDIR="$WORK/tmp"
-          mkdir -p "$TMPDIR"
           set +e
-          bash eng/ohos-install/build/pack-sdk.sh \
-            --sdk-repo="$SDK_REPO" \
-            --runtime-repo="$RUNTIME_REPO" \
-            --work="$WORK" \
-            --feed="$FEED" \
-            --log="$LOG" \
+          bash eng/ohos-install/build/build-ohos-standard.sh \
+            --runtime-feed="$GITHUB_WORKSPACE/runtime-feed" \
+            --aspnetcore-repo="$GITHUB_WORKSPACE/aspnetcore" \
+            --sdk-repo="$PWD" \
+            --runtime-version=12.0.0-dev \
+            --work="$GITHUB_WORKSPACE/work" \
+            --log="$GITHUB_WORKSPACE/work/build.log" \
             --arch=arm64 \
-            --rid=openharmony-arm64 \
             --config=Release \
-            --buildid=20261219.1 \
-            --workload-bundle="$WORK/openharmony-workload-1.0.15.tar.gz" \
-            2>&1 | tee "$GITHUB_WORKSPACE/evidence/pack-sdk-console.log"
+            --buildid=20261219.2 \
+            --workload-bundle="$GITHUB_WORKSPACE/work/openharmony-workload-1.0.18.tar.gz" \
+            --asset-port=8000 \
+            2>&1 | tee "$GITHUB_WORKSPACE/evidence/full-build-console.log"
           rc=${PIPESTATUS[0]}
           set -e
-          echo "pack_sdk_rc=$rc" > "$GITHUB_WORKSPACE/evidence/pack-sdk-result.txt"
-          echo "pack_sdk_rc=$rc"
+          echo "full_build_rc=$rc" > "$GITHUB_WORKSPACE/evidence/full-build-result.txt"
+          echo "full_build_rc=$rc"
           find artifacts -maxdepth 6 \( -name 'dotnet-sdk-*.tar.gz' -o -name '*.nupkg' -o -name '*.codesign' \) -printf '%p %s\n' 2>/dev/null | sort > "$GITHUB_WORKSPACE/evidence/sdk-artifacts.txt" || true
           cat "$GITHUB_WORKSPACE/evidence/sdk-artifacts.txt"
           exit "$rc"
 
-      - name: Inspect built SDK tarball
+      - name: Inspect built standard SDK tarball
         if: success()
         run: |
           set -euo pipefail
-          WORK="$GITHUB_WORKSPACE/work"
-          tb="$(find sdk/artifacts -maxdepth 6 -name 'dotnet-sdk-*-openharmony-arm64.tar.gz' | head -1)"
+          out="$GITHUB_WORKSPACE/work/output"
+          ls -lh "$out" | tee evidence/outputs.txt
+          tb="$(find "$out" -maxdepth 1 -name 'dotnet-sdk-*-openharmony-arm64.tar.gz' | head -1)"
           test -n "$tb"
           cp -f "$tb" "$GITHUB_WORKSPACE/evidence/$(basename "$tb")"
           echo "tarball=$tb" | tee "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
           ls -lh "$tb" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
           tar -tzf "$tb" > "$GITHUB_WORKSPACE/evidence/sdk-tar-list.txt"
-          head -60 "$GITHUB_WORKSPACE/evidence/sdk-tar-list.txt" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt" || true
           echo "icu entries:" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
           grep -E '(^|/)icu/' "$GITHUB_WORKSPACE/evidence/sdk-tar-list.txt" | head -20 | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt" || true
-          tmp="$(mktemp -d)"
-          tar -xzf "$tb" -C "$tmp" ./dotnet 2>/dev/null || tar -xzf "$tb" -C "$tmp" dotnet
-          python3 - "$tmp/dotnet" <<'PY' | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
-          import struct, sys
-          data = open(sys.argv[1], "rb").read(20)
-          assert data.startswith(b"\x7fELF")
-          print("dotnet ELF machine", struct.unpack_from("<H", data, 18)[0], "size", __import__("os").path.getsize(sys.argv[1]))
-          PY
-          if [ -x /opt/ohos-sdk/linux/native/llvm/bin/llvm-readelf ]; then
-            /opt/ohos-sdk/linux/native/llvm/bin/llvm-readelf -S "$tmp/dotnet" | grep -E '\.codesign' | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt" || true
-          fi
-          for f in sdk/artifacts/packages/Release/Shipping/*.nupkg; do [ -f "$f" ] && cp -f "$f" "$GITHUB_WORKSPACE/evidence/"; done
-          rm -rf "$tmp"
+          (cd evidence && sha256sum "$(basename "$tb")") | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+          python3 - "$tb" <<'PY' | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+import sys, tarfile
+tb = sys.argv[1]
+count = 0
+shim = None
+with tarfile.open(tb, 'r:gz') as t:
+    for m in t.getmembers():
+        count += 1
+        if m.isfile() and m.name.endswith('libSystem.Security.Cryptography.Native.OpenSsl.so'):
+            shim = t.extractfile(m).read()
+assert shim is not None, 'SDK tarball has no crypto shim'
+assert b'OpenSSL 3.5.10' in shim, 'SDK crypto shim is not OpenSSL 3.5.10 LTS'
+print('entries', count)
+print('crypto shim OpenSSL 3.5.10 OK', len(shim))
+PY
+          cp -f work/standard-input-files.txt work/runtime-feed.SHA256SUMS "$GITHUB_WORKSPACE/evidence/" 2>/dev/null || true
 
-      - name: Upload minimal SDK evidence
+      - name: Upload standard full-build evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: minimal-sdk-12-e2e
+          name: ohos-standard-full-build
           path: |
             evidence/**
             work/build.log
-            work/assets-server.log
+            work/http-server.log
+            work/standard-input-files.txt
+            work/runtime-feed.SHA256SUMS
           if-no-files-found: warn
 
   publish-minimal-sdk-asset:
