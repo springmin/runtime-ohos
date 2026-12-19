@@ -286,7 +286,8 @@ jobs:
           graph="$GITHUB_WORKSPACE/sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json"
           ./.dotnet/dotnet msbuild src/Components/Testing/testassets/NativeAotTestApp/NativeAotTestApp.csproj \
             -nologo -v:m \
-            -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 -p:E2ECompileTestHarness=true \
+            -p:TargetOS=openharmony -p:TargetOsName=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 \
+            -p:TargetRuntimeIdentifier=openharmony-arm64 -p:E2ECompileTestHarness=true \
             -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev \
             -p:RuntimeIdentifierGraphPath="$graph" \
             -getProperty:NativeAotSupported,ExcludeFromBuild,PublishAot,SelfContained,TargetFramework,RuntimeIdentifier,RuntimeIdentifiers \
@@ -313,7 +314,8 @@ jobs:
           set +e
           ./.dotnet/dotnet publish src/Components/Testing/testassets/NativeAotTestApp/NativeAotTestApp.csproj \
             -c Release -r openharmony-arm64 \
-            -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 \
+            -p:TargetOS=openharmony -p:TargetOsName=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 \
+            -p:TargetRuntimeIdentifier=openharmony-arm64 \
             -p:NativeAotSupported=true -p:E2ECompileTestHarness=true \
             -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev \
             -p:RuntimeFrameworkVersion=12.0.0-dev \
@@ -654,6 +656,15 @@ jobs:
       DOTNET_NOLOGO: "1"
       DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
     steps:
+      - name: Download runtime feed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ohos-nativeaot-runtime-feed-allpacks
+          run-id: ${{ inputs.feed_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: feed
+
       - name: Clone aspnetcore checkout
         run: |
           set -euo pipefail
@@ -673,17 +684,19 @@ jobs:
         working-directory: aspnetcore
         run: |
           set -euo pipefail
+          feed="$GITHUB_WORKSPACE/feed"
           common=(
             -p:UseMonoRuntime=false
             -p:EnableNativeAotPackageIntegrationTests=true
             -p:PackageConsumerRuntimeIdentifier=linux-x64
             -p:TargetRuntimeIdentifier=linux-x64
-            -p:RestoreAdditionalProjectSources=https://api.nuget.org/v3/index.json
+            -p:RestoreAdditionalProjectSources="$feed;https://api.nuget.org/v3/index.json"
             -v:m
           )
           # Repo restore generates artifacts/bin/GenerateFiles/Directory.Build.props
           # and the Arcade restore graph needed by direct dotnet build.
-          ./restore.sh /p:UseMonoRuntime=false 2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-restore.log"
+          ./restore.sh /p:UseMonoRuntime=false "/p:RestoreAdditionalProjectSources=$feed" \
+            2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-restore.log"
           ./.dotnet/dotnet restore src/Components/Testing/test/Microsoft.AspNetCore.Components.Testing.Tests.csproj \
             "${common[@]}" 2>&1 | tee -a "$GITHUB_WORKSPACE/evidence/testing-restore.log"
           ./.dotnet/dotnet build src/Components/Testing/test/Microsoft.AspNetCore.Components.Testing.Tests.csproj \
