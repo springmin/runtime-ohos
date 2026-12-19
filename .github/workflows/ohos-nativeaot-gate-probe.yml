@@ -692,6 +692,7 @@ jobs:
             -p:TargetRuntimeIdentifier=linux-x64
             -p:IncludeComponentsWebAssets=false
             -p:BuildNodeJS=false
+            -p:NativeAotSupported=true
             -p:RestoreAdditionalProjectSources="$feed"
             -v:m
           )
@@ -720,7 +721,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: downstream-e2e-aspnetcore-package
-          path: evidence/**
+          path: |
+            evidence/**
+            aspnetcore/src/Components/Testing/testassets/PackageConsumer/App/obj/project.assets.json
+            aspnetcore/src/Components/Testing/testassets/PackageConsumer/Tests/obj/project.assets.json
           if-no-files-found: warn
 
   sdk-12-build:
