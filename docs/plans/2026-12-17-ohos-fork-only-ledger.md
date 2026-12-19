@@ -9,7 +9,7 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
 | --- | --- | --- | --- | --- |
 | Portable RID graph canonical copy and byte-synced mirrors | runtime `PortableRuntimeIdentifierGraph.json`; sdk `eng/PortableRuntimeIdentifierGraph.openharmony.json`; workload pack `ridgraph/` | upstream-ready | dotnet/runtime#139424, dotnet/sdk#57618 | Delete workload/sdk mirrors when the upstream SDK/portable graph ships the OpenHarmony RIDs; keep `scripts/sync-ridgraph.sh` byte-identical until then. |
 | OpenHarmony ICU backend (`libhmicuuc.z.so`/`libhmicui18n.z.so`, versioned symbols, `ICU_DATA`) | runtime `src/native/libs/System.Globalization.Native/{pal_icushim.c,CMakeLists.txt,configure.cmake}` | upstream-ready platform enablement | Minimal runtime-only patch MERGED upstream as dotnet/runtime#139493 (merge commit `926e92a13d`, 2026-12-18); review follow-up adds generic ICU probe + `DOTNET_ICU_VERSION_OVERRIDE` fallback. Fork PR branch `pr/ohos-icu-loader` deleted. See `2026-12-17-ohos-upstream-icu-pr.md` and `2026-12-18-ohos-icu-review-validation.md`. | Keep workload/SDK asset staging out of upstream; track any future upstream follow-ups separately. |
-| NativeAOT BuildIntegration static crypto archive input | runtime `Microsoft.NETCore.Native.Unix.targets` (`StaticOpenSslCryptoArchive`) and ILCompiler native source packaging for `TargetsOpenHarmony` | upstream-ready | dotnet/runtime#139497 (static crypto archive hook, OPEN/mergeable; review question answered), dotnet/runtime#139498 (ILCompiler native sources for non-mobile ELF hosts, OPEN/mergeable, review commit `72339346ccb`) | Wait for review/CI on #139497 and #139498; delete the fork PR branches once merged, then remove `NativeAotSupported=false` gate after packs publish. |
+| NativeAOT BuildIntegration static crypto archive input | runtime `Microsoft.NETCore.Native.Unix.targets` (`StaticOpenSslCryptoArchive`) and ILCompiler native source packaging for `TargetsOpenHarmony` | upstream-ready | dotnet/runtime#139497 (static crypto archive hook, OPEN/REVIEW_REQUIRED; latest review question answered), dotnet/runtime#139498 (ILCompiler native sources for non-mobile ELF hosts, **MERGED** 2026-12-18 at `8208034bef8b`; fork PR branch deleted) | Wait for review on #139497; when syncing upstream main use split `runtime.Microsoft.DotNet.ILCompiler.proj` condition and remove fork duplicate; remove `NativeAotSupported=false` gate after packs publish. |
 | Static OpenSSL 3.5.10 LTS + PIC security baseline | runtime build assets, workload `OpenHarmonyStaticOpenSsl*` aliases to `StaticOpenSslLinking`; SDK install selfsign | fork/product security decision | dotnet/dotnet-buildtools-prereqs-docker#1863 (blocked on mirror/rebuild); boundary decision in `2026-12-17-ohos-openssl-boundary-decision.md` | Upstream prereqs image publishes the static OpenSSL/PIC assets; workload aliases can then be reduced to documentation/deprecation. 11.x stays static; dynamic app-local is opt-in only after a confirmed trigger and maintainer/product decision. |
 | Opt-in device X.509 / `PalTls` experiments | runtime `System.Security.Cryptography.Native/openharmony_x509.*`, `pal_x509.c`, `pal_tls.*` | fork-only, opt-in | No upstream PR; proposal tracked by `2026-12-11-ohos-x509-api20-optin-plan.md` and issue #132866 | Use the ICU-style boundary: runtime keeps only the generic internal loader/hook side; move platform X.509/TLS policy or retirement to the appropriate layer; no new fork-only public ABI. |
 | Host sandbox environment and `APP_CONTEXT_BASE_DIRECTORY` contract | workload `src/OpenHarmonyHost/host_environment.*`, `openharmony_host.c`, `templates/OpenHarmonyAppContextInitializer.cs`, templates | platform layer (workload) | Follows upstream CoreLib host/app-context contract; dotnet/sdk#56733 decided these stay in workload | Migrates with the OpenHarmony workload to the OpenHarmony organization; no platform policy in runtime/sdk. |
@@ -118,6 +118,7 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   cross-build shapes that do not set `TargetOS=openharmony`; offered to drop the extra
   checks and rely on `TargetOS` alone if maintainers prefer closing the workaround.
 
+- Fork progress (2026-12-18/19): runtime `fix/nativeaot-gate-p0` now formalizes OpenHarmony split/untrimmed tool publish and deterministic NDK `libc++_shared.so` injection (removing `OPENHARMONY_CXXRUNTIME_DIR`); adds clean local-feed consumer PublishAot E2E probe (run `50408930780` **SUCCESS**: `hello` aarch64 ELF, NEEDED only `libc.so`, 0 warnings/errors; feed artifact `17277428662`) and native arm64-host probe (`ubuntu-24.04-arm` run `50405117997` **SUCCESS** for Subsets/OSArch + Unix.targets props; full arm64 native build blocked by `native-linux-x64`-only OpenHarmony SDK). Downstream gate-removal prep committed on `aspnetcore-ohos` (`d0dd8796`), `maui-ohos` (`d29b19af`), and `sdk-ohos` (`36e624cd`); vendored Arcade props still await final removal PR, and downstream E2E awaits a published 12.0 runtime feed.
 - Full-build validation (2026-12-18): `sdk-ohos` run `50229413714` (`release/ohos-11.0.101-r8`,
   runtime/aspnetcore `release/ohos-11.0.1`, `skip_sdk=false`, `upload_release=false`) completed
   **success** with the repacked `workload-1.0.15` pin (`dffe6436...`); the runtime OpenSSL pin
@@ -125,11 +126,14 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   `ohos-build-openharmony-arm64-50229413714` (528,358,256 bytes, SHA-256
   `841f64e6393e7282f58154b974b7e1494a2284cac6449f05ceea4d3f788faf54`).
 
-- Upstream review follow-up (2026-12-18, later): jkotas asked on #139497 why the direct
-  `libSystem.Security.Cryptography.Native.OpenSsl.a` cannot simply be included in the OpenHarmony
-  runtime pack; answered that the runtime pack ships only the shared `.so` (no OpenSSL binaries),
-  while a direct archive is tied to a matching static `libssl.a`/`libcrypto.a` build and the
-  workload supplies that matched trio through `StaticOpenSslCryptoArchive`/`StaticSslLibs`.
-  On Arcade #17907, confirmed that once NativeAOT works on OpenHarmony the OS should be removed
-  from the unsupported list entirely; offered to close the temporary cross-target workaround if
-  maintainers prefer relying on `TargetOS=openharmony`.
+- Upstream review follow-up (2026-12-18, later): dotnet/runtime#139498 **merged** at
+  `8208034bef8bd7ab4e3f759798ee1ebac8d94be5` (fork PR branch `pr/ohos-ilcompiler-native-sources`
+  deleted). On #139497, jkotas asked about OpenHarmony's shared `.so` vs the static archive;
+  clarified that the shipped `.so` is built with `FEATURE_DISTRO_AGNOSTIC_SSL=0` and statically
+  embeds OpenSSL (`--exclude-libs,ALL`), while the NativeAOT pack also carries a dlopen-shim `.a`
+  (`FEATURE_DISTRO_AGNOSTIC_SSL_STATIC=1`); the direct archive for `StaticOpenSslLinking=true`
+  must match the app's static `libssl.a`/`libcrypto.a` and is supplied by the workload through
+  `StaticOpenSslCryptoArchive`/`StaticSslLibs`. #139497 remains OPEN awaiting review/CI (current
+  red checks are unrelated Helix test failures/cancel). On Arcade #17907, jkotas confirmed
+  openharmony should be removed from the unsupported list entirely once NativeAOT works;
+  **#17907 was closed** on 2026-12-18 so it does not extend the denylist beyond #17723.
