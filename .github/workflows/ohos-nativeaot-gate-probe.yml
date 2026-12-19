@@ -24,6 +24,18 @@ on:
         description: "runtime-ohos workflow run that produced the feed artifact"
         required: true
         default: "50408930780"
+      run_aspnetcore:
+        description: "Run aspnetcore job"
+        type: boolean
+        default: true
+      run_sdk:
+        description: "Run sdk job"
+        type: boolean
+        default: true
+      run_maui:
+        description: "Run maui job"
+        type: boolean
+        default: true
 
 permissions:
   actions: read
@@ -32,6 +44,7 @@ permissions:
 jobs:
   aspnetcore-e2e:
     name: aspnetcore runtime pack + bundled tools AOT
+    if: ${{ github.event.inputs.run_aspnetcore != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     container:
@@ -255,6 +268,7 @@ jobs:
 
   sdk-e2e:
     name: sdk dotnet-aot restore probe
+    if: ${{ github.event.inputs.run_sdk != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     container:
@@ -390,11 +404,8 @@ jobs:
             -p:RestoreForce=true \
             -v:m > "$GITHUB_WORKSPACE/evidence/sdk-dotnet-aot-restore-harness.log" 2>&1
           echo "restore_with_harness_rc=0" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt"
-          assets="$(find artifacts/obj -name project.assets.json | head -1 || true)"
-          echo "assets=$assets" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt"
-          if [ -n "$assets" ]; then
-            grep -oiE 'runtime\.openharmony-arm64\.microsoft\.dotnet\.ilcompiler/[^"]*|microsoft\.netcore\.app\.runtime\.nativeaot\.openharmony-arm64/[^"]*' "$assets" | sort -u | tee -a "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt" || true
-          fi
+          find artifacts/obj -name project.assets.json -print0 | xargs -0 grep -l -i 'runtime.openharmony-arm64.microsoft.dotnet.ilcompiler' | tee -a "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt" || true
+          find artifacts/obj -name project.assets.json -print0 | xargs -0 grep -hoiE '"(runtime\.openharmony-arm64\.microsoft\.dotnet\.ilcompiler|microsoft\.netcore\.app\.runtime\.nativeaot\.openharmony-arm64)/[^"]+"' | sort -u | tee -a "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt" || true
 
       - name: Upload sdk evidence
         if: always()
@@ -406,6 +417,7 @@ jobs:
 
   maui-e2e:
     name: maui HostApp NativeAOT gate evaluation
+    if: ${{ github.event.inputs.run_maui != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
@@ -446,7 +458,7 @@ jobs:
           set -euo pipefail
           bash ./eng/common/dotnet.sh --version
           bash ./eng/common/dotnet.sh --info | head -30
-          ./.dotnet/dotnet workload list || true
+          ./.dotnet/dotnet workload list 2>&1 | tee "$GITHUB_WORKSPACE/evidence/maui-workloads.txt" || true
 
       - name: Evaluate HostApp NativeAOT properties
         working-directory: maui
@@ -457,6 +469,8 @@ jobs:
             -nologo -v:m \
             -p:NativeAotSupported=true -p:_UseNativeAot=true \
             -p:IncludeOpenHarmonyTargetFrameworks=true -p:OpenHarmonyTargetFrameworkVersion=20.0 \
+            -p:IncludeAndroidTargetFrameworks=false -p:IncludeMacCatalystTargetFrameworks=false \
+            -p:IncludeIosTargetFrameworks=false -p:IncludeWindowsTargetFrameworks=false \
             -getProperty:NativeAotSupported,_UseNativeAot,PublishAot,TargetFrameworks,IncludeOpenHarmonyTargetFrameworks \
             > "$GITHUB_WORKSPACE/evidence/maui-hostapp-props.log" 2>&1
           rc=$?
@@ -512,6 +526,9 @@ jobs:
           timeout 600 ./.dotnet/dotnet restore src/Controls/tests/TestCases.HostApp/Controls.TestCases.HostApp.csproj \
             -p:NativeAotSupported=true -p:_UseNativeAot=true \
             -p:IncludeOpenHarmonyTargetFrameworks=true -p:OpenHarmonyTargetFrameworkVersion=20.0 \
+            -p:IncludeAndroidTargetFrameworks=false -p:IncludeMacCatalystTargetFrameworks=false \
+            -p:IncludeIosTargetFrameworks=false -p:IncludeWindowsTargetFrameworks=false \
+            -p:TargetFrameworks=net12.0-openharmony \
             -p:RuntimeFrameworkVersion=12.0.0-dev \
             -p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev \
             -p:RestoreAdditionalProjectSources="$GITHUB_WORKSPACE/feed" \
