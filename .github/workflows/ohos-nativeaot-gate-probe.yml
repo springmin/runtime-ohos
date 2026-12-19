@@ -730,9 +730,10 @@ jobs:
           cp -f "$tb" "$GITHUB_WORKSPACE/evidence/$(basename "$tb")"
           echo "tarball=$tb" | tee "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
           ls -lh "$tb" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
-          tar -tzf "$tb" | head -60 | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+          tar -tzf "$tb" > "$GITHUB_WORKSPACE/evidence/sdk-tar-list.txt"
+          head -60 "$GITHUB_WORKSPACE/evidence/sdk-tar-list.txt" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt" || true
           echo "icu entries:" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
-          tar -tzf "$tb" | grep -E '(^|/)icu/' | head -20 | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt" || true
+          grep -E '(^|/)icu/' "$GITHUB_WORKSPACE/evidence/sdk-tar-list.txt" | head -20 | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt" || true
           tmp="$(mktemp -d)"
           tar -xzf "$tb" -C "$tmp" ./dotnet 2>/dev/null || tar -xzf "$tb" -C "$tmp" dotnet
           python3 - "$tmp/dotnet" <<'PY' | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
