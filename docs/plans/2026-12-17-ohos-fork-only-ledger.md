@@ -110,8 +110,21 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   - Upstream readiness conclusion: `#139424` / `dotnet/sdk#57618` are non-blocking R2R/Crossgen2
     alignment PRs (OpenHarmony already recognized by merged #137328 / sdk#56732; no
     `NativeAotSupported.props` impact). Arcade one-line removal PR remains gated on `#139497`
-    maintainer feedback/merge (and #1863/upstream CI status); do not open yet. No upstream PR
-    was opened/pushed in this cleanup; local commits only.
+    maintainer feedback/merge (and #1863/upstream CI status); do not open yet.
+  - Full CI chain rerun (2026-12-19 late): runtime `allpacks`+consumer E2E run
+    `50489877861` SUCCESS (head `38a3ae5766`, feed artifact `17311880564`, 215,615,666 B,
+    digest `459e625d...`; direct archive member SHA-256 `8dad27d357...`, no shim, 569
+    undefined OpenSSL symbols); workload bundle uploaded to fork prerelease
+    `ci-openharmony-workload-12-r5` (`openharmony-workload-1.0.19.tar.gz`, 54,814,500 B,
+    SHA-256 `8bc7a23b...`); SDK standard full build run `50494228448` SUCCESS (head
+    `23ac965cf2`; SDK `dotnet-sdk-12.0.100-openharmony-arm64.tar.gz` 196,410,592 B, SHA-256
+    `a3c2506155...`, 4858 entries, shim 5,105,656 B OpenSSL 3.5.10; artifact `17312975765`,
+    195,565,824 B, digest `5cec20e3...`); fresh-artifact local clean-machine matrix PASS in
+    `/tmp/opencode/clean-nativeaot-ci-final` (fresh/clean/no-op `67e802bd...`, changed
+    `4c447b50...`, override `3f1e89c0...`, all 6,265,184 B AArch64, NEEDED only libc.so,
+    OpenSSL 3.5.10 static; restored pack `.a` direct).
+    Note: earlier first runtime run `50488098004` failed only because
+    `extra_props=/p:ApiCompatValidateAssemblies=false` was omitted; rerun with it succeeded.
 
 - NativeAOT crypto archive redesign (2026-12-19, local-only per jkotas #139497 review):
   - runtime `feature/openharmony` `ba87efd5e8f4ad518bafe7d85b84575bec2ebb7f` makes OpenHarmony

@@ -598,6 +598,22 @@
   - 说明：本次本地矩阵通过替换现有 CI feed/workload 产物验证新 direct archive、targets 与 workload/sdk 脚本闭环；尚未在 CI 全量重跑 runtime 标准构建 → aspnetcore → SDK 产品链路，也未刷新已发布固定资产（1.0.19/r4 原 SHA 不变）。待用户确认后可推送并触发新 feed/产品链路 CI。
 - **结论边界**：`#139424` / `dotnet/sdk#57618` 非阻塞；Arcade 移除 PR 的技术与本地验证准备已充分，但仍应等 `#139497` 获得维护者反馈/合入（以及 `#1863`/上游 CI 状态明确）再提交，PR 保持只删 `'$(TargetOS)' != 'openharmony'` 一行。物理 API 20 设备矩阵仍按既定要求暂缓，仅作为残余范围记录。
 
+#### CI 全量链路重跑（2026-12-19 晚，完成）
+
+- **runtime 全量 CI**：`springmin/runtime-ohos` workflow `ohos-nativeaot-gate-probe`（id `459252367`）在 `feature/openharmony` 远端 `38a3ae57669b30ab9d47c7d4d997e1e1fccb3fe8` 上运行 `variant=allpacks` + `run_consumer_e2e=true` + `extra_props=/p:ApiCompatValidateAssemblies=false`：
+  - 首次 run `50488098004` 因漏传 `extra_props=/p:ApiCompatValidateAssemblies=false` 在 restore 阶段报 `NU1201`（与本次改动无关），修正触发参数后重跑 **run `50489877861` SUCCESS**（job `155789976516`，2026-12-19T12:54:49Z–13:21:57Z，约 27 分钟）。
+  - 步骤 8 standard bootstrap、步骤 9 `NativeAotSupported` 默认值矩阵、步骤 11 包校验（含 NativeAOT runtime pack `.a` direct 断言）、步骤 12 clean local-feed consumer E2E PublishAot、步骤 14 上传 runtime feed 全部成功。
+  - runtime feed artifact `ohos-nativeaot-runtime-feed-allpacks` id `17311880564`，215,615,666 B，zip digest `sha256:459e625d8b3c9b9a78385ad7c34a9609627463abafdaf3773c363e530b21b783`；解包后 NativeAOT `.a` 为 direct archive（无 `opensslshim.c.o`，569 个未解析 OpenSSL 符号，提取后 SHA-256 `8dad27d3570934a5a648e4d910fb2ac42595128f6994f3f0bfba473ad34438b8`），`Microsoft.NETCore.Native.Unix.targets` 为当前 redesign 版本。
+  - 新 workload bundle 发布到 fork prerelease `springmin/ohos-workload@ci-openharmony-workload-12-r5`：`openharmony-workload-1.0.19.tar.gz`（54,814,500 B，SHA-256 `8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f`）与 `SHA256SUMS`；旧已发布 r4 资产未改。
+- **aspnetcore → SDK 标准全产品构建**：`springmin/sdk-ohos` workflow `ohos-standard-full-build`（id `460134442`）**run `50494228448` SUCCESS**（job `155803374078`，2026-12-19T13:40:01Z–13:51:39Z）；输入 `runtime_feed_run_id=50489877861`、`aspnetcore_ref=feature/openharmony`、`sdk_ref=feature/openharmony`（远端 `23ac965cf24be9dcd8872364309df5783788e824`）、`buildid=20261219.3`、`workload_version=1.0.19`、`workload_tag=ci-openharmony-workload-12-r5`、`workload_sha256=8bc7a23b...`。
+  - Stage2 aspnetcore shared framework 从源码构建 0 warning/0 error → `pack-sdk.sh` SDK redist 打包成功（`full_build_rc=0`）；workflow 先校验 runtime feed 中 shared crypto shim 为 OpenSSL 3.5.10 且 NativeAOT `.a` 为 direct（无 `opensslshim.c.o`），完成后校验 SDK tarball 的 shared crypto shim 5,105,656 B 含 `OpenSSL 3.5.10`。
+  - 最终 SDK tarball `dotnet-sdk-12.0.100-openharmony-arm64.tar.gz` 196,410,592 B，SHA-256 `a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af`，tar 4858 entries；证据 artifact `ohos-standard-full-build` id `17312975765`，195,565,824 B，digest `sha256:5cec20e39126c791a934851b05a822f5fd3c81d052e0b042328972acd446660d`。
+- **新产物 clean-machine NativeAOT 矩阵 PASS**（work root `/tmp/opencode/clean-nativeaot-ci-final`，summary `.../run/logs/summary.txt`；self-hosted runner 当时 offline，遂在本机 OpenHarmony/API 26 主机执行同一更新脚本）：输入 fresh SDK tarball（SHA-256 `a3c25061558d...`）、fresh runtime feed（11 项 SHA256SUMS）、新 workload bundle（SHA-256 `8bc7a23b...`）、静态 OpenSSL 3.5.10 目录（`/storage/Users/currentUser/ohos-aot-static-openssl-12.0.0-3.5.10-pic`）。
+  - 安装后 shared crypto shim 校验为 OpenSSL 3.5.10；fresh restore 的 NativeAOT runtime pack `.a` 为 direct（无 `opensslshim.c.o`）。
+  - fresh / clean / incremental no-op 产物：6,265,184 B，AArch64 machine 183，`NEEDED` 仅 `libc.so`，含 `OpenSSL 3.5.10`，SHA-256 均为 `67e802bd79d386313847ab5eef3e5e07b452b6c7b35ae1a6586111ffad7b8f61`。
+  - changed-source 产物 SHA-256 `4c447b505ae2733b8d708af3d30cbc9554ff8d3af23c7fabbcd79b38ccf58311`；可选 matched-archive override 产物 SHA-256 `3f1e89c0579a96f0c339138d80a8ca131b11843890ea573439b32d2c89726c4a`（staged archive 与 CI pack archive 构建路径不同，均通过）。
+- **结论更新**：runtime 标准构建 → aspnetcore → SDK 产品构建 → 新产物 clean-machine NativeAOT 验证的完整 CI/本机闭环已通过；当前唯一仍需等待的上游动作是 `#139497` 的维护者 review/合入（以及 `#1863`/上游 CI 相关维护者确认），Arcade 一行移除 PR 的本地证据链已完整齐备。
+
 ### 最终收口结论
 
 - 目标“真正删除”闭环在 fork 上全部打通：runtime 标准 `--bootstrap` allpacks 产出 OpenSSL 3.5.10 LTS feed（run `50458083777`，gate probe `50464563206` success），aspnetcore shared framework + bundled tools AOT + NativeAotTestApp 实际发布成功（run `50463285655`，artifact `17300057006`），Components.Testing PackageConsumer NativeAOT package E2E 实际执行成功（run `50473017681`，117 tests / 0 failed / 0 skipped，artifact `17304336027`），标准 sdk 完整产品流水线成功（run `50477051146`，SDK SHA-256 `4e2bec92...`，artifact `17305418756` 镜像 `ci-standard-sdk-12-3510`），最终新 SDK clean-machine 隔离矩阵 PASS。
