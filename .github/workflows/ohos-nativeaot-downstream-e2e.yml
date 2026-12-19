@@ -1,3 +1,4 @@
+# trigger push for workflow registration
 name: ohos-nativeaot-downstream-e2e
 
 # Temporary fork-only probe: consume the standard runtime feed artifact
