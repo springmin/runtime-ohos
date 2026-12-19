@@ -314,8 +314,7 @@ jobs:
           ./.dotnet/dotnet publish src/Components/Testing/testassets/NativeAotTestApp/NativeAotTestApp.csproj \
             -c Release -r openharmony-arm64 \
             -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 \
-            -p:RuntimeIdentifier=openharmony-arm64 \
-            -p:SelfContained=true -p:PublishAot=true -p:E2ECompileTestHarness=true \
+            -p:NativeAotSupported=true -p:E2ECompileTestHarness=true \
             -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev \
             -p:RuntimeFrameworkVersion=12.0.0-dev \
             -p:RuntimeIdentifierGraphPath="$graph" \
