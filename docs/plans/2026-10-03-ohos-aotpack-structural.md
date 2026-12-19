@@ -1,5 +1,12 @@
 # AOT pack 结构性修复：共享 .so / 静态 .a 的 OpenSSL 模式拆分（L-AOTPACK，2026-10-03）
 
+> **历史记录 / 2026-12-19 已被取代为默认策略。** 按 jkotas 对
+> dotnet/runtime#139497 的 review，OpenHarmony 的共享 `.so` 与 NativeAOT 静态 `.a` 现在默认
+> 都使用 `FEATURE_DISTRO_AGNOSTIC_SSL=0`，不再默认构建 `objlib_static` dlopen-shim 归档；
+> `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 仅保留为 fork-only 显式兼容开关。当前设计见
+> `2026-12-17-ohos-upstream-nativeaot-prs.md` 与 `2026-11-04-ohos-nativeaot-static-openssl.md`；
+> 下文保留 2026-10-03 的历史实现与验证证据。
+
 > 承接 `2026-09-30-rc2-aotpack-openssl-shim-fix.md` §5 的结构性未决：`LinkStaticOpenSsl=true`
 > 让共享 `.so` 静态链接 OpenSSL，同时把同一 CMake 对象库编出的 AOT 静态归档
 > （`libSystem.Security.Cryptography.Native.OpenSsl.a`）也去掉了 dlopen shim。

@@ -9,7 +9,7 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
 | --- | --- | --- | --- | --- |
 | Portable RID graph canonical copy and byte-synced mirrors | runtime `PortableRuntimeIdentifierGraph.json`; sdk `eng/PortableRuntimeIdentifierGraph.openharmony.json`; workload pack `ridgraph/` | upstream-ready | dotnet/runtime#139424, dotnet/sdk#57618 | Delete workload/sdk mirrors when the upstream SDK/portable graph ships the OpenHarmony RIDs; keep `scripts/sync-ridgraph.sh` byte-identical until then. |
 | OpenHarmony ICU backend (`libhmicuuc.z.so`/`libhmicui18n.z.so`, versioned symbols, `ICU_DATA`) | runtime `src/native/libs/System.Globalization.Native/{pal_icushim.c,CMakeLists.txt,configure.cmake}` | upstream-ready platform enablement | Minimal runtime-only patch MERGED upstream as dotnet/runtime#139493 (merge commit `926e92a13d`, 2026-12-18); review follow-up adds generic ICU probe + `DOTNET_ICU_VERSION_OVERRIDE` fallback. Fork PR branch `pr/ohos-icu-loader` deleted. See `2026-12-17-ohos-upstream-icu-pr.md` and `2026-12-18-ohos-icu-review-validation.md`. | Keep workload/SDK asset staging out of upstream; track any future upstream follow-ups separately. |
-| NativeAOT BuildIntegration static crypto archive input | runtime `Microsoft.NETCore.Native.Unix.targets` (`StaticOpenSslCryptoArchive`) and ILCompiler native source packaging for `TargetsOpenHarmony` | upstream-ready | dotnet/runtime#139497 (static crypto archive hook, OPEN/REVIEW_REQUIRED; latest review question answered), dotnet/runtime#139498 (ILCompiler native sources for non-mobile ELF hosts, **MERGED** 2026-12-18 at `8208034bef8b`; fork PR branch deleted) | Wait for review on #139497; when syncing upstream main use split `runtime.Microsoft.DotNet.ILCompiler.proj` condition and remove fork duplicate; remove `NativeAotSupported=false` gate after packs publish. |
+| NativeAOT BuildIntegration static crypto archive input | upstream-ready: runtime `Microsoft.NETCore.Native.Unix.targets` reusing the runtime-pack direct archive on OpenHarmony + ILCompiler native source packaging for `TargetsOpenHarmony`; fork-only: `StaticOpenSslCryptoArchive` matched-archive override, `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` explicit legacy split, `-linkstaticopenssl` compatibility switch | upstream-ready (local `pr/ohos-aot-static-crypto-archive` @ `c47a26c39bb`; fork push updated #139497 to remote `8f2db71594bc`, same tree) / fork-only compatibility | dotnet/runtime#139497 (OPEN; fork branch updated with 2026-12-19 redesign that removes the upstream `StaticOpenSslCryptoArchive` property and moves NativeAOT to the same `FEATURE_DISTRO_AGNOSTIC_SSL=0` direct archive as CoreCLR), dotnet/runtime#139498 (ILCompiler native sources for non-mobile ELF hosts, **MERGED** 2026-12-18 at `8208034bef8b`; fork PR branch deleted) | Keep `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` / `StaticOpenSslCryptoArchive` / `-linkstaticopenssl` in fork only; await review on #139497; when syncing upstream main use split `runtime.Microsoft.DotNet.ILCompiler.proj` condition and remove fork duplicate; remove `NativeAotSupported=false` gate after packs publish. |
 | Static OpenSSL 3.5.10 LTS + PIC security baseline | runtime build assets, workload `OpenHarmonyStaticOpenSsl*` aliases to `StaticOpenSslLinking`; SDK install selfsign | fork/product security decision | dotnet/dotnet-buildtools-prereqs-docker#1863 (blocked on mirror/rebuild); boundary decision in `2026-12-17-ohos-openssl-boundary-decision.md` | Upstream prereqs image publishes the static OpenSSL/PIC assets; workload aliases can then be reduced to documentation/deprecation. 11.x stays static; dynamic app-local is opt-in only after a confirmed trigger and maintainer/product decision. |
 | Opt-in device X.509 / `PalTls` experiments | runtime `System.Security.Cryptography.Native/openharmony_x509.*`, `pal_x509.c`, `pal_tls.*` | fork-only, opt-in | No upstream PR; proposal tracked by `2026-12-11-ohos-x509-api20-optin-plan.md` and issue #132866 | Use the ICU-style boundary: runtime keeps only the generic internal loader/hook side; move platform X.509/TLS policy or retirement to the appropriate layer; no new fork-only public ABI. |
 | Host sandbox environment and `APP_CONTEXT_BASE_DIRECTORY` contract | workload `src/OpenHarmonyHost/host_environment.*`, `openharmony_host.c`, `templates/OpenHarmonyAppContextInitializer.cs`, templates | platform layer (workload) | Follows upstream CoreLib host/app-context contract; dotnet/sdk#56733 decided these stay in workload | Migrates with the OpenHarmony workload to the OpenHarmony organization; no platform policy in runtime/sdk. |
@@ -88,6 +88,38 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   OpenSSL runtime check and SDK ICU artifact gate all passed; artifact
   `ohos-build-openharmony-arm64-50200969199`).
 - Naming audit follow-up: renamed fork-only internal `ohos_x509.*`/`OhosX509_*`/`OHOS_X509_INTERNAL` and the opt-in backend value `ohos` to `openharmony_x509.*`/`OpenHarmonyX509_*`/`OPENHARMONY_X509_INTERNAL` and `openharmony`; renamed CMake `OHOS_AOT_STATIC_OPENSSL` to `OPENHARMONY_AOT_STATIC_OPENSSL`, the ILCompiler asset env `OHOS_CXXRUNTIME_DIR` to `OPENHARMONY_CXXRUNTIME_DIR`, and the 11.0.1 GSSAPI stub `pal_gssapi_ohos_stub.c` to `pal_gssapi_openharmony_stub.c` where present. Existing release assets, workflow/script filenames and frozen compatibility env/ABI names keep their historical `ohos` spelling.
+
+- NativeAOT crypto archive redesign (2026-12-19, local-only per jkotas #139497 review):
+  - runtime `feature/openharmony` `ba87efd5e8f4ad518bafe7d85b84575bec2ebb7f` makes OpenHarmony
+    shared and static `System.Security.Cryptography.Native` targets share `objlib` with
+    `FEATURE_DISTRO_AGNOSTIC_SSL=0` (matching regular CoreCLR); no `objlib_static` is built by
+    default. `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` stays in the fork only as an explicit legacy
+    split knob; `-aotstaticopenssl` / `OPENHARMONY_AOT_STATIC_OPENSSL` are removed.
+    `build-native.sh` sets both SSL mode values to 0 and `CMAKE_STATIC_LIB_LINK=1` for
+    OpenHarmony; `-linkstaticopenssl` remains a compatibility switch with the same direct mode.
+    `StaticOpenSslLinking=true` on OpenHarmony links the runtime-pack
+    `libSystem.Security.Cryptography.Native.OpenSsl.a` and skips `build-local.sh`;
+    `StaticOpenSslCryptoArchive` remains a fork-only override for a separately matched archive.
+  - local `pr/ohos-aot-static-crypto-archive` `c47a26c39bb70a9c32013ed026b49908c432dd59` preserves
+    original commit `eee6ea716e7` and adds the upstream-ready follow-up (net +8/-2 in
+    `Microsoft.NETCore.Native.Unix.targets`, no new property, no `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC`).
+    Pushed to the fork and updated the existing #139497 branch to remote commit
+    `8f2db71594bcf578c9cb27de33690916ac9d4a42` (tree-identical to local `c47a26c39bb`); also
+    pushed `feature/openharmony`; no upstream base modification, rebase, merge, or new PR.
+  - validation: `scripts/test-ohos-aot-upstream-candidates.sh --candidate 1` 15/15 fork,
+    11/11 upstream PR worktree; fork `--candidate all` 17/17. Local OpenHarmony native rebuild
+    with `scripts/build-ohos-aot-static-openssl.sh` produced direct archive SHA-256
+    `a9d2370bf9027d51b31f6cbbedd58833ec4a8f05a08eabf59ed0712a3d5ec37b` (1,071,596 B, byte-equal
+    to the pre-redesign direct archive; no shim member, 569 undefined OpenSSL symbols), shared
+    `.so` 5,105,472 B with `NEEDED` only `libc.so` and `OpenSSL 3.5.10`; CMake cache has both
+    `FEATURE_DISTRO_AGNOSTIC_SSL*=0`, no `objlib_static`, no `OPENHARMONY_AOT_STATIC_OPENSSL`.
+    Gate-probe workflow updated to link pinned OpenSSL 3.5.10 static libs and assert the
+    NativeAOT pack archive has no `opensslshim.c.o` (not run remotely for this local task).
+  - downstream follow-up (not yet rebuilt/published): existing runtime feed / workload
+    1.0.19/r4 artifacts retain the old shim archive evidence; a future feed built from this
+    branch produces a direct NativeAOT archive, so the workload/SDK default AOT path must supply
+    matching static OpenSSL libraries (its static layout already does) and update the old
+    `verify_nativeaot_shim` checks that currently require the dlopen shim.
 
 - Workload bundles `workload-1.0.14` (dev) and `workload-1.0.15` (r8) were
   repacked on 2026-12-18: SHA-256 values are now `f6fd9c982c44a2f9984a236ae0c59b4bd699cd080a240c842c83d6c98a5eadd4` and

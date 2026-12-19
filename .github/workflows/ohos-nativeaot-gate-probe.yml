@@ -320,6 +320,12 @@ jobs:
                               'data/RuntimeList.xml',
                               'runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native.OpenSsl.a',
                               'runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native.OpenSsl.so'], 'nativeaot runtime pack')
+                          crypto_archive = 'runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native.OpenSsl.a'
+                          if crypto_archive in names:
+                              archive_data = z.read(crypto_archive)
+                              if b'opensslshim.c.o' in archive_data:
+                                  raise SystemExit('NativeAOT runtime pack crypto archive still contains the dlopen shim')
+                              print('   nativeaot crypto archive is direct (no opensslshim.c.o)')
           PY
           hostpk=$(ls artifacts/packages/Release/Shipping/runtime.linux-x64.Microsoft.DotNet.ILCompiler.*.nupkg 2>/dev/null | grep -v symbols | head -1 || true)
           if [ -n "$hostpk" ]; then
@@ -395,6 +401,9 @@ jobs:
               <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks"
                 ILLinkPackVersion="$version" />
             </ItemGroup>
+            <ItemGroup Condition="'$(StaticOpenSslLinking)' == 'true'">
+              <StaticSslLibs Include="-L$OHOS_OPENSSL_PREFIX/lib" />
+            </ItemGroup>
           </Project>
           EOF
           cat > "$work/hello.csproj" <<'EOF'
@@ -424,7 +433,10 @@ jobs:
             restore_rc=$?
             publish_rc=99
             if [ "$restore_rc" -eq 0 ]; then
-              "$dotnet_bin" publish hello.csproj -c Release --no-restore -v:n > publish.log 2>&1
+              # OpenHarmony's runtime-pack crypto archive uses direct OpenSSL calls,
+              # so link the pinned static OpenSSL archives alongside it.
+              "$dotnet_bin" publish hello.csproj -c Release --no-restore \
+                -p:StaticOpenSslLinking=true -v:n > publish.log 2>&1
               publish_rc=$?
             fi
             echo "restore_rc=$restore_rc" > result.txt

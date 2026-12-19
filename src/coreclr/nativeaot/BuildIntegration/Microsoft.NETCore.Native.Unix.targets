@@ -231,8 +231,14 @@ The .NET Foundation licenses this file to you under the MIT license.
     </ItemGroup>
 
     <ItemGroup Condition="'$(StaticOpenSslLinking)' == 'true' and '$(NativeLib)' != 'Static'">
+      <!-- OpenHarmony's runtime pack ships the static crypto archive built with the
+           same direct OpenSSL calls as the shared crypto library, so reuse it instead
+           of rebuilding from ILCompiler sources. StaticOpenSslCryptoArchive remains
+           a fork-only override for callers that need a separately matched archive. -->
       <NativeLibrary Include="$(IntermediateOutputPath)libs/System.Security.Cryptography.Native/build/libSystem.Security.Cryptography.Native.OpenSsl.a"
-                     Condition="'$(StaticOpenSslCryptoArchive)' == ''" />
+                     Condition="'$(StaticOpenSslCryptoArchive)' == '' and '$(_originalTargetOS)' != 'openharmony'" />
+      <NativeLibrary Include="$(IlcFrameworkNativePath)libSystem.Security.Cryptography.Native.OpenSsl.a"
+                     Condition="'$(StaticOpenSslCryptoArchive)' == '' and '$(_originalTargetOS)' == 'openharmony'" />
       <NativeLibrary Include="$(StaticOpenSslCryptoArchive)" Condition="'$(StaticOpenSslCryptoArchive)' != ''" />
       <DirectPInvoke Include="System.Security.Cryptography.Native.OpenSsl" />
       <StaticSslLibs Include="-Wl,-Bstatic" Condition="'$(StaticExecutable)' != 'true'" />
@@ -419,7 +425,7 @@ The .NET Foundation licenses this file to you under the MIT license.
         Condition="'$(StaticICULinking)' == 'true' and '$(InvariantGlobalization)' != 'true'" />
 
     <Exec Command="CC=&quot;$(CppLinker)&quot; &quot;$(IlcHostPackagePath)/native/src/libs/build-local.sh&quot; &quot;$(IlcHostPackagePath)/&quot; &quot;$(IntermediateOutputPath)&quot; System.Security.Cryptography.Native"
-        Condition="'$(StaticOpenSslLinking)' == 'true' and '$(StaticOpenSslCryptoArchive)' == ''" />
+        Condition="'$(StaticOpenSslLinking)' == 'true' and '$(StaticOpenSslCryptoArchive)' == '' and '$(_originalTargetOS)' != 'openharmony'" />
 
     <PropertyGroup Condition="'$(_IsApplePlatform)' == 'true' and '$(StripSymbols)' == 'true' and $(_DsymUtilOutput.Contains('--minimize'))">
       <DsymUtilOptions>$(DsymUtilOptions) --minimize</DsymUtilOptions>

@@ -2,8 +2,7 @@
 
 usage_list=("-outconfig: Configuration, typically a quadruplet such as 'net8.0-linux-Release-x64', used to name output directory.")
 usage_list+=("-staticLibLink: Optional argument to statically link any native library.")
-usage_list+=("-linkstaticopenssl: OpenHarmony only. Link the OpenSSL libraries found by find_package(OpenSSL) (they must be built with -fPIC) instead of building the dlopen-based OpenSSL shim.")
-usage_list+=("-aotstaticopenssl: OpenHarmony only. Build the NativeAOT static crypto archive with direct OpenSSL calls (no dlopen shim); the shared library, when built, is also direct. -linkstaticopenssl remains the separate default-shim mode switch.")
+usage_list+=("-linkstaticopenssl: OpenHarmony compatibility switch. OpenHarmony already links the static OpenSSL libraries found by find_package(OpenSSL) (they must be built with -fPIC) into the shared crypto library and builds the NativeAOT archive with the same direct calls.")
 
 __scriptpath="$(cd "$(dirname "$0")"; pwd -P)"
 __nativeroot="$__scriptpath"
@@ -26,10 +25,6 @@ handle_arguments() {
             __LinkStaticOpenSsl=1
             ;;
 
-        aotstaticopenssl|-aotstaticopenssl)
-            __AotStaticOpenSsl=1
-            ;;
-
         *)
             __UnprocessedBuildArgs="$__UnprocessedBuildArgs $1"
     esac
@@ -47,7 +42,6 @@ __RootBinDir="$__RepoRootDir/artifacts"
 __SkipConfigure=0
 __StaticLibLink=0
 __LinkStaticOpenSsl=0
-__AotStaticOpenSsl=0
 __UnprocessedBuildArgs=
 __VerboseBuild=false
 
@@ -67,32 +61,21 @@ elif [[ "$__TargetOS" == android && -z "$ROOTFS_DIR" ]]; then
     # nothing to do here
     true
 else
-    # OpenHarmony's shared shim is forced to static OpenSSL by
-    # System.Security.Cryptography.Native/CMakeLists.txt: the device loader
-    # cannot be relied on to dlopen an app-local OpenSSL. -linkstaticopenssl
-    # (or /p:LinkStaticOpenSsl=true from the root build) selects the same mode
-    # explicitly and remains the supported switch for callers such as the SDK
-    # full build; the archives must be built with -fPIC.
+    # OpenHarmony has no system OpenSSL that the loader can dlopen. Both the
+    # shared crypto library and the NativeAOT static archive must therefore use
+    # direct OpenSSL calls (FEATURE_DISTRO_AGNOSTIC_SSL=0), matching regular
+    # CoreCLR. Do not build a separate dlopen-shim static archive by default.
+    # The archives must be built with -fPIC.
     #
-    # The static archive cannot follow that switch: NativeAOT's ilc links it
-    # into the app and does not link libcrypto/libssl, so the archive must keep
-    # the dlopen shim. FEATURE_DISTRO_AGNOSTIC_SSL_STATIC therefore stays 1 when
-    # the shared library links OpenSSL directly.
+    # FEATURE_DISTRO_AGNOSTIC_SSL_STATIC remains a fork-only compatibility knob
+    # for explicitly requested split object builds; OpenHarmony builds set it
+    # to 0 so shared and static artifacts stay identical.
     __FeatureDistroAgnosticSsl=$__PortableBuild
     __FeatureDistroAgnosticSslStatic=$__FeatureDistroAgnosticSsl
-    if [[ "$__TargetOS" == openharmony && "$__LinkStaticOpenSsl" == 1 ]]; then
-        __FeatureDistroAgnosticSsl=0
-        __FeatureDistroAgnosticSslStatic=1
-        __StaticLibLink=1
-    fi
-
-    # NativeAOT links the static crypto archive into the application. When the
-    # application also links libssl/libcrypto (StaticOpenSslLinking, or an
-    # OpenHarmonyStaticOpenSsl build), the archive must contain direct OpenSSL
-    # calls rather than the dlopen shim. Keep this as a separate switch: the
-    # normal -linkstaticopenssl build still needs the shim archive for
-    # NativeAOT packs that link OpenSSL as a shared library.
-    if [[ "$__TargetOS" == openharmony && "$__AotStaticOpenSsl" == 1 ]]; then
+    if [[ "$__TargetOS" == openharmony ]]; then
+        # -linkstaticopenssl (or /p:LinkStaticOpenSsl=true from the root build)
+        # stays accepted for callers such as the SDK full build; it selects the
+        # same direct OpenSSL mode as the OpenHarmony default.
         __FeatureDistroAgnosticSsl=0
         __FeatureDistroAgnosticSslStatic=0
         __StaticLibLink=1
@@ -100,9 +83,6 @@ else
 
     __CMakeArgs="-DFEATURE_DISTRO_AGNOSTIC_SSL=$__FeatureDistroAgnosticSsl $__CMakeArgs"
     __CMakeArgs="-DFEATURE_DISTRO_AGNOSTIC_SSL_STATIC=$__FeatureDistroAgnosticSslStatic $__CMakeArgs"
-    # OpenHarmony defaults to the static shared shim; -aotstaticopenssl sets
-    # OPENHARMONY_AOT_STATIC_OPENSSL so CMake leaves the direct-call archive untouched.
-    __CMakeArgs="-DOPENHARMONY_AOT_STATIC_OPENSSL=$__AotStaticOpenSsl $__CMakeArgs"
     __CMakeArgs="-DCMAKE_STATIC_LIB_LINK=$__StaticLibLink $__CMakeArgs"
 
     if [[ "$__TargetOS" != linux-bionic && "$__TargetOS" != openharmony && "$__TargetArch" != x86 && "$__TargetArch" != x64 && "$__TargetArch" != "$__HostArch" ]]; then
