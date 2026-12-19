@@ -762,10 +762,10 @@ jobs:
       - name: Download pinned workload bundle (verified)
         run: |
           set -euo pipefail
-          out="work/openharmony-workload-1.0.18.tar.gz"
+          out="work/openharmony-workload-1.0.19.tar.gz"
           curl -fL --retry 5 --connect-timeout 20 -o "$out" \
-            "https://github.com/springmin/ohos-workload/releases/download/ci-openharmony-workload-12-r3/openharmony-workload-1.0.18.tar.gz"
-          echo "178495df7f208113a110441e98d943ff86364919a3c47ba5dc509f59039b07f6  $out" | sha256sum -c -
+            "https://github.com/springmin/ohos-workload/releases/download/ci-openharmony-workload-12-r4/openharmony-workload-1.0.19.tar.gz"
+          echo "82f6dd5e2e34d2189161808065abca1c20892eae1fe18910c1220d3ad79dd300  $out" | sha256sum -c -
           echo "TMPDIR=$GITHUB_WORKSPACE/work/tmp" >> "$GITHUB_ENV"
           ls -lh "$out" | tee evidence/workload.txt
 
@@ -785,7 +785,7 @@ jobs:
             --arch=arm64 \
             --config=Release \
             --buildid=20261219.2 \
-            --workload-bundle="$GITHUB_WORKSPACE/work/openharmony-workload-1.0.18.tar.gz" \
+            --workload-bundle="$GITHUB_WORKSPACE/work/openharmony-workload-1.0.19.tar.gz" \
             --asset-port=8000 \
             2>&1 | tee "$GITHUB_WORKSPACE/evidence/full-build-console.log"
           rc=${PIPESTATUS[0]}
