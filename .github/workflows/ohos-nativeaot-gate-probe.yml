@@ -78,6 +78,8 @@ jobs:
         run: |
           set -euo pipefail
           git clone --depth 1 -b "${{ inputs.aspnetcore_ref }}" https://github.com/springmin/aspnetcore-ohos.git aspnetcore
+          git -C aspnetcore submodule update --init --depth 1 src/submodules/MessagePack-CSharp \
+            || git -C aspnetcore submodule update --init src/submodules/MessagePack-CSharp
           git clone --depth 1 -b "${{ inputs.sdk_ref }}" https://github.com/springmin/sdk-ohos.git sdk
           mkdir -p evidence
 
