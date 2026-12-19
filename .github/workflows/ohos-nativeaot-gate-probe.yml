@@ -221,10 +221,10 @@ jobs:
             echo "--- default publish tail ---"
             tail -80 "$GITHUB_WORKSPACE/evidence/tools-publish-default.log"
             echo "--- building direct NativeAOT crypto archive + static OpenSSL layout ---"
-            chmod +x runtime-src/scripts/build-ohos-aot-static-openssl.sh
+            chmod +x "$GITHUB_WORKSPACE/runtime-src/scripts/build-ohos-aot-static-openssl.sh"
             OHOS_SDK_ROOT="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}" \
               OHOS_NDK_HOME="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}" \
-              runtime-src/scripts/build-ohos-aot-static-openssl.sh \
+              "$GITHUB_WORKSPACE/runtime-src/scripts/build-ohos-aot-static-openssl.sh" \
                 --openssl-dir /opt/ohos-assets/openssl \
                 --icu-dir /opt/ohos-assets/icu \
                 --out-dir "$GITHUB_WORKSPACE/aot-static-openssl" \
