@@ -335,3 +335,46 @@
 - `dotnet/arcade#17723`（MERGED，临时 `TargetOS != openharmony`）
 - `dotnet/arcade#17907`（CLOSED，临时 cross-target 检查已按维护者方向关闭）
 - `dotnet/dotnet-buildtools-prereqs-docker#1863`（OpenSSL 3.5.10 mirror / prereqs 镜像）
+
+---
+
+## 4.2 2026-12-19 下游实际 E2E 与 arm64 host 分析
+
+### 下游实际 E2E（使用 runtime feed artifact `17277428662`）
+
+临时探针分支 `springmin/runtime-ohos:ci/downstream-e2e` 从 run `50408930780` 下载 `ohos-nativeaot-runtime-feed-allpacks`，在项目用 Docker 镜像（含 NDK 与静态 OpenSSL/ICU）中分别验证 aspnetcore / sdk / maui。最终 aspnetcore run `50420812260` **SUCCESS**；sdk / maui 证据来自 run `50418234927`。所有探针只留在 fork，未改上游或默认分支。
+
+- **aspnetcore-ohos（实际构建成功）**
+  - 先发现并修复 12.0 下游脚本缺口：`eng/ohos/build-openharmony.sh` 在 `--no-build-nodejs` 的 runtime-pack-only 构建中没有排除 components web assets，触发 `Microsoft.AspNetCore.App.Internal.Assets` 的 `staticwebassets.build.json not found`；fork 补上 `-p:IncludeComponentsWebAssets=false`（对齐 `sdk-ohos` stage3 既有参数），提交 `springmin/aspnetcore-ohos@0540fae46ae8`（本地 `759b67347c`，tree 一致）。
+  - 使用 `NativeAotSupported=true` 环境变量 + 注入 `sdk-ohos/eng/PortableRuntimeIdentifierGraph.openharmony.json` + `--runtime-version 12.0.0-dev --runtime-feed <artifact>`，`eng/ohos/build-openharmony.sh --arch arm64` **构建成功**（0 warnings / 0 errors，约 2m01s）：产出 `Microsoft.AspNetCore.App.Runtime.openharmony-arm64.12.0.0-dev.nupkg`（4,616,635 B）、`aspnetcore-runtime-12.0.0-dev-openharmony-arm64.tar.gz`（22,390,086 B）。
+  - Bundled tools AOT（`src/Tools/NativeAot/aspnetcoretools.csproj`，聚合 `dotnet-dev-certs` / `dotnet-user-jwts` / `dotnet-user-secrets`）：属性求值显示 `NativeAotSupported=true`、`PublishAot=true`、`RuntimeIdentifiers` 默认包含 `openharmony-x64;openharmony-arm64`。显式限制 `-r openharmony-arm64` / `RuntimeIdentifiers=openharmony-arm64` 后，默认 shim archive 链接失败于 `X509_*` / `PEM_write_bio_X509` 等未定义符号（OpenHarmony NativeAOT X.509 需要静态 OpenSSL，且默认 pack 的 crypto archive 是 dlopen shim）；按 workload 约定在同 job 用 `runtime-ohos/scripts/build-ohos-aot-static-openssl.sh --openssl-dir /opt/ohos-assets/openssl` 构建 direct archive（38 个 native 编译步骤），再以 `-p:StaticOpenSslLinking=true -p:StaticOpenSslCryptoArchive=.../libSystem.Security.Cryptography.Native.OpenSsl.a`（harness 加 `-L`）重试，**发布成功**：`libaspnetcoretools.so` 15,723,896 B，ELF machine 183（aarch64），`NEEDED` 仅 `libc.so`，SONAME `libaspnetcoretools.so`；同时产出三个工具 launcher/runtimeconfig。
+  - `NativeAotTestApp.csproj` 属性探针：`NativeAotSupported=true`、`E2ECompileTestHarness=true` 时 `ExcludeFromBuild` 为空、`PublishAot=true`、`SelfContained=true`（该探针未传 `-r`，`RuntimeIdentifier` 仍显示 host 默认 `linux-x64`；实际 test-app 发布尚未执行）。
+  - 说明：bootstrap SDK 12.0.100-alpha.1.26571.102 与 stock SDK 仍需 test harness 的 `KnownFrameworkReference`/`KnownRuntimePack`/`KnownILCompilerPack`/`KnownAppHostPack`/`KnownILLinkPack` 更新才能解析本地 feed；`sdk-ohos` 构建出的 12.0 fork SDK 已在 `GenerateBundledVersions.targets` 中带 `openharmony-*` RID 列表（见下）。默认 bundled tools 多 RID 列表含 `openharmony-x64`，本 feed 仅含 arm64，完整多 RID tools 发布仍需 x64 pack 或调整 RID 列表。
+
+- **sdk-ohos（`dotnet-aot` / solution restore 风险探针）**
+  - `src/Cli/dotnet-aot/dotnet-aot.csproj` 属性：`NativeAotSupported=true`、`PublishAot=true`、`RuntimeIdentifier=openharmony-arm64`、`TargetOS=openharmony`。
+  - `src/Layout/redist/redist.csproj` 属性：`_ShouldPublishDotnetAot=false`、`_DotnetAotTargetOSSupported` 空（独立白名单仍排除 openharmony），`HostOS=linux`、`TargetOS=openharmony`、`TargetRid=openharmony-arm64`；即 `dotnet-aot` 在 12.0 SDK 布局中仍显式关闭，未用 `NativeAotSupported` gate 伪装。
+  - `dotnet restore src/Cli/dotnet-aot/dotnet-aot.csproj`（`TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 -p:NativeAotSupported=true -p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev` + 本地 feed + RID graph）：
+    - 不带 Known* harness（stock bootstrap SDK）：失败 `NETSDK1203: Ahead-of-time compilation is not supported for the target runtime identifier 'openharmony-arm64'`；
+    - 带 Known* harness（对应 sdk-ohos `GenerateBundledVersions.targets` 的 Net120 openharmony RID 列表）：restore **成功**，`artifacts/obj/dotnet-aot/project.assets.json` 解析到 `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler/12.0.0-dev`（来自 feed）。
+  - `eng/ohos-install/build/build-ohos-all.sh` 已无 `NativeAotSupported=false`；完整 `sdk.slnx` 全量 restore 未执行（单项目精准验证了 dotnet-aot 风险）。
+
+- **maui-ohos（HostApp 属性与阻塞）**
+  - `Controls.TestCases.HostApp.csproj` 在 `-p:NativeAotSupported=true -p:_UseNativeAot=true` + openharmony-only 平台选择下属性求值 PASS：`NativeAotSupported=true`、`_UseNativeAot=true`、`PublishAot=true`、`TargetFrameworks=net12.0-openharmony;`、`IncludeOpenHarmonyTargetFrameworks=true`（fork 已删除 OpenHarmony `NativeAotSupported=false` 与 HostApp 条件旧门控）。
+  - 实际 HostApp restore 被 **12.0 OpenHarmony workload 缺失** 阻塞：`MauiSamplePlatforms=net12.0-openharmony` 下报 `NETSDK1139: The target platform identifier openharmony was not recognized`，容器 `dotnet workload list` 为空；`sdk-ohos` 12.0 readiness 亦明确 12.0 workload bundle 尚未发布。HostApp AOT publish / IL gate 需等 12.0 workload bundle/SDK 产物后才能实跑。
+
+### arm64 host（本机原生 OpenHarmony）完整 native 编译可行性
+
+结论：**当前不能零配置直接跑通完整 native 编译**；“不需要 Linux x64 NDK”这一点在编译器层面成立，但仍有 .NET 12 SDK、资产与 host 运行环境硬阻塞。
+
+- **本机事实**：HarmonyOS 7.0.0.130 / API 26，aarch64，20 核，31G RAM（空闲约 1G，swap 46G 可用），约 497G 可用磁盘。本地 `.NET SDK 11.0.101`（`dotnet --info` 报 `OS Platform: Linux`、`RID: openharmony-arm64`，已装 workload 1.0.7）。
+- **本地工具链可直接替代 x64 Linux NDK**：`$OHOS_SDK_ROOT=/storage/Users/currentUser/.harmonybrew/opt/ohos-sdk` 下的 `ohos-sdk-native 26.0.0.38` 含 `native/build/cmake/ohos.toolchain.cmake`、`native/llvm/bin/clang`（15.0.4，target `aarch64-unknown-linux-ohos`）、`native/sysroot` 与 `native/llvm/lib/aarch64-linux-ohos/libc++_shared.so`。实测用该 toolchain 配置/编译/运行最小 CMake C 程序成功（aarch64 musl ELF）；`OHOS_NDK_HOME=$OHOS_SDK_ROOT`（注意必须是含 `native/` 的 SDK 根，而不是 `.../ohos-sdk/native`）同时满足 `build-commons.sh` 的 toolchain 文件检查与 `AotCompilerCommon.props` 的 `libc++_shared.so` 注入路径。本地 clang 直接编译运行 hello 也成功。
+- **但脚本并未自动免 NDK**：`eng/native/build-commons.sh` 对任何 `targetOS=openharmony`（含 host==target）都强制要求 `OHOS_NDK_HOME` 并传 `CMAKE_TOOLCHAIN_FILE`；不设置即报错。`eng/common/native/init-os-and-arch.sh` 能通过 `param get const.ohos.fullname` 识别 `openharmony/arm64`，但 `eng/OSArch.props` 写死 `_hostOS=linux`（与 .NET 在 OHOS 上报 `OS Platform: Linux` 一致），MSBuild 图等价于 `HostOS=linux` 的 arm64 同架构跨 OS 路径（与 P1-3 `ubuntu-24.04-arm` 探针一致）；本机构建需像 `scripts/ohos-runtime-interp-fullbuild.sh` 那样显式 `-os openharmony -arch arm64 --cross`（或修正 OSArch/native-host 路径），不是直接 `./build.sh` 零参数。
+- **头号硬阻塞：没有 .NET 12 OpenHarmony bootstrap SDK**。runtime `feature/openharmony` `global.json` 要求 `12.0.100-alpha.1.26557.102`，本机只有 OpenHarmony `11.0.101`；实测 `./eng/common/dotnet.sh --version` 在 `public_location` 与 `dotnetbuilds` 都失败：`dotnet_install: Error: OS name could not be detected: UName = HarmonyOS`。上游 `dotnet-install.sh` 不识别 HarmonyOS，且 Linux arm64 glibc SDK 无法在 OHOS musl 运行；`sdk-ohos` 12.0 readiness 明确 12.0 SDK 资产尚未发布。旧脚本的 `global.json` 版本别名技巧只适用于同代已安装 SDK，无法用 11.0.101 编译 net12.0 源码。
+- **其它缺口**：
+  - 本地 sysroot 只有基础 musl 静态库与 `libicu.so`，没有 runtime 构建需要的静态 `libssl.a/libcrypto.a/libicuuc.a/libicui18n.a`（强制的 host staging 或复用/构建 OHOS 静态资产；本地已有 `ohos-aot-static-openssl-11.0.1-3.5.10-pic` 但缺 ICU 且版本线为 11.x）。
+  - 本机 CLI/hishell 域拒绝新生成的未签名 ELF 执行（实测复制过来的静态 Go `actionlint` 执行 `Permission denied`；旧脚本亦记录新构建 `libcoreclr.so` 只能从已签名 HAP/app bundle 加载）。即便编译完成，构建期新产出的 host 工具/`libcoreclr.so` 可能需要先签名或打包 HAP 才能运行。
+  - 旧 host 脚本记录的 quirk 仍适用：`uname -s=HarmonyOS` 需 shim（dotnet-install/gen-buildsys）、seccomp 禁 `/tmp` UNIX socket → `/m:1`+关 MSBuild server/node reuse（本机实测出现 `MSBuild server unavailable`）、静态图 restore PNSE → `RestoreUseStaticGraphEvaluation=false`、`dotnet tool restore` 不可用、lld 的 `libxml2.so.16` 需 `LD_LIBRARY_PATH`、csc livelock 需串行/`DOTNET_PROCESSOR_COUNT=1`/watchdog、内存仅约 1G 空闲等。
+  - 本地 GitHub runner：`actions-runner-aspnet` 与 sdk runner 均离线，`runtime-ohos` 未注册任何 runner；现有 runner 是通过本地 dotnet 11 SDK 启动的 shell wrapper，标签含误导性的 `X64/Linux`；GitHub 托管 Node actions（checkout/upload-artifact）所用 glibc node 在本机不可执行，native-host workflow 必须无 container、用 shell `git clone` 并避免 Node actions。现有 runner 的 `os-arm64` 标签可用于自托管，但需先注册/启动并补 12.0 SDK。
+
+**建议顺序**：先在 Linux x64 CI 完成并发布 12.0 OpenHarmony SDK（由 `sdk-ohos` 12.0 构建产出，含 fork 的 openharmony Known* 列表），在设备上安装该 SDK；再为本地 runner 注册 `[self-hosted, openharmony, ohos-arm64]` 并跑一个 `--bootstrap` 小探针（非全量）验证 `OHOS_NDK_HOME=$OHOS_SDK_ROOT`、静态 OpenSSL/ICU 资产与签名/执行策略；确认后再评估全量 native 构建。当前不要把“静态 C 编译可行”外推为“完整 runtime native 编译已可行”。
