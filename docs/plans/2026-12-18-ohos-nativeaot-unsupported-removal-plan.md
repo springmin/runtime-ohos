@@ -506,6 +506,16 @@
 - 结果：**通过**（rc=0，196/196 工程，0 error/0 warning，35s）。最终在设备端 HarmonyOS/API 26 host 上用 minimal 12 SDK + workload 1.0.18/Sdk pack 1.0.7 执行，属性为 `-p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 -p:NativeAotSupported=true -p:UseAppHost=false -p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev -p:MicrosoftNETCoreAppHostPackageVersion=12.0.0-dev -p:MicrosoftAspNetCoreAppRuntimePackageVersion=12.0.0-dev -p:RestoreUseStaticGraphEvaluation=false -p:RestoreDisableParallel=false -p:NuGetAudit=false`，`--source` 使用本地 folder feed（公开/Azure feeds 包经 curl 预取，另含由 minimal SDK 已安装 packs 派生的 ref/runtime/template probe 包及 Windows runtime pack/`aspnetcoretools` restore-only stubs）；`dotnet-aot` 的 `project.assets.json` 解析到 `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler` 与 NativeAOT runtime pack `12.0.0-dev`。不加 `12.0.0-dev` 版本覆盖时仓库默认图要求 `12.0.0-alpha.1.26564.101` runtime/host/ILCompiler 包，而 minimal SDK 已装 runtime/host packs 为 `12.0.0-dev`，因此用上述属性对齐；`-p:UseAppHost=false` 仅为 minimal SDK net10 apphost 条目的 restore-only 环境绕过，不作为产品修复。
 - 说明：stock bootstrap SDK 仍需 harness 更新 `Known*` 才能 restore `dotnet-aot`（此前单项目探针 `NETSDK1203`）；fork minimal SDK 已验证有 OpenHarmony Known* 列表。`sdk-ohos` 完整构建仍以 linux-x64 CI 为主机，OHOS-host restore 的 net10 apphost 限制作为环境注意事项记录（未改上游/产品代码）。
 
+### Arcade unsupported gate 删除与 vendored props 同步（用户确认后）
+
+- 按用户明确确认，在 `arcade` fork 分支 `fix/nativeaot-openharmony-cross`（本地 `166574d9a`，远端 `d840f77b60d2f5bbdfa32e5d631d4714f3e51149`）删除 `eng/common/native/NativeAotSupported.props` 的 OpenHarmony denylist 条目：移除 `'$(TargetOS)' != 'openharmony'`、`'$(TargetsOpenHarmony)' != 'true'` 与 `TargetRid`/`PortableTargetRid`/`RuntimeIdentifier` 的 `openharmony` 前缀检查，注释恢复为 "Reject unsupported OS via RID prefix match"。未新开上游 PR（仍仅 fork 分支改动）。
+- 同步更新 vendored props（SHA-256 `52b3c1289e99533b0c55786566b70302bd0018570ab1133e28a15fb4cc852b40`，与 Arcade 新文件逐字节一致）：
+  - `runtime-ohos` `feature/openharmony`（本地 `c0a6b872ec7` / 远端 `911947c9bf6d5a9e3c3e75951faae88dbe1bdba6`）及 `fix/nativeaot-gate-p0`（本地 `d6b73cb51a9` / 远端 `b77b7ab4400d03afaadbc1a26506b10f71c74ff8`）；
+  - `sdk-ohos` `feature/openharmony`（本地 `9c679f3271` / 远端 `32b6e106059b29034a7f8c127726746ee1d6804e`）；
+  - `aspnetcore-ohos` `feature/openharmony`（本地 `13e0de6991` / 远端 `a74e6b0b3448c470cf0acf78ccd2dd767a2682bd`）；
+  - `maui-ohos` `feature/openharmony`（本地 `2a3417fb3c` / 远端 `a5c91053950c746bfe419608c76bc66142f50b88`）及 `ci/hostapp-12-aot-probe`（本地 `9d44661382` / 远端 `00bc0c0a213da60027c39cb689272644ce2432ef`；保留 maui 本地 `browser`/`wasm` 合法差异，SHA-256 `d845e1698d89ec9577a954a982ae7d329a7b5bc6d90c1894a7cbc61557ad449d`）。
+- 复核：active feature branches 无 OpenHarmony `NativeAotSupported=false` 覆盖或 `-p:NativeAotSupported=false` 构建参数（先前 sdk/aspnetcore/maui 提交已完成删除；runtime `eng/Subsets.props` 的 `UseNativeAotForComponents` 排除已在 `fix/nativeaot-gate-p0` 分支修复，`feature/openharmony` 分支本身未包含该源码修复）。使用 minimal 12.0 SDK MSBuild 对 5 份 props 做属性矩阵求值：`TargetOS=openharmony`、`TargetsOpenHarmony=true`、`TargetRid=openharmony-arm64`、`PortableTargetRid=openharmony-arm64`、`RuntimeIdentifier=openharmony-arm64` 均得到 `NativeAotSupported=true`（`TargetOS=linux` 仍 true；`TargetOS=haiku` 与 `TargetArchitecture=s390x` 仍为空）；maui 仍拒绝 `browser`/`wasm`，其余四份允许。`sdk-ohos` `sdk.slnx` restore 在不传 `-p:NativeAotSupported=true` 时再次通过（rc=0，0 error/0 warning，26s；`dotnet-aot` 仍解析 `Microsoft.DotNet.ILCompiler` / `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler 12.0.0-dev`）。release/service 分支与上游 `dotnet/arcade` 未改动；不涉及上游 PR/重定基/合并。
+
 ### 容器 API 20/23/26 验证（采纳 sibling session）
 
 - 详见 `2026-12-19-ohos-dockerharmony-api-matrix.md` 与 `qemu-alpine-podman/matrix/RESULTS.md`：QEMU TCG + Podman `ghcr.io/hqzing/dockerharmony:{6.0,6.1,7.0}`（arm64）验证 API 20/23/26 userland、native ICU loader direct/preload、CLI full globalization（72.1 cultures=819 / 74.2 cultures=860）、API 23 MSBuild band 边界；补上 `sdk-ohos` 12.0 workload ICU 资产与 loader 证据的一部分，并同步到 `2026-12-17-ohos-target-icu-e2e.md` 与 ledger。物理 API 20 设备仍无法由容器替代（API 20-target HAP 在 API 26 设备被拒 `code:9568297`）。
@@ -513,5 +523,5 @@
 ### 结论与剩余项
 
 - 12.0 workload（含 net12 受管 packs、net12 TestHost、修复后的 NativeAOT label、12.0 静态 OpenSSL 资产）与根化 HostApp AOT/HAP gate 已收口；`sdk-ohos` restore 验证结论见上；API 20/23/26 容器验证已采纳。
-- 尚未执行（仅保留为后续/需确认项）：**Arcade unsupported gate 条目删除（等待用户明确确认）**、`sdk-ohos`/aspnetcore/maui 正式分支的完整迁移 CI 与上游 PR、物理 API 20 HAP/ArkUI 矩阵、MAUI 正式内存安全/`extern`/Resizetizer 修复与可安装 HostApp HAP 真机运行。未新开上游 PR、未重定基/合并上游 PR、未创建 `-ohos` tag。
+- 用户确认后已完成 Arcade denylist 删除与 fork feature 分支 vendored props 同步（见上节）；尚未执行（仅保留为后续项）：`sdk-ohos`/aspnetcore/maui 正式分支的完整迁移 CI 与上游 PR、物理 API 20 HAP/ArkUI 矩阵、MAUI 正式内存安全/`extern`/Resizetizer 修复与可安装 HostApp HAP 真机运行，以及 release/service 分支的后续同步。未新开上游 PR、未重定基/合并上游 PR、未创建 `-ohos` tag。
 
