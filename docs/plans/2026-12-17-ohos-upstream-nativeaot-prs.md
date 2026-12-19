@@ -2,12 +2,13 @@
 
 **Date:** 2026-12-17 (updated 2026-12-19 after jkotas's #139497 review redesign)
 **Scope:** runtime only. Upstream bases remain based on upstream `main` (`b769fe2de03b`);
-no upstream push, PR update, rebase, or merge was performed for the 2026-12-19 local redesign.
+the 2026-12-19 redesign was pushed to the fork branches and updated the existing #139497 branch,
+with no upstream base modification, rebase, merge, or new PR.
 **Validation:** `scripts/test-ohos-aot-upstream-candidates.sh`
 
 | PR | Branch / commit | Files | Change |
 | --- | --- | --- | --- |
-| dotnet/runtime#139497 (OPEN; remote PR still at `eee6ea716e7`) | local `pr/ohos-aot-static-crypto-archive` @ `c47a26c39bb` (preserves `eee6ea716e7`, then redesign commit) | `src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets` (+8/-2 net from `b769fe2de03b`) | For `StaticOpenSslLinking=true` on OpenHarmony (`_originalTargetOS == openharmony`), link the runtime-pack `libSystem.Security.Cryptography.Native.OpenSsl.a` and skip `build-local.sh`; other Unix targets keep the existing build-local archive. No new public property. |
+| dotnet/runtime#139497 (OPEN; remote head `8f2db71594bc` tree-matches local `c47a26c39bb`) | local `pr/ohos-aot-static-crypto-archive` @ `c47a26c39bb` (preserves `eee6ea716e7`, then redesign commit) | `src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets` (+8/-2 net from `b769fe2de03b`) | For `StaticOpenSslLinking=true` on OpenHarmony (`_originalTargetOS == openharmony`), link the runtime-pack `libSystem.Security.Cryptography.Native.OpenSsl.a` and skip `build-local.sh`; other Unix targets keep the existing build-local archive. No new public property. |
 | dotnet/runtime#139498 (MERGED `8208034bef8b`, 2026-12-18; fork branch deleted) | `springmin/runtime-ohos:pr/ohos-ilcompiler-native-sources` @ `72339346ccb` | `src/installer/pkg/projects/Microsoft.DotNet.ILCompiler/runtime.Microsoft.DotNet.ILCompiler.proj` (+1/-1) | Include the native source tree (`System.Globalization.Native`, `System.Security.Cryptography.Native`, `build-local.sh`, `minipal`, `Common`) for non-mobile ELF hosts (`TargetsUnix` excluding `TargetsOSX`/`TargetsMobile`); review follow-ups `0e6947532ce` (all ELF hosts) and `72339346ccb` (exclude mobile/Android). |
 
 ## 2026-12-19 redesign per review
@@ -50,8 +51,10 @@ The local redesign keeps history intact:
     static libraries with `StaticOpenSslLinking=true` in the consumer E2E and asserts the
     NativeAOT runtime-pack archive no longer contains `opensslshim.c.o`.
 
-No workload/SDK/docs files are included in either upstream PR. The upstream PR branch was not
-pushed for this local redesign.
+No workload/SDK/docs files are included in either upstream PR. Both fork branches were pushed
+for this redesign (`springmin/runtime-ohos@feature/openharmony` and
+`springmin/runtime-ohos@pr/ohos-aot-static-crypto-archive`; the latter's remote commit
+`8f2db71594bcf578c9cb27de33690916ac9d4a42` has the same tree as local `c47a26c39bb`).
 
 ## Validation
 
@@ -85,7 +88,7 @@ toolchain/host package and `dotnet msbuild`; it supports `--repo <checkout>` and
   `/tmp/opencode/redesign-openssl-so-build.log`.
 
 Status: #139498 was approved and **merged** on 2026-12-18 at
-`8208034bef8bd7ab4e3f759798ee1ebac8d94be5`; its fork PR branch is deleted. #139497 remains OPEN
-at its old remote commit `eee6ea716e7` until an explicit push/update is requested; the local
-branch now reflects the reviewed design. Current red checks on #139497 are unrelated Helix test
-failures/cancel, not caused by the patch.
+`8208034bef8bd7ab4e3f759798ee1ebac8d94be5`; its fork PR branch is deleted. #139497 remains OPEN;
+its fork branch was updated to remote commit `8f2db71594bcf578c9cb27de33690916ac9d4a42`
+(tree-identical to local `c47a26c39bb`) and now reflects the reviewed design. Current red checks
+on #139497 are unrelated Helix test failures/cancel, not caused by the patch.

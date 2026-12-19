@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-18（根据当日审计结果修订）
 **Scope:** `runtime-ohos`, `sdk-ohos`, `aspnetcore-ohos`, `maui-ohos`, `ohos-workload`, `dotnet/arcade` 与其 vendored `eng/common/native/NativeAotSupported.props`
-**Status:** 分析已按审计结果修订；runtime P0 修复已在 fork 分支 `fix/nativeaot-gate-p0`（当前 fork head `57e789151677dc96d53878b463af8d1262cd7384`；源码修复 `a73f328715c1` 之后仅 workflow 增强）落地；标准 `--bootstrap` 三变体、`tools.cdac`、`clr.toolstests` 与最新 commit 增强包检查 `50349409561` 全部通过；上游 `dotnet/runtime#139498` 已合并，`#139497` 仍待 review，`dotnet/arcade#17907` 已关闭；未修改上游，未新开上游 PR（2026-12-18 晚更新）。2026-12-19 已按 jkotas 对 `#139497` 的最新 review 在本地完成 redesign（`feature/openharmony@ba87efd5e8f`、本地 PR 分支 `c47a26c39bb`；未推送/未更新上游 PR），详见 §4.6 新增小节。
+**Status:** 分析已按审计结果修订；runtime P0 修复已在 fork 分支 `fix/nativeaot-gate-p0`（当前 fork head `57e789151677dc96d53878b463af8d1262cd7384`；源码修复 `a73f328715c1` 之后仅 workflow 增强）落地；标准 `--bootstrap` 三变体、`tools.cdac`、`clr.toolstests` 与最新 commit 增强包检查 `50349409561` 全部通过；上游 `dotnet/runtime#139498` 已合并，`#139497` 仍待 review，`dotnet/arcade#17907` 已关闭；未修改上游，未新开上游 PR（2026-12-18 晚更新）。2026-12-19 已按 jkotas 对 `#139497` 的最新 review 完成 redesign 并推送 fork（`feature/openharmony@ba87efd5e8f`、PR 分支本地 `c47a26c39bb` / 远端 `8f2db71594bc`，已更新既有 #139497；未重定基/未合并/未新开上游 PR），详见 §4.6 新增小节。
 **Related audit:** `docs/plans/2026-12-18-ohos-nativeaot-gate-consumer-audit.md`
 
 ---
@@ -44,7 +44,7 @@
   - portable RID graph 已包含 `openharmony-*`；
   - ICU 加载后端 `dotnet/runtime#139493` 已合并。
 - fork 侧已经在 API 26 真机跑通 NativeAOT HAP、静态 OpenSSL、ICU 72/74、MAUI AOT。
-- `dotnet/runtime#139498`（ELF host 的 ILCompiler native source 打包）已合并（merge commit `8208034bef8bd7ab4e3f759798ee1ebac8d94be5`，2026-12-18），fork PR 分支已删除；`dotnet/runtime#139497` 仍 OPEN（远端仍是旧提交 `eee6ea716e7`）；jkotas 最新 review 要求 NativeAOT shim 与 CoreCLR 一样使用 `FEATURE_DISTRO_AGNOSTIC_SSL=0` 且 `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 留在 fork，本地已完成无新增属性的 redesign（见 §4.6），未推送上游。
+- `dotnet/runtime#139498`（ELF host 的 ILCompiler native source 打包）已合并（merge commit `8208034bef8bd7ab4e3f759798ee1ebac8d94be5`，2026-12-18），fork PR 分支已删除；`dotnet/runtime#139497` 仍 OPEN，jkotas 最新 review 要求 NativeAOT shim 与 CoreCLR 一样使用 `FEATURE_DISTRO_AGNOSTIC_SSL=0` 且 `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 留在 fork；已完成无新增属性的 redesign 并推送 fork 更新 #139497 分支（远端 `8f2db71594bc`，见 §4.6）。
 - 上游 bootstrap 机制（`--bootstrap` / `--use-bootstrap`）已在 runtime 代码和文档中，`Build.proj` 的 `SetupBootstrapLayout` 会复制 ref/runtime/host/aotsdk/ridgraph；fork 分支正在补齐 BuildIntegration targets 的 bootstrap 布局支持。
 
 ### 1.2 为什么不能直接删 gate
@@ -329,7 +329,7 @@
 - `docs/plans/2026-10-03-ohos-aotpack-structural.md`：AOT runtime pack 的 shim / static archive 拆分
 - `docs/plans/2026-09-03-nativeaot-platform-analysis.md`：NativeAOT 在 macOS / linux-musl / OpenHarmony 分流机制
 - `docs/workflow/building/coreclr/cross-building.md`：community RID 的 `--bootstrap` / `--use-bootstrap` 标准文档
-- `dotnet/runtime#139497`（OPEN，远端旧提交为 `StaticOpenSslCryptoArchive`；本地 `c47a26c39bb` 已改为 OpenHarmony 复用 runtime-pack direct archive、无新增属性；2026-12-19 按 jkotas review 本地 redesign，未推送）
+- `dotnet/runtime#139497`（OPEN，已推送 redesigned PR 分支：本地 `c47a26c39bb` / 远端 `8f2db71594bc`，改为 OpenHarmony 复用 runtime-pack direct archive、无新增属性；2026-12-19 按 jkotas review redesign）
 - `dotnet/runtime#139498`（MERGED，ILCompiler native sources for ELF hosts，merge commit `8208034bef8b`）
 - `dotnet/runtime#139493`（MERGED，OpenHarmony ICU loader）
 - `dotnet/arcade#17723`（MERGED，临时 `TargetOS != openharmony`）
@@ -545,8 +545,8 @@
 
 ### 上游清单就绪度
 
-- `dotnet/runtime#139493`（ICU loader）已 **MERGED**（`926e92a13d`）；`#139498`（ILCompiler native sources for non-mobile ELF hosts）已 **MERGED**（`8208034bef8b`）；`#139497` 仍 OPEN/REVIEW_REQUIRED。jkotas 2026-12-19 最新 review 指出：CoreCLR shim 使用 `FEATURE_DISTRO_AGNOSTIC_SSL=0` 时 NativeAOT shim 也应使用 0，且 `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 应留在 fork。已在本地按此 redesign（无新增上游 public property；旧远端 PR 仍是 `eee6ea716e7`，未推送）：
-  - upstream-ready PR 本地分支 `pr/ohos-aot-static-crypto-archive@c47a26c39bb70a9c32013ed026b49908c432dd59`（保留原提交 `eee6ea716e7`）净 diff +8/-2：`StaticOpenSslLinking=true` 且 `_originalTargetOS == openharmony` 时链接 `$(IlcFrameworkNativePath)libSystem.Security.Cryptography.Native.OpenSsl.a` 并跳过 `build-local.sh`；其他 Unix 保持原行为；不含 `StaticOpenSslCryptoArchive` 或 `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC`。
+- `dotnet/runtime#139493`（ICU loader）已 **MERGED**（`926e92a13d`）；`#139498`（ILCompiler native sources for non-mobile ELF hosts）已 **MERGED**（`8208034bef8b`）；`#139497` 仍 OPEN/REVIEW_REQUIRED。jkotas 2026-12-19 最新 review 指出：CoreCLR shim 使用 `FEATURE_DISTRO_AGNOSTIC_SSL=0` 时 NativeAOT shim 也应使用 0，且 `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 应留在 fork。已按此 redesign 并推送 fork：PR 分支远端更新为 `8f2db71594bcf578c9cb27de33690916ac9d4a42`（树等同本地 `c47a26c39bb`），`feature/openharmony` 同步推送：
+  - upstream-ready PR 本地分支 `pr/ohos-aot-static-crypto-archive@c47a26c39bb70a9c32013ed026b49908c432dd59`（保留原提交 `eee6ea716e7`；远端 `8f2db71594bc`）净 diff +8/-2：`StaticOpenSslLinking=true` 且 `_originalTargetOS == openharmony` 时链接 `$(IlcFrameworkNativePath)libSystem.Security.Cryptography.Native.OpenSsl.a` 并跳过 `build-local.sh`；其他 Unix 保持原行为；不含 `StaticOpenSslCryptoArchive` 或 `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC`。
   - fork `feature/openharmony@ba87efd5e8f4ad518bafe7d85b84575bec2ebb7f`：OpenHarmony 共享/静态 crypto 共享 `objlib` 并默认 `FEATURE_DISTRO_AGNOSTIC_SSL=0` + `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC=0`（无 `objlib_static` dlopen shim 归档）；`FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 仍是 fork-only 显式 legacy 开关；移除 `-aotstaticopenssl`/`OPENHARMONY_AOT_STATIC_OPENSSL`；`-linkstaticopenssl` 保留为同模式兼容开关；`StaticOpenSslCryptoArchive` 留在 fork 仅作 matched-archive override；`scripts/build-ohos-aot-static-openssl.sh` 改用 normal direct 配置；gate-probe workflow 的 consumer E2E 改为 `StaticOpenSslLinking=true` + 固定 3.5.10 静态库，并校验 NativeAOT pack `.a` 无 `opensslshim.c.o`。
   - 本地验证：`scripts/test-ohos-aot-upstream-candidates.sh --candidate 1` 在 fork 15/15、PR worktree 11/11（fork `--candidate all` 17/17；PR 旧基线因 #139498 未入其基线的 C2 2 项预期失败）；OpenHarmony native 重建（OpenSSL 3.5.10 PIC）direct archive `a9d2370bf9027d51b31f6cbbedd58833ec4a8f05a08eabf59ed0712a3d5ec37b`（1,071,596 B，与 redesign 前 staged direct archive 字节一致；无 shim member，569 未解析 OpenSSL 符号），同 objdir 共享 `.so` 5,105,472 B `NEEDED` 仅 `libc.so` 且含 `OpenSSL 3.5.10`，CMakeCache 两个 `FEATURE_DISTRO_AGNOSTIC_SSL*` 均 0、无 `objlib_static`、无 `OPENHARMONY_AOT_STATIC_OPENSSL`。
   - 影响/待办：旧 feed/workload 1.0.19/r4 仍是旧 shim 产物证据不变；未来从新分支重建 runtime feed 后，NativeAOT pack `.a` 将为 direct，workload/SDK 默认 AOT 路径需提供匹配静态 OpenSSL 库并更新旧的 dlopen-shim 校验（`verify_nativeaot_shim` / `verify_aot_crypto_shim`），下游尚未重建/发布。
