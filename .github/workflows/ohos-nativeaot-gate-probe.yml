@@ -723,19 +723,23 @@ jobs:
           WORK="$GITHUB_WORKSPACE/work"
           tb="$(find sdk/artifacts -maxdepth 6 -name 'dotnet-sdk-*-openharmony-arm64.tar.gz' | head -1)"
           test -n "$tb"
+          cp -f "$tb" "$GITHUB_WORKSPACE/evidence/$(basename "$tb")"
           echo "tarball=$tb" | tee "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
           ls -lh "$tb" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
           tar -tzf "$tb" | head -60 | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+          echo "icu entries:" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
+          tar -tzf "$tb" | grep -E '(^|/)icu/' | head -20 | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt" || true
           tmp="$(mktemp -d)"
           tar -xzf "$tb" -C "$tmp" ./dotnet 2>/dev/null || tar -xzf "$tb" -C "$tmp" dotnet
-          file "$tmp/dotnet" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
           python3 - "$tmp/dotnet" <<'PY' | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
           import struct, sys
           data = open(sys.argv[1], "rb").read(20)
           assert data.startswith(b"\x7fELF")
-          print("dotnet ELF machine", struct.unpack_from("<H", data, 18)[0])
+          print("dotnet ELF machine", struct.unpack_from("<H", data, 18)[0], "size", __import__("os").path.getsize(sys.argv[1]))
           PY
-          cp -f "$tb" "$GITHUB_WORKSPACE/evidence/$(basename "$tb")"
+          if [ -x /opt/ohos-sdk/linux/native/llvm/bin/llvm-readelf ]; then
+            /opt/ohos-sdk/linux/native/llvm/bin/llvm-readelf -S "$tmp/dotnet" | grep -E '\.codesign' | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt" || true
+          fi
           for f in sdk/artifacts/packages/Release/Shipping/*.nupkg; do [ -f "$f" ] && cp -f "$f" "$GITHUB_WORKSPACE/evidence/"; done
           rm -rf "$tmp"
 
