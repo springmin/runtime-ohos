@@ -89,7 +89,7 @@ jobs:
           git -C aspnetcore submodule update --init --depth 1 src/submodules/MessagePack-CSharp \
             || git -C aspnetcore submodule update --init src/submodules/MessagePack-CSharp
           git clone --depth 1 -b "${{ inputs.sdk_ref }}" https://github.com/springmin/sdk-ohos.git sdk
-          git clone --depth 1 -b fix/nativeaot-gate-p0 https://github.com/springmin/runtime-ohos.git runtime-src
+          git clone --depth 1 -b feature/openharmony https://github.com/springmin/runtime-ohos.git runtime-src
           mkdir -p evidence
 
       - name: Install pinned SDK (aspnetcore)
@@ -125,8 +125,6 @@ jobs:
 
       - name: Build aspnetcore shared framework
         working-directory: aspnetcore
-        env:
-          NativeAotSupported: "true"
         run: |
           set -euo pipefail
           ./eng/ohos/build-openharmony.sh \
@@ -195,7 +193,7 @@ jobs:
           graph="$GITHUB_WORKSPACE/sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json"
           ./.dotnet/dotnet msbuild src/Tools/NativeAot/aspnetcoretools/aspnetcoretools.csproj \
             -nologo -v:m \
-            -p:NativeAotSupported=true \
+            -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 \
             -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev \
             -p:RuntimeIdentifierGraphPath="$graph" \
             -getProperty:NativeAotSupported,PublishAot,RuntimeIdentifiers,RuntimeIdentifier,NativeLib,TargetFramework,TargetRuntimeIdentifier,UseCommonLocateNativeCompilerTarget \
@@ -210,7 +208,6 @@ jobs:
           common=(
             -c Release
             -r openharmony-arm64
-            -p:NativeAotSupported=true
             -p:TargetOS=openharmony
             -p:RuntimeIdentifiers=openharmony-arm64
             -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev
@@ -271,14 +268,13 @@ jobs:
 
       - name: NativeAOT test apps evaluation probe
         if: success()
-        continue-on-error: true
         working-directory: aspnetcore
         run: |
           set -euo pipefail
           graph="$GITHUB_WORKSPACE/sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json"
           ./.dotnet/dotnet msbuild src/Components/Testing/testassets/NativeAotTestApp/NativeAotTestApp.csproj \
             -nologo -v:m \
-            -p:NativeAotSupported=true -p:E2ECompileTestHarness=true \
+            -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 -p:E2ECompileTestHarness=true \
             -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev \
             -p:RuntimeIdentifierGraphPath="$graph" \
             -getProperty:NativeAotSupported,ExcludeFromBuild,PublishAot,SelfContained,TargetFramework,RuntimeIdentifier,RuntimeIdentifiers \
