@@ -44,6 +44,10 @@ on:
         description: "Publish already-built minimal SDK tarball to scratch release"
         type: boolean
         default: false
+      run_aspnetcore_package_e2e:
+        description: "Run Components.Testing PackageConsumer NativeAOT E2E tests (linux-x64)"
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -635,6 +639,71 @@ PY
         uses: actions/upload-artifact@v4
         with:
           name: downstream-e2e-maui
+          path: evidence/**
+          if-no-files-found: warn
+
+  aspnetcore-package-e2e:
+    name: aspnetcore Components.Testing package NativeAOT E2E
+    if: ${{ github.event.inputs.run_aspnetcore_package_e2e == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    container:
+      image: ghcr.io/springmin/dotnet-buildtools-prereqs:openharmony-6.0-openssl3.6.5@sha256:59ce05e400250f6072efb6cdff06b1cea39395a1ed10052ef0253a28484e43cb
+      options: --platform linux/amd64
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+    steps:
+      - name: Clone aspnetcore checkout
+        run: |
+          set -euo pipefail
+          git clone --depth 1 -b "${{ inputs.aspnetcore_ref }}" https://github.com/springmin/aspnetcore-ohos.git aspnetcore
+          git -C aspnetcore submodule update --init --depth 1 src/submodules/MessagePack-CSharp \
+            || git -C aspnetcore submodule update --init src/submodules/MessagePack-CSharp
+          mkdir -p evidence
+
+      - name: Install pinned SDK (aspnetcore)
+        working-directory: aspnetcore
+        run: |
+          set -euo pipefail
+          bash ./eng/common/dotnet.sh --version
+          bash ./eng/common/dotnet.sh --info | head -30
+
+      - name: Build Components.Testing tests + PackageConsumer NativeAOT assets
+        working-directory: aspnetcore
+        run: |
+          set -euo pipefail
+          common=(
+            -c Release
+            -p:UseMonoRuntime=false
+            -p:EnableNativeAotPackageIntegrationTests=true
+            -p:PackageConsumerRuntimeIdentifier=linux-x64
+            -p:TargetRuntimeIdentifier=linux-x64
+            -p:RestoreAdditionalProjectSources=https://api.nuget.org/v3/index.json
+            -v:m
+          )
+          ./.dotnet/dotnet restore src/Components/Testing/test/Microsoft.AspNetCore.Components.Testing.Tests.csproj \
+            "${common[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-restore.log"
+          ./.dotnet/dotnet build src/Components/Testing/test/Microsoft.AspNetCore.Components.Testing.Tests.csproj \
+            --no-restore "${common[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-build.log"
+          dll="$(find artifacts/bin/Microsoft.AspNetCore.Components.Testing.Tests -name 'Microsoft.AspNetCore.Components.Testing.Tests.dll' -path '*/Release/*' | head -1)"
+          test -n "$dll"
+          echo "$dll" | tee "$GITHUB_WORKSPACE/evidence/testing-test-dll.txt"
+          set +e
+          ./.dotnet/dotnet exec "$dll" --timeout 15m --maximum-failed-tests 25 --minimum-expected-tests 1 \
+            > "$GITHUB_WORKSPACE/evidence/testing-tests.log" 2>&1
+          rc=$?
+          set -e
+          echo "components_testing_package_e2e_rc=$rc" | tee "$GITHUB_WORKSPACE/evidence/testing-result.txt"
+          tail -160 "$GITHUB_WORKSPACE/evidence/testing-tests.log"
+          exit "$rc"
+
+      - name: Upload Components.Testing package E2E evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: downstream-e2e-aspnetcore-package
           path: evidence/**
           if-no-files-found: warn
 
