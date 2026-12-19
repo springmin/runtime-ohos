@@ -1,0 +1,337 @@
+# 彻底移除 OpenHarmony 的 NativeAotSupported unsupported 条目：深度分析与完整方案
+
+**Date:** 2026-12-18（根据当日审计结果修订）
+**Scope:** `runtime-ohos`, `sdk-ohos`, `aspnetcore-ohos`, `maui-ohos`, `ohos-workload`, `dotnet/arcade` 与其 vendored `eng/common/native/NativeAotSupported.props`
+**Status:** 分析已按审计结果修订；runtime P0 修复已在 fork 分支 `fix/nativeaot-gate-p0`（当前 fork head `57e789151677dc96d53878b463af8d1262cd7384`；源码修复 `a73f328715c1` 之后仅 workflow 增强）落地；标准 `--bootstrap` 三变体、`tools.cdac`、`clr.toolstests` 与最新 commit 增强包检查 `50349409561` 全部通过；上游 `dotnet/runtime#139498` 已合并，`#139497` 仍待 review，`dotnet/arcade#17907` 已关闭；未修改上游，未新开上游 PR（2026-12-18 晚更新）
+**Related audit:** `docs/plans/2026-12-18-ohos-nativeaot-gate-consumer-audit.md`
+
+---
+
+## 0. 结论先行
+
+只从 `NativeAotSupported.props` 中删除 `'$(TargetOS)' != 'openharmony'`（以及 `dotnet/arcade#17907` 加的 `TargetsOpenHarmony` / RID 前缀判断），**不算真正完成，而且会把当前被跳过的构建环节切成必须成功**：
+
+- runtime 的 NativeAOT runtime pack、ILCompiler pack、native managed components、Crossgen2、AOT 测试会进入标准构建；
+- sdk 的 `dotnet-aot` / source-build compiler bundling 会重新进入评估；
+- aspnetcore 的 bundled AOT tools 和 NativeAOT E2E 测试会开始真正发布/编译；
+- MAUI 的 repo-side AOT test assets 会重新启用；
+- 当前 OpenHarmony 的 NativeAOT 成功路径仍依赖 fork 自定义打包流程、手工重打 ILCompiler 包和 workload 侧适配。
+
+真正彻底的方案必须同时完成三条闭环：
+
+1. **上游 runtime 的标准 NativeAOT 构建闭环**：标准构建（含 community RID 的 bootstrap 流程）直接产出正确的 OpenHarmony ILCompiler host/target packs 与 NativeAOT runtime pack；
+2. **标准包分发闭环**：按标准包名/布局把 packs 放到稳定 feed（官方 NuGet 或 OpenHarmony workload/SDK feed）；不能等 `dotnet/runtime#137243`（已 closed as not planned），应参考 FreeBSD/OpenBSD 的 community RID 模式；
+3. **下游与产品闭环**：runtime / sdk / aspnetcore / maui / workload 全部去掉 OpenHarmony 专用 `NativeAotSupported=false`、`-p:NativeAotSupported=false` 和“不支持 NativeAOT”的代码路径，标准 `PublishAot=true` 在真机通过。
+
+**审计后的关键修正（2026-12-18）：**
+
+- 上游 runtime 已有专门面向 community RID 的 **bootstrap 机制**（`./build.sh ... --bootstrap` / `--use-bootstrap`，见 `docs/workflow/building/coreclr/cross-building.md`）：先构建 `bootstrap` subset，保存 `artifacts/bootstrap/<rid>/{ref,lib,host,aotsdk,ridgraph}`，清理 `artifacts/bin`，再用 `UseBootstrap=true` 构建产品。FreeBSD/illumos/Haiku/riscv64 等没有 NuGet apphost/runtime/targeting packs 的平台正是走这条路径。
+- 前轮 GitHub 探针没有走标准 bootstrap：它在没有 bootstrap subset 产物时手工 seed 了 `ref`/`host`，并全局传 `/p:UseBootstrapLayout=true`。这解释了部分 F1/F4/F5 现象；但 **F5 暴露的“clean 独立 RID 构建需要 runtime pack 才能 publish 目标工具”仍是标准流程必须用 `--bootstrap` 解决的实证**，且 `--bootstrap` 下仍需验证是否完全通过。
+- **F2（`KnownILCompilerPack` / `KnownCrossgen2Pack` / `KnownRuntimePack` 既有 SDK 条目没有 Update）和 F6（bootstrap 下 `BuildIntegration` targets 求值时尚未生成/被清理）是确定的源码缺口**，不是探针假象；fork 分支 `fix/nativeaot-gate-p0` 已实现对应修复，并由标准 bootstrap 探针验证。
+
+推荐路线不变：**上游 enable + 标准 bootstrap/pack 构建 + workload/社区 feed 分发**，而不是“fork 脚本造包 + 删 gate”。
+
+---
+
+## 1. 当前真实基线
+
+### 1.1 已经具备的基础
+
+- 上游 runtime 已有部分 NativeAOT 接入（`dotnet/runtime#136185` 已合并）：
+  - `src/coreclr/tools/Common/CommandLineHelpers.cs`：`openharmony -> TargetOS.Linux`；
+  - `Microsoft.DotNet.ILCompiler.SingleEntry.targets`：将 `openharmony` 映射为 `linux + musl libc flavor`；
+  - `Microsoft.NETCore.Native.Unix.targets`：使用 `lld`、`ohos` ABI，并排除 `System.Net.Security.Native`；
+  - portable RID graph 已包含 `openharmony-*`；
+  - ICU 加载后端 `dotnet/runtime#139493` 已合并。
+- fork 侧已经在 API 26 真机跑通 NativeAOT HAP、静态 OpenSSL、ICU 72/74、MAUI AOT。
+- `dotnet/runtime#139498`（ELF host 的 ILCompiler native source 打包）已合并（merge commit `8208034bef8bd7ab4e3f759798ee1ebac8d94be5`，2026-12-18），fork PR 分支已删除；`dotnet/runtime#139497`（`StaticOpenSslCryptoArchive` 注入）仍 OPEN，最新一轮 jkotas 关于 shared `.so` 与 static archive 关系的提问已答复。
+- 上游 bootstrap 机制（`--bootstrap` / `--use-bootstrap`）已在 runtime 代码和文档中，`Build.proj` 的 `SetupBootstrapLayout` 会复制 ref/runtime/host/aotsdk/ridgraph；fork 分支正在补齐 BuildIntegration targets 的 bootstrap 布局支持。
+
+### 1.2 为什么不能直接删 gate
+
+| 层 | 现状 | 为什么不能直接删 gate |
+|---|---|---|
+| Arcade / vendored props | `#17723` 已合并 `TargetOS != openharmony`；临时 workaround `#17907` 已按维护者方向关闭（不再扩展 denylist）；下游 vendored props 和服务分支还保留硬编码 | `NativeAotSupported` 是多个仓库共用的构建总闸，删掉后会改变 runtime/sdk/aspnetcore/maui 的标准构建图 |
+| Runtime 标准构建 | fork 的 `build-ohos-all.sh` 绕过标准流程：先 `clr+libs+packs`，再单独 `clr.aot+packs`，再手工重发 split `ILCompiler_publish`、手工 `assemble-ilc-pack.py` 重组包、显式调用 `NativeAOT.sfxproj` | 标准 `clr+libs+packs` / `--bootstrap` / `DotNetBuildAllRuntimePacks` 路径尚未被证明能产出正确 ILCompiler + NativeAOT runtime packs |
+| Runtime 标准构建阻塞（审计） | 裸 `/p:NativeAotSupported=true` restore 报 `NETSDK1084`（缺 openharmony apphost）；`components` 报 `NETSDK1203`；手工 bootstrap 布局在 `ILCompiler_publish` 报 `NETSDK1112`；`UseNativeAotForComponents` + bootstrap 报 `MSB4019` | 分别对应：community RID 必须走 `--bootstrap` 或更新 KnownAppHostPack；SDK `KnownILCompilerPack` 等条目缺 `Update`；bootstrap 缺少 runtime pack 布局；bootstrap 未产出/保留 BuildIntegration targets |
+| Runtime pack 内容 | `libstdc++.so.6` / `libgcc_s.so.1` 依赖 `OPENHARMONY_CXXRUNTIME_DIR` 可选注入；`libc++_shared.so` 靠脚本拷贝；native source 打包、split ilc、host ilc 构造都带有 fork 变通 | 标准构建必须确定性地产出可直接分发的包，不能依赖外部环境变量或人工脚本 |
+| 静态 OpenSSL / ICU | workload 1.0.3 已开始转发到上游 `StaticOpenSslLinking` / `StaticOpenSslCryptoArchive`，但仍依赖 `OpenHarmonyStaticOpenSslDir` 约定、workload 侧校验/强制 relink、外部脚本生成三件套；AOT runtime pack 默认 crypto archive 仍是 dlopen shim | 需明确上游属性、资产归属、默认静态/动态策略，并完成 API 20/26 两个 ICU band 的 AOT 验证。保持 11.x 静态 OpenSSL 3.5.10 LTS + PIC、`no-shared` 禁止、动态默认不改 |
+| 包发布 | `eng/PackageRids.props` 中 `openharmony-*` 是 `IsOfficial=false`；`#137243` 已关闭为 not planned | 下游仓库一旦 gate=true，sdk/aspnetcore 的工具 AOT restore/publish 会找不到包；需要确定 feed 方案（workload/SDK feed 或真 official build） |
+| Runtime 内其他 gate 消费方 | `eng/Subsets.props:48` 的 `UseNativeAotForComponents` 显式排除 `TargetsOpenHarmony`；**另发现 `eng/Subsets.props:47` 使用未在该上下文中定义的 `_hostArchitecture` / `_targetArchitecture`（实际 OSArch 属性为 `_hostArch` / `TargetArchitecture`，这两个名字只在 `Microsoft.DotNet.ILCompiler.SingleEntry.targets` 内部定义），导致非 Windows host 的任意 `CrossBuild=true` 都令 `_UseNativeAotForComponentsCrossOS=true`**；`src/native/managed/compile-native.proj`、`Microsoft.NETCore.App.Crossgen2.props`、`eng/liveBuilds.targets`、`ILCompiler.Trimming.Tests` 都会随 `NativeAotSupported=true` 改变行为 | 只删 Arcade 一行会让这些路径进入真实构建/测试，必须逐项验证；fork P0 分支已移除第 48 行排除，但尚未决定是否把第 47 行的交叉架构判断修正为 `$(BuildArchitecture)`/`$(TargetArchitecture)`（否则 x64->arm64 也会误走 `UseNativeAotForComponents=true` 路径） |
+| SDK | `src/Layout/Directory.Build.props` 还有独立的 `_DotnetAotTargetOSSupported`（只允许 windows/linux/osx）及跨 OS 限制；`GenerateLayout.targets` 注释明确写 openharmony 不发布 `dotnet-aot`；`sdk.slnx` 无条件含 `dotnet-aot.csproj`（`PublishAot=true` 硬编码） | 即使 `NativeAotSupported` 变 true，`dotnet-aot` 也不会自动开启；需实际 probe solution restore 是否拉取缺失 pack，并决定支持还是记录平台限制 |
+| ASP.NET Core | `Directory.Build.props` 有 OpenHarmony 专用 `NativeAotSupported=false` 覆盖；构建脚本还显式传 `-p:NativeAotSupported=false`；bundled tools 的 RID 列表已包含 `openharmony-x64/arm64`；NativeAOT E2E test assets 以 `NativeAotSupported` 为启用条件 | 删除覆盖后，`dotnet-dev-certs`、`dotnet-user-jwts`、`dotnet-user-secrets`、`aspnetcoretools` 及 NativeAOT 测试会开始真实 AOT 发布/编译，可能出现 restore、AOT 兼容性或 feed 问题；`DotNetBuild != true` 时会同时针对 x64/arm64 两个 OpenHarmony RID |
+| MAUI | `Directory.Build.props` 有 OpenHarmony 专用 `NativeAotSupported=false`，`Controls.TestCases.HostApp.csproj` 围绕它做条件 | 删除后 repo-side AOT test assets 会启用，需要跑通 publish/IL gate |
+| 验证 | API 26 真机已有完整验证；API 20-22 band 物理设备缺失，API 20 target HAP 在 API 26 设备上被拒绝 | 不能宣称完整支持矩阵已闭环，需要补 API 20 设备/CI |
+
+分支漂移同样需要在收口前处理：
+
+- `runtime-ohos release/ohos-11.0.1` 的旧 vendored props 对 `TargetOS=openharmony` 返回 true（未含 Arcade #17723/#17907 拒绝条件）；
+- `sdk-ohos release/ohos-11.0.101-r8` 仍保留 `Directory.Build.props` 本地 `NativeAotSupported=false` 覆盖和旧 props；
+- `sdk-ohos` dev 分支已有 commit `b2fa315810` 删除本地 OSName 覆盖，但仍需处理 `_DotnetAotTargetOSSupported` / 构建脚本 `-p:NativeAotSupported=false`（`eng/ohos-install/build/build-ohos-all.sh:1837` 等）。
+
+---
+
+## 2. 审计暴露的问题与根因（2026-12-18 实跑）
+
+以下全部是 2026-12-18 在 fork runner（GitHub-hosted `ubuntu-latest` + 既有 OpenHarmony prereqs 容器）上实际观察到的失败；run ID 可在 `https://github.com/springmin/runtime-ohos/actions/runs/<id>` 查看。前轮探针使用临时分支 `ci/nativeaot-gate-probe*`，未修改上游。
+
+### 2.1 三个裸变体
+
+| Variant | Run | Props（除 workflow 默认外） | 结果 | 首个阻塞 |
+|---|---:|---|---|---|
+| `standard` | `50301394947` | `/p:NativeAotSupported=true` | FAIL（restore） | `NETSDK1084` ×16：`There is no application host available for the specified RuntimeIdentifier 'openharmony-arm64'` |
+| `allpacks` | `50302542517` | `/p:NativeAotSupported=true /p:DotNetBuildAllRuntimePacks=true /p:BuildHostTools=true` | FAIL（restore） | 同上 `NETSDK1084` ×16 |
+| `components` | `50302553641` | `/p:NativeAotSupported=true /p:UseNativeAotForComponents=true` | FAIL（restore） | `NETSDK1203` ×4：`Ahead-of-time compilation is not supported for the target runtime identifier 'openharmony-arm64'` |
+
+### 2.2 逐层失败点
+
+| 失败点 | 触发 Run / 条件 | 观察到的错误 | 根因分类 | 计划归属 |
+|---|---|---|---|---|
+| **F1** 目标 Exe 工具缺 OpenHarmony apphost | 裸 `standard 50301394947` / `allpacks 50302542517`；restore-only `50303594758`（`UseBootstrapLayout=true` 通过）/ `50303611681`（`UseAppHost=false` 通过） | `NETSDK1084` | `ilasm.csproj` 等 target Exe 工具链按 `openharmony-arm64` 解析 apphost，但预装 SDK 的 `KnownAppHostPack` 无 `openharmony-arm64`；`eng/targetingpacks.targets` 的本地 RID 更新只在 `UseBootstrapLayout`/具体项目 import 时生效。**标准解是 `--bootstrap` 提供 bootstrap apphost，而不是全局 `UseAppHost=false`** | P0-2/P0-4（验证 `--bootstrap` 后仍存在的路径需补齐） |
+| **F2** components 的 AOT RID 未知 | `components 50302553641`、`50304299025` | `NETSDK1203` ×4 | SDK 已有 net12.0 `KnownILCompilerPack` 条目，但 `eng/targetingpacks.targets` 仅 `Include` 新条目，不 `Update` 已有条目；`KnownCrossgen2Pack`、`KnownRuntimePack`（NativeAOT）存在同样问题 | P0-3（已在 fork 分支修复） |
+| **F3** 全局 `UseAppHost=false` 与自包含工具冲突 | `standard 50304269062`、`allpacks 50304282752` | `NETSDK1067`：`Self-contained applications are required to use the application host`（`ILCompiler_inbuild`） | 不能用全局 `UseAppHost=false` 绕过 apphost；host 工具与 target 工具输出形态必须区分 | P0-2（探针 workaround，不是产品解） |
+| **F4** 手动 bootstrap 布局下 ILLink 工具 runtime band 不匹配 | `standard 50306975290`、`allpacks 50306987903`（全局 `UseBootstrapLayout=true`，未 alias runtime） | `MSB6006: dotnet exited with 150`；请求 `Microsoft.NETCore.App 12.0.0`，`.dotnet` 只有 `12.0.0-alpha.1.26557.102` | 全局 `UseBootstrapLayout=true` 污染了所有项目（含 `ILLink.Tasks`）使其 runtimeconfig 指向 `ProductVersion=12.0.0`。上游标准 `--use-bootstrap` 只对限定项目设置 `UseBootstrapLayout`，且预期用 bootstrap 布局；**需用标准 `--bootstrap` 流程重新验证**；如仍出现再评估 runtime band alias/roll-forward 自动化 | P0-1（标准 `--bootstrap` 验证） |
+| **F5** 独立 RID 缺 bootstrap runtime pack | `standard 50307848412`、`allpacks 50307861189`、`components 50312445420`，以及 patch4b `standard 50318120183` / `allpacks 50318135261` | `NETSDK1112`：`The runtime pack for Microsoft.NETCore.App.Runtime.openharmony-arm64 was not downloaded`（`ILCompiler_publish.csproj`） | clean 独立 RID 图下，target tool 发布需要 `Microsoft.NETCore.App.Runtime.openharmony-arm64`；前轮探针只 seed 了 ref/host，缺 `artifacts/bootstrap/<rid>/microsoft.netcore.app/lib`。**标准 `--bootstrap` 的 bootstrap subset 会产出 runtime pack 布局并由 `SetupBootstrapLayout` 复制到 bootstrap lib 目录**；需实跑验证（包括 bootstrap subset 自身是否通过） | P0-1（标准 `--bootstrap` 验证） |
+| **F6** `UseNativeAotForComponents` + bootstrap 的 BuildIntegration targets 求值顺序 | `components 50307964193`、`50310261342`、`50312445420` | `MSB4019`：找不到 `artifacts/bin/coreclr/openharmony.arm64.Release/build/Microsoft.DotNet.ILCompiler.SingleEntry.targets` | `toolAot.targets` 在 `PublishAot + UseBootstrapLayout` 引用 `CoreCLRBuildIntegrationDir`，但 `BuildIntegration.proj` 不属于 bootstrap subset，且 `--bootstrap` 会清理 `artifacts/bin`，导致产品构建求值时 import 文件不存在。需要在 bootstrap 阶段构建并复制 BuildIntegration targets，并将 bootstrap 布局路径接入 `toolAot.targets` | P0-4（已在 fork 分支实现初版，待 std/components 探针验证） |
+| **F7/F8** 诊断性改 framework-dependent / 关 SelfContained 的输出形态冲突 | `standard 50311259103`、`allpacks 50311272121`（`NETSDK1098` single-file requires apphost）；`standard 50314568899`、`allpacks 50314583708`（`NETSDK1102` trimming requires self-contained） | `NETSDK1098` / `NETSDK1102` | `toolAot.targets` 默认在 `UseNativeAotForComponents != true` 时设 `PublishSingleFile=true`；OpenHarmony 设备当前需要 split publish + 关闭 trimming（`build-ohos-all.sh` 中已有设备验证结论），但上游标准工具项目还没有正式表达这一平台差异。不应继续用临时改 `SelfContained=false` 诊断；需在 P0/P1 设计正式的工具输出形态 | P1-6（正式化工具 publish 形态） |
+| **F9** bootstrap subset restore 缺 `cdac-build-tool` assets | 第一轮标准 bootstrap `50324236683` / `50324257787` / `50324277023`（`--bootstrap` + `/p:RestoreUseStaticGraphEvaluation=false`） | 构建阶段 `NETSDK1004`：`artifacts/obj/coreclr/cdac-build-tool/project.assets.json` not found | `runtime.proj` 通过 `ProjectReference` 引用 `tools/cdac-build-tool/cdac-build-tool.csproj`，但 `cdac-build-tool` 不属于 `bootstrap` 子集；在禁用 static-graph restore 时 `runtime.proj` 的 `AdditionalProperties`（`ClrRuntimeSubset`/`ClrNativeAotSubset`）未在 restore 阶段生效，导致 `HasCdacBuildTool` 未展开、assets 未生成，而 build 阶段展开后找不到 assets。修复：bootstrap 子集显式加入 `cdac-build-tool.csproj`（fork 分支已加入），并在 Linux runner 去掉不需要的 `/p:RestoreUseStaticGraphEvaluation=false`（该参数原本只针对 HarmonyOS host 的 console 兼容问题）。**已修通**：`standard`/`allpacks` 已通过 | P0-1（已解决） |
+| **F10** components 工具 AOT 链接用了 host clang 而非 OHOS NDK clang | `components 50325744088`（强制 `UseNativeAotForComponents=true`；bootstrap/restore/ILCompiler_inbuild 均通过，到达 `ILCompiler_publish` 的 NativeAOT publish） | `ld.lld` 找不到 `Scrt1.o`/`crti.o`/`libclang_rt.builtins.a`/`-lc`/`-l:libunwind.a`；链接器命令使用 `/usr/local/sbin/clang-23` 而非 OHOS NDK clang，且没有 `--sysroot` | `toolAot.targets` 对所有非 Windows 目标设置 `UseCommonLocateNativeCompilerTarget=true`，`LocateNativeCompiler.targets` 通过 `init-compiler.sh` 在容器里选到 host `clang-23`；未给 OpenHarmony 设置 NDK clang / sysroot。fork 修复：OpenHarmony 不启用通用 locator，`Microsoft.NETCore.Native.Unix.targets` 默认使用 `OHOS_NDK_HOME/native/llvm/bin/clang` 与 `OHOS_NDK_HOME/native/sysroot`，并在 `CrossCompileArch` 中覆盖跨 OS 同 arch 情况（保证 `--target=$(TargetTriple)` 存在）。已推送 commit `e9a6cd39`，重跑 `50334742111` **SUCCESS**（0 warnings/0 errors） | P0-4（已解决） |
+| **正向结果（第二轮）** | `standard 50325711739`、`allpacks 50325726576`（标准 `--bootstrap` + `/p:ApiCompatValidateAssemblies=false`，0 warnings/0 errors） | 成功 | 标准 bootstrap 布局生成完成，`standard` 产出 `Microsoft.DotNet.ILCompiler`、`runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler`、Ref/Runtime/Host/Crossgen2 等；`allpacks` 另外产出 `runtime.linux-x64.Microsoft.DotNet.ILCompiler`、`Microsoft.NETCore.App.Crossgen2.linux-x64`、`Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64`（bootstrap 阶段 14m，产品阶段 22m） | F1/F2/F4/F5/F6/F9 在标准 bootstrap 路径上已闭环（`standard`/`allpacks`）；待 components F10 及后续 cDAC/Trimming/消费验证 |
+| **F11** cdac NativeAOT publish 的 bootstrap aotsdk 为空 | `50335009901`（`standard` + `clr+libs+packs+tools.cdac`） | `Microsoft.NETCore.Native.Publish.targets(135,5): error : The PrivateSdkAssemblies ItemGroup is required for _ComputeAssembliesToCompileToNative`（`mscordaccore_universal.csproj`） | 标准路径 `UseNativeAotForComponents=false` 时 bootstrap 子集未构建 `clr.nativeaotlibs`/`clr.nativeaotruntime`，`Build.proj` 也未复制 `CoreCLRAotSdkDir` 到 `bootstrap/aotsdk`；`compile-native.proj` 使用 bootstrap `IlcSdkPath` 时无 `*.dll`。修复（commit `73517c83`）：`NativeAotSupported=true` 时 bootstrap 始终包含 `clr.nativeaotlibs+clr.nativeaotruntime`，并在 `Build.proj` 复制 aotsdk（`UseNativeAotForComponents=true or NativeAotSupported=true`）。重跑 `50340113405` 越过 F11 | P0-4/P1（修复已落地，待 F12 后整体 tools.cdac 验证） |
+| **F12** bootstrap runtime pack 缺 native 静态库 | `50340113405`（`tools.cdac` 修复重跑，已越过 F11，进入 `mscordaccore_universal` NativeAOT link，NDK clang/sysroot 生效） | `clang-15 : error : no such file or directory: .../bootstrap/openharmony-arm64/microsoft.netcore.app/lib/runtimes/openharmony-arm64/native/libSystem.Native.a`（以及 `libSystem.IO.Compression.Native.a`、`libSystem.Security.Cryptography.Native.OpenSsl.a`） | 标准路径（`UseNativeAotForComponents=false`）bootstrap 子集缺 `libs.native`；NativeAOT component 链接需要 bootstrap runtime pack 中由 `libs.native` 生成的 native 静态库。修复（commit `a73f3287`）：`NativeAotSupported=true` 时 bootstrap 子集包含 `clr.nativeaotlibs+clr.nativeaotruntime+libs.native`。重跑 `50344574727` **SUCCESS**（bootstrap 15m26s + product 22m18s；`mscordaccore_universal` NativeAOT publish 到 `artifacts/bin/mscordaccore_universal/Release/openharmony-arm64/publish/`） | P0-4/P1（已解决） |
+| **下游 gate** | 静态审计 | 见 audit §2 | aspnetcore / maui / sdk / workload / 分支漂移如 §1.2 表 | P1-8/P1-9 |
+
+### 2.3 正向证据
+
+- 多个 run 的日志显示 `nativeaot/Runtime` CMake 构建推进到 **2865 个 ninja target**（`Runtime.WorkstationGC`、`Runtime.ServerGC`、`ExceptionHandling.S` 等），OpenHarmony arm64 的 NativeAOT native runtime 编译本身没有在这些 run 中报错。
+- 在手动 seeded bootstrap 布局路径下，`ILCompiler_inbuild`、`crossgen2_inbuild`、`ILCompiler.Build.Tasks` 均在同次构建中完成发布；restore-only 探针在 `UseBootstrapLayout=true` 或 `UseAppHost=false` 下成功，说明阻塞不在 NuGet 下载/网络。
+- 所有上述探针都在 fork-only 分支执行，未污染主工作区和上游。
+
+---
+
+## 3. 完整方案（按审计修订）
+
+### Phase 0：冻结契约与边界
+
+1. **支持矩阵**：`openharmony-arm64` 作为发布目标；API 20-22 -> ICU 72.1（`OpenHarmony-v6.0.0.1-Release`），API 23+ -> ICU 74.2（`OpenHarmony-v6.1-Release`）；`openharmony-x64` / `openharmony-arm` 是继续保留构建支持还是标记为仅 community RID，必须写清楚。
+2. **分发模式**：推荐方案 A（community RID：`NativeAotSupported=true`、`IsOfficial=false`，标准构建产出标准包，通过 `ohos-workload` / `sdk-ohos` feed 分发）；方案 B 官方 NuGet 发布周期更大。无论 A/B，标准启动路径不能依赖本地手工脚本。
+3. **OpenSSL / ICU 策略**：保持 11.x 基线静态 OpenSSL 3.5.10 LTS + PIC，`no-shared` 禁止、不默认切换动态；上游 `StaticOpenSslCryptoArchive` + `StaticSslLibs` 是唯一静态链接路径；workload 旧属性只做兼容转发。runtime 只保留 generic loader/archive hook，OpenHarmony 资产/打包策略留在 workload/SDK。
+4. **`dotnet-aot` 归属**：明确正式支持 OpenHarmony（跨 OS 构建 + 设备加载/fallback 验证）或记录为 SDK 平台限制，不能继续用 `NativeAotSupported=false` 作为实际开关。
+5. **命名/发布契约**：稳定使用 `OpenHarmony`/`openharmony`；native `TARGET_OPENHARMONY`；MSBuild `TargetsOpenHarmony`；C# `OperatingSystem.IsOSPlatform("openharmony")`；仅 toolchain/release-contract 兼容名保留 `ohos`。发布 tag 使用 `v<version>-openharmony`，不再创建新的 `-ohos` tag。
+6. **审计清单**：所有 `NativeAotSupported` / `TargetsOpenHarmony` 负条件必须有 owner、issue、退出条件；禁止新增平台专用 `NativeAotSupported=false`。
+
+### Phase 1：完成 runtime 标准 NativeAOT 路径（修订）
+
+1. **用标准 bootstrap 流程验证三变体（最高优先级；standard/allpacks 已通过）**：
+   - 先合入现有 PR（`#139497`、`#139498`，待维护者）并删除 fork 中的重复分支（后续动作待合入）。
+   - 在 fork 分支用标准 `--bootstrap` 跑：
+     - `standard`: `./build.sh clr+libs+packs -c release -arch arm64 -cross -os openharmony -bootstrap /p:NativeAotSupported=true ...`
+     - `allpacks`: 加 `/p:DotNetBuildAllRuntimePacks=true /p:BuildHostTools=true`
+     - `components`: 加 `/p:UseNativeAotForComponents=true`（验证移除 `eng/Subsets.props:48` 后同 arch/强制路径）
+   - 要求：bootstrap subset 产出 `artifacts/bootstrap/openharmony-arm64/{ref,lib,host,aotsdk,ridgraph,build}`；产品构建使用 `UseBootstrap=true` 而不是全局 `UseBootstrapLayout=true`；不得手工 seed ref/host/apphost。
+   - bootstrap 子集必须包含 `BuildIntegration.proj` 与 `cdac-build-tool.csproj`（否则分别触发 F6/F9；已在 fork 分支修复）。
+   - 标准 `--bootstrap` 路径已闭环 F1/F2/F4/F5/F6/F9（`standard 50325711739`、`allpacks 50325726576`）；不要回退到手工 seed/全局 `UseAppHost=false`。
+   - components 路径需补 F10 的 OpenHarmony NDK clang/sysroot 选择（已落地 `e9a6cd39`，重跑 `50334742111`）；若仍失败按实际日志继续修，不改回排除名单。
+   - 后续还要补 `tools.cdac`（`compile-native.proj`）、`clr.toolstests`（`ILCompiler.Trimming.Tests`）与同 arch 交叉/消费 pack 的端到端验证，不能把 `clr+libs+packs` 成功当作全部完成。
+2. **修复 Known* pack 条目更新（F2，已落地 fork）**：
+   - `eng/targetingpacks.targets` 对 SDK 既有 net12.0 条目做 `Update`：`KnownILCompilerPack`（`ILCompilerRuntimeIdentifiers` + `ILCompilerPortableRuntimeIdentifiers`）、`KnownCrossgen2Pack`（`Crossgen2RuntimeIdentifiers` + `Crossgen2PortableRuntimeIdentifiers`）、`KnownRuntimePack`（`RuntimePackLabels=NativeAOT` 的 `RuntimePackRuntimeIdentifiers`）；`KnownFrameworkReference`/`KnownAppHostPack` 已有 Update 保持。
+   - 目标是让任意 `UseLocal*` bootstrap/restore 场景下 `openharmony-arm64` 都被识别，不再有 `NETSDK1203`。
+3. **修复 bootstrap BuildIntegration 布局（F6，已落地 fork 初版）**：
+   - `eng/Subsets.props` 的 bootstrap 子集加入 `src/coreclr/nativeaot/BuildIntegration/BuildIntegration.proj`（当 `SdkToolsSupported` 或 `NativeAotSupported`）；
+   - `eng/liveBuilds.targets` 新增 `BootstrapBuildIntegrationDir`；`Build.proj` 的 `SetupBootstrapLayout` 复制 BuildIntegration targets；`eng/toolAot.targets` 在 `UseBootstrapLayout` 时优先使用 bootstrap 布局中的 `Microsoft.DotNet.ILCompiler.SingleEntry.targets`，避免产品构建静态求值时 import 不存在以及 `--bootstrap` 清理 `artifacts/bin` 后丢失。
+4. **移除 `eng/Subsets.props:48` 的 `TargetsOpenHarmony` 排除（已落地 fork），并处理 `eng/Subsets.props:47` 的架构判断缺陷**：
+   - 上游意图是 `UseNativeAotForComponents` 仅在 host==target 或同 arch 跨 OS 时为 true；但当前 `_hostArchitecture` / `_targetArchitecture` 在该求值点为空，实测任何非 Windows `CrossBuild=true`（包括 linux-x64 -> openharmony-arm64）都会令 `_UseNativeAotForComponentsCrossOS=true`；
+   - 需要在 fork 上验证并修正该条件（例如比较 `$(BuildArchitecture)` / `$(TargetArchitecture)` 或引入正确属性），避免标准 x64->arm64 交叉构建被迫走 NativeAOT-for-components；同时单独用显式 `/p:UseNativeAotForComponents=true` 探针验证 NativeAOT-for-components、`BootstrapSubsets`、`toolAot.targets` 路径（arm64 host 同 arch 交叉也应覆盖）。
+5. **统一 host 工具 / target 工具输出形态（F1/F3/F7/F8 的正式解）**：
+   - 明确 `ILCompiler_publish` / `crossgen2_publish` / `ilasm` / `ildasm` 等 target 工具的 self-contained、single-file、trimming 与 apphost 语义；
+   - OpenHarmony 设备当前需要 split publish 且避免 trimming 裁剪 ILCompiler.TypeSystem 已知方法（`build-ohos-all.sh` 的 `PublishSingleFile=false` / `PublishTrimmed=false` 是设备验证结论）；应在上游 project/targets 中用正式平台条件或更好的 trimming 修复表达，而不是外部脚本重发；
+   - 标准构建（bootstrap 或本地 packs）必须能解析 target apphost/singlefilehost/runtime pack，不引入全局 `UseAppHost=false`。
+6. **继续推进包组装与隐性消费者**：
+   - 通过 `nativeaot-packages.proj` 产出 `Microsoft.DotNet.ILCompiler`、`runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler`、host ilc pack、`Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64`；验证 `OPENHARMONY_CXXRUNTIME_DIR` 注入与 `#139498` 上游化后的 native sources；
+   - 单独探测 `compile-native.proj` 的 `mscordaccore_universal`（位于 `tools.cdac`，不在 `clr+libs+packs`）、`Microsoft.NETCore.App.Crossgen2.props` 的 `NativeAotSupported` 打包分支、`ILCompiler.Trimming.Tests`；
+   - 解决 C++ runtime 依赖：优先用 NDK libc++ 工具链构建 NativeAOT runtime 消除 `libstdc++`/`libgcc_s` 依赖；若保留运行时库必须作为带 license/checksum 的确定性 pack 内容；`libc++_shared.so` 来源与 NDK 版本绑定；
+   - 统一静态 OpenSSL 与 ICU：runtime pack 默认 direct crypto archive（`FEATURE_DISTRO_AGNOSTIC_SSL=0` / `_STATIC=0`）与上游 `StaticOpenSslCryptoArchive` 改造；AOT runtime pack 的 `System.Globalization.Native.a` 带 `#139493` ICU loader；workload 只保留资产供给与 HAP 打包。
+7. **补齐 runtime/CI 测试与依赖**：
+   - 增加 OpenHarmony arm64 NativeAOT 构建/compile/publish smoke 测试，覆盖 host==target 与 linux-x64 -> openharmony-arm64；
+   - 解决 upstream CI 依赖：`dotnet-buildtools-prereqs-docker#1863` 缺少 `https://netcorenativeassets.blob.core.windows.net/resource-packages/external/OpenHarmony/openssl-3.5.10.tar.gz`（404）→ 提供 mirror 或等价可复现资产源；不要再依赖私有手工脚本。
+
+### Phase 2：标准包发布/分发闭环
+
+1. 在 runtime 标准构建产出后，按固定版本发布到约定 feed：
+   - `Microsoft.DotNet.ILCompiler`
+   - `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler`
+   - `runtime.linux-x64.Microsoft.DotNet.ILCompiler`（host ilc，如需要）
+   - `Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64`
+   - `Microsoft.NET.ILLink.Tasks` 对应版本
+2. 固定 SHA256、symbols、license；验证离线/干净机器 restore；避免依赖 SDK bootstrap 版本错配或手工 `-r2` 重打包。
+3. 如果要推官方 NuGet，再把 `eng/PackageRids.props` 的 OpenHarmony RID 改为 `IsOfficial=true` 并配置 runtime.json/官方发布流水线；否则明确维持 community RID 模型，由 workload/SDK feed 提供。当前 `RestoreBuildRID` 不含任何 OpenHarmony RID（`IsOfficial=false`），需与 feed/`runtime.json` 一起验证。
+
+### Phase 3：各仓库去掉 gate 与平台补丁
+
+| 仓库 / 文件 | 必须完成的工作 |
+|---|---|
+| **arcade**：`eng/common/native/NativeAotSupported.props` | 最终删除所有 OpenHarmony 不可用条件：`TargetOS != openharmony`、`TargetsOpenHarmony != true`、RID 前缀判断。注意这是**最后一步**；需和 `#17907` 协调（不要同时合入“加检查”和“删条目”），未获用户确认不新开上游 PR |
+| **runtime**：`eng/common/native/NativeAotSupported.props`、`eng/Subsets.props`、`eng/PackageRids.props`、`eng/targetingpacks.targets`、`eng/toolAot.targets`、`Build.proj`、`eng/liveBuilds.targets`、`src/installer/pkg/.../Microsoft.DotNet.ILCompiler*`、`BuildIntegration/*`、`native/libs/*` | 同步 Arcade props；保留已移除的 `TargetsOpenHarmony` 负条件和 bootstrap BuildIntegration 修复；删除 `OPENHARMONY_CXXRUNTIME_DIR` 临时注入；移除旧 static archive 私有构型；确保标准 pack 构建、测试、Crossgen2/cDAC/NativeAOT 组件全部通过 |
+| **sdk-ohos / dotnet/sdk** | 同步 props；删除构建脚本中的 `-p:NativeAotSupported=false`（`eng/ohos-install/build/build-ohos-all.sh:1837` 等）；处理 `src/Layout/Directory.Build.props` 的 `_DotnetAotTargetOSSupported` / 跨 OS 限制、`GenerateLayout.targets` 注释与 `RemoveStaleDotnetAotLibrary`；探测 `sdk.slnx` 中 `dotnet-aot.csproj` 的 restore/pack；若支持 `dotnet-aot`，实现并验证 openharmony arm64 交叉发布、签名和设备加载 fallback；否则形成明确平台说明并移除假 gate |
+| **aspnetcore-ohos / dotnet/aspnetcore** | 删除根 `Directory.Build.props` 的 OpenHarmony `NativeAotSupported=false`；删除 `eng/ohos/build-openharmony.sh:138` 的 `-p:NativeAotSupported=false`；验证 bundled tools（`dotnet-dev-certs`、`dotnet-user-jwts`、`dotnet-user-secrets`、`aspnetcoretools`）的 OpenHarmony AOT 发布（注意 `DotNetBuild != true` 时同时处理 `openharmony-x64;openharmony-arm64`）；启用并跑通 `NativeAotTestApp` / `PackageConsumer` E2E 测试资产 |
+| **maui-ohos / dotnet/maui** | 删除 `Directory.Build.props:116` OpenHarmony `NativeAotSupported=false`；简化 `Controls.TestCases.HostApp.csproj:39` 条件；跑通 repo-side AOT publish、IL2026/IL3050 gate 和必要设备 smoke |
+| **ohos-workload** | `OpenHarmony.NativeAot.targets` 保持平台默认（`PublishAotUsingRuntimePack=true`、`UseNativeAOTRuntime=true`、`NativeLib=Shared`、`CustomNativeMain=false`、AOT pack label），确保只需 `PublishAot=true` 即可 restore/clean/publish；`Hap.targets` 的静态 OpenSSL 全面改用上游 `StaticOpenSslLinking`/`StaticOpenSslCryptoArchive`/`StaticSslLibs`，旧属性仅兼容转发；等上游 RID graph / SDK KnownRuntimePack 支持（`#139424` / `dotnet/sdk#57618`）合入后删除 RID 拓宽补丁 |
+| **sdk-ohos 构建/发布脚本** | 删除手工重新拼 ILCompiler 包、手工修正 ilc、依赖 `assemble-ilc-pack.py` 的路径；改为使用标准 runtime 构建产物；保留安装/打包/镜像/发布逻辑；全面移除 `NativeAotSupported=false` 相关注释与测试假设 |
+| **所有仓库 `eng/common`** | 由 Arcade 同步，不再保留分叉的 `NativeAotSupported.props`；清理分支漂移（`runtime release/ohos-11.0.1` 旧 props、`sdk release/ohos-11.0.101-r8` 本地覆盖） |
+
+### Phase 4：移除 gate 前的完整验证矩阵
+
+必须同时满足以下条件，才能算“可以安全删条目”：
+
+1. **MSBuild 评估矩阵**：
+   - `TargetOS=openharmony`、`TargetsOpenHarmony=true`、`TargetRid=openharmony-arm64`、`PortableTargetRid=openharmony-arm64`、`RuntimeIdentifier=openharmony-arm64`（含非便携 `openharmony.26-arm64`）都得到 `NativeAotSupported=true`；
+   - 其他 OS（linux/windows/osx/freebsd 等）结果不回归；
+   - 全仓搜索确认无 OpenHarmony 专用 `NativeAotSupported=false`、构建脚本 `-p:NativeAotSupported=false`。
+2. **标准构建（必须包含 bootstrap 流程验证）**：
+   - runtime 干净 `--bootstrap` / `--use-bootstrap` 构建产出 ILCompiler host/target pack + NativeAOT runtime pack，三变体（standard/allpacks/components）通过；
+   - bootstrap 布局包含 ref/lib/host/aotsdk/ridgraph/build；不依赖外部手工 seed；
+   - sdk 完整构建（runtime + aspnetcore + sdk）在不传 `-p:NativeAotSupported=false` 时成功；
+   - 完整构建流水线重新验证通过（当前最新完整构建 `50229413714` 是旧 gate 下的基线，移除 gate 后需要重跑）。
+3. **干净机器 restore/publish**：
+   - 空 NuGet 缓存、离线 feed、固定 digest；
+   - 新项目只需标准属性：`dotnet publish -r openharmony-arm64 -p:PublishAot=true ...`（不手工指定非标准 pack 路径）；
+   - `dotnet clean` / 增量 / 切换静态与 shim 模式行为一致。
+4. **真机矩阵**：
+   - arm64 设备，至少 API 20（ICU 72.1）与 API 26（ICU 74.2）；补 API 23 边界验证更完整；API 20 物理设备/CI 缺口必须解决，否则只能显式缩小支持声明；
+   - NativeAOT 应用启动、`lib<stem>.so` shared library 模式、`AppContext.BaseDirectory`、环境变量、GC/线程/异常栈/反射/动态泛型、P/Invoke、HTTP/TLS、默认 shim 与静态 OpenSSL（3.5.10 LTS/PIC）、ICU 两个 band、HAP 签名安装、无 DEVCOMPAT/不依赖兼容别名；
+   - 现有 NativeAOT smoke tests 子集、MAUI/HAP/Web/console 示例通过；
+   - 若 SDK 发布 `dotnet-aot`，设备加载与 fallback 验证通过。
+5. **下游构建/测试**：
+   - aspnetcore bundled tools AOT 发布成功，NativeAOT E2E 用例不再因 gate 被排除；
+   - MAUI AOT test host 通过；
+   - workload selftests、SDK audit、release asset audit 全绿。
+
+### Phase 5：按依赖顺序真正删除条目
+
+1. **先在 fork/测试分支用标准 `--bootstrap` + `/p:NativeAotSupported=true` 试跑全套**（不落永久 override），提前暴露所有 gate 消费方失败；
+2. 完成并验证 runtime / sdk / aspnetcore / maui / workload 的移除提交，使其在强制 true 下通过；
+3. 等待并协调上游：
+   - `#139498` 已合入，后续同步上游 main 时删除 fork 重复的 native-source 打包条件并改用 split 项目；`#139497` 合入后删除 fork 中的同款临时 hook；
+   - `#17907` 已关闭，不再保留 cross-target denylist 扩展；最终移除只针对 `#17723` 的 `TargetOS != openharmony` 条目；
+   - 在未获确认前不新开上游 PR、不 retroactively retarget/merge PR；
+4. **Arcade 提移除 PR**（仅在用户确认后）：删除 `TargetOS != openharmony` 与 `#17907` 的 `TargetsOpenHarmony` / RID 前缀检查；
+5. **同步 Arcade `eng/common`** 到 runtime、sdk、aspnetcore、maui，删除所有本地覆盖和构建参数；
+6. **跑完整矩阵后**更新账本/文档、关闭或说明 `#137243` 已被标准构建 + feed 模式取代，按需更新 `#132866` 记录；
+7. **后续清理**：删除已完成历史使命的 fork 脚本/兼容别名，保留短期兼容转发即可；加 CI 防回归检查，禁止再引入 OpenHarmony 专用 `NativeAotSupported=false`。
+
+---
+
+## 4. Fork 推进状态（2026-12-18）
+
+当前 fork 临时/推进分支（均不修改上游）：
+
+- `ci/nativeaot-gate-probe` 及 `patch1..patch4`：前轮审计探针（结果见 §2 与 audit doc §4）。
+- **`fix/nativeaot-gate-p0`**（基于 `feature/openharmony` `fc1ffb899a9e2b6dcf11582077ea7d54c140f66f`，当前 commit `73517c836bb7329d6145642295a53b728231c0f0`）已包含：
+  1. `eng/targetingpacks.targets`：Update 已有 SDK `KnownILCompilerPack` / `KnownCrossgen2Pack` / `KnownRuntimePack` 的 OpenHarmony RIDs（F2）；
+  2. `eng/Subsets.props`：移除 `UseNativeAotForComponents` 的 `TargetsOpenHarmony != true` 排除；将第 47 行交叉 OS 判断改为比较 `$(BuildArchitecture)` / `$(TargetArchitecture)`（避免 x64->arm64 误走 `UseNativeAotForComponents=true`）；bootstrap 子集加入 `BuildIntegration.proj`（F6）与 `cdac-build-tool.csproj`（F9）；
+  3. `eng/liveBuilds.targets` + `Build.proj`：新增并复制 `artifacts/bootstrap/<rid>/build` BuildIntegration targets（F6）；当 `NativeAotSupported=true` 时 bootstrap 子集构建 `clr.nativeaotlibs+clr.nativeaotruntime`，并把 `CoreCLRAotSdkDir` 复制到 `bootstrap/aotsdk/`（F11）；
+  4. `eng/toolAot.targets` + `src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets`：bootstrap 时优先 import bootstrap 布局的 `Microsoft.DotNet.ILCompiler.SingleEntry.targets`（F6）；OpenHarmony component AOT 使用 `OHOS_NDK_HOME/native/llvm/bin/clang` + NDK sysroot，不再调用 common host compiler locator（F10）；跨 OS 同 arch 也计算 `CrossCompileArch`/`TargetTriple`；
+  5. `.github/workflows/ohos-nativeaot-gate-probe.yml`：改为标准 `--bootstrap` 流程（不再手工 seed ref/host、不再全局 `UseBootstrapLayout=true`），使用 Linux runner 默认 static-graph restore；三变体 props 仍保留 `standard`/`allpacks`/`components`。
+- 第一轮标准 bootstrap 探针（`50324236683`/`50324257787`/`50324277023`）全部在 bootstrap subset 的 F9（`cdac-build-tool` assets 缺失）失败，未进入产品构建；据此已修复并推送 commit `e1a8541d`。
+- 第二轮标准 bootstrap 探针（`--bootstrap` + `/p:ApiCompatValidateAssemblies=false`）结果：
+  - `standard` `50325711739`：**SUCCESS**（0 warnings/0 errors；bootstrap 14m06s + product 22m05s）；产出 `Microsoft.DotNet.ILCompiler`、`runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler`、Ref/Runtime/Host/Crossgen2 等；
+  - `allpacks` `50325726576`：**SUCCESS**（0 warnings/0 errors；bootstrap 14m20s + product 22m45s）；额外产出 `runtime.linux-x64.Microsoft.DotNet.ILCompiler`、`Microsoft.NETCore.App.Crossgen2.linux-x64`、`Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64`；
+  - `components` `50325744088`：FAIL（F10，`ILCompiler_publish` 的 NativeAOT link 选到 host `clang-23`；已由 `e9a6cd39` 修复）。
+- 当前扩展/重跑探针（commit `73517c83`，或源码仅 workflow 追加包检查）：
+  - `components` 重跑：run `50334742111`：**SUCCESS**（bootstrap 9m17s + product 21m58s，0 warnings/0 errors；三变体全部通过标准 `--bootstrap`）
+  - `tools.cdac`（`clr+libs+packs+tools.cdac`）修复重跑：`50340113405` 越过 F11 后失败于 F12（bootstrap 缺 `libs.native`）；修复（`a73f3287`）后重跑 `50344574727`：**SUCCESS**（0 warnings/0 errors，`mscordaccore_universal` NativeAOT publish 成功）
+  - `allpacks` + 包内容/宿主 ilc 冒烟检查：`50335432547`（e9a6 源码）成功；`50343273945`（commit `73517c83` + 首版包检查）**SUCCESS**；`50349409561`（最新 commit `a73f3287` + 增强包检查）**SUCCESS**（bootstrap 10m11s + product 13m58s，0 warnings/0 errors）：
+    - `runtime.json` 含 `openharmony-arm64 -> runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler [12.0.0-dev, )`；
+    - host ilc（`runtime.linux-x64.Microsoft.DotNet.ILCompiler`）`tools/ilc` 为 x86-64 ELF，实测 `--version` `rc=0` 输出 `12.0.0-dev`；
+    - target ilc（`runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler`）`tools/ilc` 为 aarch64 ELF（machine 183）；
+    - `Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64`（33.4MB）含 `data/RuntimeList.xml` 与 37 个 native 文件（`libSystem.Globalization.Native.a/.so`、`libSystem.Native.a/.so`、`libSystem.IO.Compression.Native.a/.so`、`libSystem.Security.Cryptography.Native.OpenSsl.a/.so`、`libRuntime.*.a`、`libaotminipal.a`、`libbootstrapper*.o`、`libz/zstd/brotli*.a` 等）。
+  - `standard` + `clr.toolstests`（含 `ILCompiler.Trimming.Tests`）：run `50341594539`：**SUCCESS**（bootstrap 11m20s + product 16m11s，0 warnings/0 errors；`ILCompiler.Trimming.Tests` 成功构建）
+  - 设备/消费/下游尚未验证项（详见 §2.2 与 audit §4.5）：同 arch 交叉/arm64 host 路径、消费标准产出的 packs 的 clean `dotnet publish -p:PublishAot=true`、设备侧 split/非裁剪 ilc 输出形态与 `libc++_shared`/C++ runtime 确定性注入、静态 OpenSSL workload 收口、sdk/aspnetcore/maui gate 与 API 20/26 真机矩阵。
+
+- 上游 PR 状态（2026-12-18 晚）：
+  - `dotnet/runtime#139498` **MERGED**（merge commit `8208034bef8bd7ab4e3f759798ee1ebac8d94be5`），fork PR 分支 `pr/ohos-ilcompiler-native-sources` 已删除；上游 main 现为 split 项目 `runtime.Microsoft.DotNet.ILCompiler.proj`，fork `feature/openharmony` 仍是旧版 `Microsoft.DotNet.ILCompiler.pkgproj` 自带等价条件，后续同步上游时删除重复条件；
+  - `dotnet/runtime#139497` 仍 OPEN / REVIEW_REQUIRED；jkotas 追问 OpenHarmony shared `.so` 与 static archive 的关系，已在评论中澄清：shipped `.so` 为 `FEATURE_DISTRO_AGNOSTIC_SSL=0` 且静态内嵌 OpenSSL（`--exclude-libs,ALL`），NativeAOT pack 同时带 dlopen-shim `.a`；direct archive 必须匹配 app 的静态 `libssl.a`/`libcrypto.a`，由 workload 通过 `StaticOpenSslCryptoArchive` 提供。当前 CI 红项为无关的 Helix 测试失败/cancel（System.Net、System.Runtime、tvos-arm64 cancelled）；
+  - `dotnet/runtime#139424`、`dotnet/sdk#57618` 仍 OPEN；#139424 已按 am11 意见保留 illumos/solaris/haiku 并更新 resolver，等待后续 review；两边 CI 红项均为无关 Wasm/SDK help/signal 测试失败；
+  - `dotnet/arcade#17907` 已 **CLOSED**（2026-12-18，按 jkotas 方向不再扩展 unsupported denylist；最终直接删除 `#17723` 的 OpenHarmony 条目）；
+  - `dotnet/dotnet-buildtools-prereqs-docker#1863` 仍被 `openssl-3.5.10.tar.gz` 404 阻塞。
+
+下一步在 fork 上继续推进的最小闭环：
+
+1. **P1-2 clean pack 消费 E2E（最高优先级）**：把标准 allpacks 产出的 `artifacts/packages/Release/Shipping` 作为本地 feed，在干净 `net12.0` 项目用标准 `PublishAot=true` 验证 restore/publish、ELF 架构、静态/默认 shim 行为；同步确认 `Microsoft.NET.ILLink.Tasks` 来源；
+2. **P1-1 输出形态与 C++ runtime 确定性**：将 OpenHarmony target 工具（ILCompiler/Crossgen2 等）的 split 输出/不裁剪与 `libc++_shared`、`libc++/C++ runtime` 注入做成正式条件/资产，消除 `OPENHARMONY_CXXRUNTIME_DIR` 和外部脚本依赖；
+3. **P1-3 同 arch/arm64 host 交叉**：用 arm64 Linux runner 或等价环境验证 host==target 跨 OS 路径；至少记录未实跑项，不夸称完整闭环；
+4. **下游 gate 验证（packs 可供给后）**：用本地 feed/约定 feed 依次处理 `sdk-ohos`（删除 `-p:NativeAotSupported=false`，探测 `dotnet-aot`/solution restore）、`aspnetcore-ohos`（删除 props/脚本 false，验证 bundled tools/E2E）、`maui-ohos`（删除 false，验证 HostApp AOT）；
+5. **上游收口与矩阵**：跟进 `#139497`/`#139424`/`sdk#57618`/`#1863`；同步 `#139498` 合入后的 main 并删重复 hook；补 API 20/23/26 真机矩阵；最后在用户确认后删除 Arcade `#17723` denylist 条目并同步所有 vendored props，清理 fork 临时分支/脚本。
+
+---
+
+## 4.1 P1-1/P1-2/P1-3 与下游推进（2026-12-19 凌晨）
+
+### P1-1 工具输出形态与 C++ runtime 确定性（runtime fork `fix/nativeaot-gate-p0`）
+
+- `eng/toolAot.targets`：`AotOrSingleFile && UseNativeAotForComponents != true` 时，OpenHarmony target 工具 `PublishSingleFile=false`、`PublishTrimmed=false`；其他平台保持原行为。
+- `ILCompiler_publish.csproj` / `crossgen2_publish.csproj`：OpenHarmony 且非 components-NativeAOT 时显式关闭 single-file/trim；`ILCompiler_inbuild.csproj` / `crossgen2_inbuild.csproj` 同步关闭 trimming。保留 `UseNativeAotForComponents=true` 路径的 NativeAOT trimmed publish（否则会触发 `PublishTrimmed is implied by native compilation and cannot be disabled`）。
+- `AotCompilerCommon.props`：OpenHarmony target 工具 publish 时从 `OHOS_NDK_HOME/native/llvm/lib/<triple>/libc++_shared.so` 确定性复制 `libc++_shared.so` 到 output/publish（随 pack 进入 `tools/`）；删除 `Microsoft.DotNet.ILCompiler.pkgproj` 中依赖环境变量 `OPENHARMONY_CXXRUNTIME_DIR` 的 `libstdc++.so.6`/`libgcc_s.so.1` 注入。
+- 新增 probe workflow 包内容校验（`tools/` 关键文件、`libc++_shared.so`、ELF machine、`readelf -d` NEEDED、`runtime.json`、host ilc `--version`、target ilc/crossgen2 包完整性）与 clean local-feed consumer E2E（`NuGet.config` 仅指向 `artifacts/packages/Release/Shipping`，最小 `net12.0`/`openharmony-arm64` 项目只设标准 `PublishAot=true`，调用 `SHA256.HashData` 以强制链接 crypto archive；本地 feed harness 仅按本地包版本更新 Known* 版本/RID 和 RID graph）。
+- 首次验证 run `50403733364`（`allpacks` + `clr+libs+packs+tools.illink`）：
+  - bootstrap/build、ILLink.Tasks 打包、包内容/ELF 校验全部 **SUCCESS**；
+  - target ilc pack `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler` 28/32MB 级拆分布局：**229 个 tools 文件**，缺项 none，包含 `tools/ilc`(aarch64)、`tools/ilc.dll`、`tools/ilc.deps.json`、`tools/System.Private.CoreLib.dll`、`tools/libcoreclr.so`/`libhostfxr.so`/`libhostpolicy.so`、`tools/libc++_shared.so`；target crossgen2 pack **227 个 tools 文件**，同样包含 framework 与 `libc++_shared.so`；
+  - `libcoreclr.so`/`libhostfxr.so`/`libhostpolicy.so` 的 `NEEDED` 仅为 `libc++_shared.so` + `libc.so`（**不再依赖 libstdc++/libgcc_s**）；`tools/ilc` 与 `tools/crossgen2` 为 aarch64 ELF，NEEDED 仅 `libc.so`；
+  - host ilc pack `runtime.linux-x64.Microsoft.DotNet.ILCompiler` 含 `tools/ilc`(x86-64)、`libclrjit_universal_arm64_x64.so`、`libjitinterface_x64.so`，实际运行 `--version` `rc=0`/`12.0.0-dev`；
+  - NativeAOT runtime pack 含 37 个 native 文件 + 362 个 runtime lib 文件；`Microsoft.NETCore.App.Runtime.openharmony-arm64` 的 `libSystem.Security.Cryptography.Native.OpenSsl.so` NEEDED 仅 `libc.so`（无共享 OpenSSL 依赖）；`libSystem.Globalization.Native.so`/`libSystem.Native.so` NEEDED 仅 `libc.so`；
+  - 首次 consumer E2E 失败于 harness 配置而非 packs：`NETSDK1083 openharmony-arm64 not recognized`（harness 指向了 `runtime.json`，而 fork 已将 openharmony RID 移到 `PortableRuntimeIdentifierGraph.json`）以及 `Microsoft.NET.ILLink.Tasks` 本地打包版本 `12.0.0-ci` 与 consumer 期望 `12.0.0-dev` 不一致。已在 workflow 中修正（改用 portable graph、pack 时固定 `PackageVersion/VersionSuffix`、KnownILCompilerPack 显式 `ILCompilerRuntimePackNamePattern`），并在 `Build.proj` 的 bootstrap 布局中显式复制 `runtime.json`/`PortableRuntimeIdentifierGraph.json`；
+  - **最终验证 run `50408930780`（`allpacks` + `clr+libs+packs+tools.illink`）全部 SUCCESS**：bootstrap/build、ILLink.Tasks 打包（`Microsoft.NET.ILLink.Tasks.12.0.0-dev.nupkg`）、包校验、clean consumer E2E、运行 feed artifact 上传均通过；
+  - clean consumer E2E 输出：`restore_rc=0`、`publish_rc=0`（0 warnings / 0 errors）；`hello` 为 **aarch64 ELF（machine 183，1,388,872 B）**，`readelf -d` 的 `NEEDED` **仅有 `libc.so`**（无 `libssl`/`libcrypto`/`libc++_shared` 依赖）；实际链接命令使用 `OHOS NDK clang` + `--sysroot=/opt/ohos-sdk/linux/native/sysroot` + `--target=aarch64-linux-ohos`，并链接 runtime pack 的 `libSystem.Native.a`/`libSystem.Globalization.Native.a`/`libSystem.IO.Compression.Native.a`/`libSystem.Security.Cryptography.Native.OpenSsl.a` 等静态库；Program 调用 `SHA256.HashData` 强制走默认 OpenSSL shim archive；
+  - consumer harness 仅添加本地 feed 版本/RID 映射（`Directory.Build.props/targets` + `NuGet.config`），项目文件只使用标准 `TargetFramework=net12.0`、`RuntimeIdentifier=openharmony-arm64`、`PublishAot=true`；
+  - 产出 feed artifact `ohos-nativeaot-runtime-feed-allpacks`（216,835,937 B，artifact id `17277428662`），可作为下一步下游 E2E 的候选 feed。
+
+### P1-3 arm64 host 同 arch 交叉验证
+
+- 新增 `.github/workflows/ohos-nativeaot-arm64-host-probe.yml`，在 `ubuntu-24.04-arm` 原生 arm64 runner 上运行 run `50405117997`：**SUCCESS**。
+- 实跑证据：
+  - arm64 SDK `12.0.100-alpha.1.26557.102` 安装成功（`OS Platform: Linux`, `RID: linux-arm64`, `Architecture: arm64`）；
+  - 实际 `Subsets.props`/`OSArch.props` 求值：`host=linux hostArch=arm64 buildArch=arm64 targetOS=openharmony targetArch=arm64 cross=true nativeAotSupported=true crossOS=true useNativeAotForComponents=true bootstrapSubsets=host.native+libs.sfx+libs.pretest+clr.nativeaotlibs+clr.nativeaotruntime+libs.native`；
+  - 实际 `Microsoft.NETCore.Native.Unix.targets` 目标求值：`CppCompilerAndLinker=<fake NDK>/native/llvm/bin/clang`、`SysRoot=<fake NDK>/native/sysroot`、`LinkerFlavor=lld`、`CrossCompileArch=aarch64`、`CrossCompileAbi=ohos`、`TargetTriple=aarch64-linux-ohos`。
+- 限制（已记录）：OpenHarmony SDK 压缩包只提供 `native-linux-x64-*.zip`（`eng/docker/openharmony/build-ohos-assets.sh:32` 解包 `native-linux-x64-*`），没有可用于原生 arm64 主机的 NDK 工具链，因此 arm64 host 上的完整 native 编译仍需 x64 工具链/QEMU 或新增 arm64 NDK 资产；本次验证覆盖 arm64 host 的 MSBuild 图与交叉目标属性，不声称已完成 arm64 host 全量构建。
+
+### 下游 gate 移除准备（fork 分支提交，待 runtime packs feed 后做完整 E2E）
+
+- `aspnetcore-ohos` `feature/openharmony` @ `d0dd8796cfbf`：删除根 `Directory.Build.props` 的 OpenHarmony `NativeAotSupported=false` 覆盖；删除 `eng/ohos/build-openharmony.sh` 的 `-p:NativeAotSupported=false`；更新 README/AGENTS。
+- `maui-ohos` `feature/openharmony` @ `d29b19af16c2`：删除 `Directory.Build.props` 的 OpenHarmony `NativeAotSupported=false`；`Controls.TestCases.HostApp.csproj` 条件简化为 `_UseNativeAot == true`。
+- `sdk-ohos` `feature/openharmony` @ `36e624cdbff6`：删除 `build-ohos-all.sh` 中 aspnetcore stage 的 `-p:NativeAotSupported=false`；更新 `GenerateLayout.targets`/`check-sdk-arch.py`/`pack-sdk.sh` 关于 OpenHarmony `dotnet-aot` 尚未发布的说明；`test-sdk-arch-check.sh` 21/21、其余脚本测试通过（`test-packsplit-equivalence.sh` 为既有 stage4 模拟失败，与本次改动无关）。`dotnet-aot` 继续由既有 `_DotnetAotTargetOSSupported` 白名单显式关闭，未把它伪装成 `NativeAotSupported` gate。
+- 注意：下游 fork 的 vendored `eng/common/native/NativeAotSupported.props` 仍含 Arcade #17723/#17907 的 OpenHarmony 拒绝条件；按约束，最终删除与全仓同步留到用户确认后的 Arcade 移除 PR。因此当前下游 E2E 需使用 `/p:NativeAotSupported=true` 才能在无 override 前验证新路径，完整 E2E 还需把 runtime 标准构建产出的 12.0 packs 放入约定 feed（或 runner 本地 feed）。
+
+---
+
+## 5. 关键风险与不要踩的坑
+
+- **不要把 `NativeAotSupported` 当成用户级 `PublishAot` 开关**：它是仓库构建能力总闸。用户 `dotnet publish` 真正依赖的仍是 ILCompiler + runtime packs 在 feed 中可解析。
+- **不要等官方 NuGet**：`#137243` 已关闭，继续等只会卡死。FreeBSD/OpenBSD 已证明 `NativeAotSupported=true` + `IsOfficial=false` + 社区/平台 feed 是可行先例。
+- **不要再用全局 `/p:UseBootstrapLayout=true` + 手工 seed 冒充社区 RID bootstrap**：正确路径是 `./build.sh ... --bootstrap` / `--use-bootstrap`，让 bootstrap subset 产出完整 `artifacts/bootstrap/<rid>/{ref,lib,host,aotsdk,ridgraph,build}`；否则会人为制造 F4/F5 或掩盖 bootstrap 布局缺失。
+- **不要让产品构建依赖在求值时尚未生成的 import**：bootstrap 会清理 `artifacts/bin`；`BuildIntegration` targets 必须进 bootstrap 布局并优先被引用，否则 F6 会复现。
+- **不要把全局 `UseAppHost=false` / 临时 `SelfContained=false` 当修复**：会触发 `NETSDK1067` / `NETSDK1098` / `NETSDK1102`，也对设备输出形态没有帮助；host 工具与 target 工具需分清，最终在 upstream 项目/targets 中正式表达 OpenHarmony split/不裁剪等约束。
+- **不要破坏分层**：runtime 只保留通用 NativeAOT/build integration/静态 archive hook；OpenSSL 三件套、ICU 资产、HAP 打包/签名留在 workload/SDK；不要把这些策略塞回 runtime/sdk。
+- **不要忽略 `NativeAotSupported` 的隐形消费者**：`compile-native.proj`、Crossgen2、liveBuilds、trimming tests、bootstrap 都会随 gate 打开而改变行为，这是“删一行”方案最容易漏掉的地方；`Subsets.props:47` 的空属性比较还会让移除 OpenHarmony 排除后所有非 Windows 交叉构建切到 `UseNativeAotForComponents=true`，必须显式修正/验证，不能误以为只有 host==target 才走该路径。
+- **C++ runtime 与静态 OpenSSL 必须确定性**：`OPENHARMONY_CXXRUNTIME_DIR` / 外部脚本产包不能作为长期契约；OpenSSL 必须遵守 3.5.10 LTS + PIC、`no-shared` 禁止、动态默认不改。
+- **服务分支节奏**：先在 main/12.0 完成闭环；`release/ohos-11.0.2` 仍受官方 11.0.2 runtime/aspnetcore packs 缺失阻塞（预计 2027-01-12），不要用移除 gate 制造新的 11.0.2 构建失败；冻结的 `v11.0.100-openharmony` 发布资产不要动。
+- **API 20 设备缺口**：没有 API 20-22 真机/CI 就不能诚实声称完整矩阵；至少应先解决设备来源，或者在支持声明中明确边界。
+- **fork/上游流程约束**：未获用户确认不新开上游 PR；不重定基/合并上游 PR；临时探针只留 fork。
+
+---
+
+## 6. 相关现有文档与上游引用
+
+- `docs/plans/2026-12-18-ohos-nativeaot-gate-consumer-audit.md`：consumer 审计、GitHub Actions 探针矩阵与日志证据
+- `docs/plans/2026-12-17-ohos-fork-only-ledger.md`：fork-only / upstream-ready 账本与退出条件
+- `docs/plans/2026-12-17-ohos-porting-upstream-aligned-guidance.md`：P0-2 NativeAOT 标准接线与验收
+- `docs/plans/2026-12-17-ohos-upstream-nativeaot-prs.md`：`#139497` / `#139498` 详情与验证
+- `docs/plans/2026-11-04-ohos-nativeaot-static-openssl.md`：静态 OpenSSL AOT 方案与真机证据
+- `docs/plans/2026-10-03-ohos-aotpack-structural.md`：AOT runtime pack 的 shim / static archive 拆分
+- `docs/plans/2026-09-03-nativeaot-platform-analysis.md`：NativeAOT 在 macOS / linux-musl / OpenHarmony 分流机制
+- `docs/workflow/building/coreclr/cross-building.md`：community RID 的 `--bootstrap` / `--use-bootstrap` 标准文档
+- `dotnet/runtime#139497`（OPEN，`StaticOpenSslCryptoArchive`，最新 review 问题已答复）
+- `dotnet/runtime#139498`（MERGED，ILCompiler native sources for ELF hosts，merge commit `8208034bef8b`）
+- `dotnet/runtime#139493`（MERGED，OpenHarmony ICU loader）
+- `dotnet/arcade#17723`（MERGED，临时 `TargetOS != openharmony`）
+- `dotnet/arcade#17907`（CLOSED，临时 cross-target 检查已按维护者方向关闭）
+- `dotnet/dotnet-buildtools-prereqs-docker#1863`（OpenSSL 3.5.10 mirror / prereqs 镜像）
