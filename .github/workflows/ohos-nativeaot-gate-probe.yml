@@ -615,6 +615,45 @@ jobs:
           cp -f feed-dl/*.nupkg "$WORK/feed/"
           cp -f aspnet-pack/aspnetcore-pack/*.nupkg "$WORK/feed/" 2>/dev/null || true
           rm -f "$WORK/feed/"*.symbols.nupkg
+          python3 - "$WORK/feed" <<'PY'
+          import os, sys, zipfile
+          feed = sys.argv[1]
+          ver = "12.0.0-dev"
+          for rid in ("win-x86", "win-x64", "win-arm64"):
+              pkg = f"Microsoft.NETCore.App.Runtime.{rid}"
+              path = os.path.join(feed, f"{pkg}.{ver}.nupkg")
+              nuspec = (
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">\n'
+                  '  <metadata>\n'
+                  f'    <id>{pkg}</id>\n'
+                  f'    <version>{ver}</version>\n'
+                  '    <authors>local-probe</authors>\n'
+                  '    <description>local stub for minimal SDK project restore</description>\n'
+                  '  </metadata>\n'
+                  '</package>\n'
+              )
+              ct = (
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n'
+                  '  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n'
+                  '  <Default Extension="nuspec" ContentType="application/octet-stream"/>\n'
+                  '  <Default Extension="dll" ContentType="application/octet-stream"/>\n'
+                  '</Types>\n'
+              )
+              rels = (
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n'
+                  f'  <Relationship Type="http://schemas.microsoft.com/packaging/2010/07/manifest" Target="/{pkg}.nuspec" Id="R1"/>\n'
+                  '</Relationships>\n'
+              )
+              with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                  z.writestr("[Content_Types].xml", ct)
+                  z.writestr("_rels/.rels", rels)
+                  z.writestr(f"{pkg}.nuspec", nuspec)
+                  z.writestr(f"runtimes/{rid}/native/hostfxr.dll", b"MZ" + b"\0" * 1022)
+              print("stub", path)
+          PY
           tarball="feed-dl/dotnet-runtime-12.0.0-dev-openharmony-arm64.tar.gz"
           test -f "$tarball"
           cp -f "$tarball" "$WORK/assets/Runtime/12.0.0-alpha.1.26564.101/"
