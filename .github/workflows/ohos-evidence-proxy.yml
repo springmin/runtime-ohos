@@ -1,0 +1,66 @@
+name: ohos-evidence-proxy
+
+# Fork-only helper: re-publish a workflow artifact as a scratch release tarball
+# so the OpenHarmony host can fetch it through the release mirror. Never used
+# by upstream or product branches.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        description: "owner/repo holding the artifact"
+        required: true
+        default: "springmin/runtime-ohos"
+      source_run_id:
+        description: "workflow run id holding the artifact"
+        required: true
+      artifact_name:
+        description: "artifact name"
+        required: true
+      release_tag:
+        description: "scratch prerelease tag"
+        required: true
+        default: "ci-ohos-evidence"
+      archive_name:
+        description: "output tar.gz asset name"
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.source_run_id }}
+          repository: ${{ inputs.source_repo }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifact
+
+      - name: Repack and upload to scratch release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARCHIVE_NAME: ${{ inputs.archive_name }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ls -lh artifact
+          tar -czf "$ARCHIVE_NAME" -C artifact .
+          ls -lh "$ARCHIVE_NAME"
+          sha256sum "$ARCHIVE_NAME" > "$ARCHIVE_NAME.sha256"
+          cat "$ARCHIVE_NAME.sha256"
+          if ! gh release view "$RELEASE_TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" -R "$REPO" \
+              --title "CI evidence scratch release" \
+              --notes "Temporary fork-only evidence artifacts for local OpenHarmony validation." \
+              --prerelease
+          fi
+          gh release upload "$RELEASE_TAG" "$ARCHIVE_NAME" "$ARCHIVE_NAME.sha256" -R "$REPO" --clobber
+          gh release view "$RELEASE_TAG" -R "$REPO" --json assets --jq '.assets[] | "\(.name) \(.size) \(.digest)"'
