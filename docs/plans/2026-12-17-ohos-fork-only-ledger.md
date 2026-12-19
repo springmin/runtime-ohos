@@ -89,6 +89,30 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   `ohos-build-openharmony-arm64-50200969199`).
 - Naming audit follow-up: renamed fork-only internal `ohos_x509.*`/`OhosX509_*`/`OHOS_X509_INTERNAL` and the opt-in backend value `ohos` to `openharmony_x509.*`/`OpenHarmonyX509_*`/`OPENHARMONY_X509_INTERNAL` and `openharmony`; renamed CMake `OHOS_AOT_STATIC_OPENSSL` to `OPENHARMONY_AOT_STATIC_OPENSSL`, the ILCompiler asset env `OHOS_CXXRUNTIME_DIR` to `OPENHARMONY_CXXRUNTIME_DIR`, and the 11.0.1 GSSAPI stub `pal_gssapi_ohos_stub.c` to `pal_gssapi_openharmony_stub.c` where present. Existing release assets, workflow/script filenames and frozen compatibility env/ABI names keep their historical `ohos` spelling.
 
+- Local cleanup & validation before Arcade unsupported-removal PR (2026-12-19 late):
+  - Static audit: active runtime/sdk/aspnetcore/maui branches have no OpenHarmony-specific
+    `NativeAotSupported=false` overrides or `-p:NativeAotSupported=false`; all four gate guards
+    pass; 5-form props matrix returns `NativeAotSupported=true` (20/20 evaluation cases).
+  - Workload (`ohos-workload`): active HAP targets no longer auto-map the staged archive from
+    `OpenHarmonyStaticOpenSslDir` to `StaticOpenSslCryptoArchive`; runtime-pack direct archive is
+    used by default with explicit override left optional. Selftests: wiring 45/45, HAP 138/0/1,
+    12-workload 31/31, lint-packs 111/18; pack-local-workload rebuilt Sdk 1.0.7.
+  - SDK (`sdk-ohos`): `fetch-nativeaot-packs.sh` and `build-ohos-all.sh` archive verifiers
+    accept valid 12+ direct archive (0 `local_*`, undefined OpenSSL >0; real fixture 569) or
+    legacy 11.x shim (>=5 `local_*`; real fixture 5), reject malformed/mixed; clean-machine
+    matrix rewritten for direct archive + static OpenSSL 3.5.10. Tests: fetch resolution 29/29,
+    clean-machine-plan, ilc-arch, gate-guard, packsplit 6/6 PASS; docs updated.
+  - Local simulated new-feed clean-machine matrix PASS (`/tmp/opencode/clean-nativeaot-redesign`):
+    patched runtime feed with direct archive `a9d2370b...` + new AOT targets, temporary workload
+    bundle `8bc7a23b...`; standard SDK tarball `4e2bec92...`; restored AOT archive direct (no
+    `opensslshim.c.o`); fresh/clean/no-op binary 6,265,184 B with `NEEDED` only `libc.so` and
+    `OpenSSL 3.5.10`, SHA `ae95a0a5...`; changed-source + override `9c6536bd...`.
+  - Upstream readiness conclusion: `#139424` / `dotnet/sdk#57618` are non-blocking R2R/Crossgen2
+    alignment PRs (OpenHarmony already recognized by merged #137328 / sdk#56732; no
+    `NativeAotSupported.props` impact). Arcade one-line removal PR remains gated on `#139497`
+    maintainer feedback/merge (and #1863/upstream CI status); do not open yet. No upstream PR
+    was opened/pushed in this cleanup; local commits only.
+
 - NativeAOT crypto archive redesign (2026-12-19, local-only per jkotas #139497 review):
   - runtime `feature/openharmony` `ba87efd5e8f4ad518bafe7d85b84575bec2ebb7f` makes OpenHarmony
     shared and static `System.Security.Cryptography.Native` targets share `objlib` with
