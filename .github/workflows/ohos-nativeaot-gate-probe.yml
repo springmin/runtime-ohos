@@ -49,10 +49,9 @@ jobs:
       PROBE_SUBSET: ${{ github.event.inputs.subset || 'clr+libs+packs' }}
       PROBE_RUN_CONSUMER_E2E: ${{ github.event.inputs.run_consumer_e2e || 'true' }}
       OHOS_ASSETS: /opt/ohos-assets
-      OPENSSL_ROOT_DIR: /opt/ohos-assets/openssl
       CMAKE_INCLUDE_PATH: /opt/ohos-assets/icu/include
       CMAKE_LIBRARY_PATH: /opt/ohos-assets/icu/lib
-      CMAKE_PREFIX_PATH: /opt/ohos-assets/icu:/opt/ohos-assets/openssl
+      CMAKE_PREFIX_PATH: /opt/ohos-assets/icu
       ICU_ROOT: /opt/ohos-assets/icu
       PATH: /opt/ohos-toolchain/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     steps:
@@ -97,6 +96,24 @@ jobs:
           echo "PROBE_PROPS=$props"
           echo "PROBE_RUN_CONSUMER_E2E=$PROBE_RUN_CONSUMER_E2E"
 
+      - name: Build pinned OpenSSL 3.5.10 LTS static assets
+        run: |
+          set -euxo pipefail
+          prefix="$GITHUB_WORKSPACE/ohos-openssl-3.5.10"
+          if [ ! -f "$prefix/lib/libssl.a" ] || [ ! -f "$prefix/lib/libcrypto.a" ] || [ ! -f "$prefix/include/openssl/ssl.h" ]; then
+            chmod +x "$GITHUB_WORKSPACE/scripts/build-ohos-openssl-static.sh"
+            OHOS_NDK_HOME="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}" \
+              "$GITHUB_WORKSPACE/scripts/build-ohos-openssl-static.sh" \
+                --version 3.5.10 \
+                --ndk "${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}" \
+                --out-dir "$prefix"
+          fi
+          test -f "$prefix/lib/libssl.a"
+          test -f "$prefix/lib/libcrypto.a"
+          test -f "$prefix/include/openssl/ssl.h"
+          cat "$prefix/build-info.txt"
+          echo "OHOS_OPENSSL_PREFIX=$prefix" >> "$GITHUB_ENV"
+
       - name: Stage OpenHarmony native assets into sysroot
         run: |
           set -eu
@@ -104,8 +121,8 @@ jobs:
           mkdir -p "$SYSROOT/usr/include" "$SYSROOT/usr/lib"
           cp -a /opt/ohos-assets/icu/include/unicode "$SYSROOT/usr/include/" 2>/dev/null || true
           cp -a /opt/ohos-assets/icu/lib/*.a "$SYSROOT/usr/lib/" 2>/dev/null || true
-          cp -a /opt/ohos-assets/openssl/include/openssl "$SYSROOT/usr/include/" 2>/dev/null || true
-          cp -a /opt/ohos-assets/openssl/lib/*.a "$SYSROOT/usr/lib/" 2>/dev/null || true
+          cp -a "$OHOS_OPENSSL_PREFIX/include/openssl" "$SYSROOT/usr/include/"
+          cp -a "$OHOS_OPENSSL_PREFIX/lib/"*.a "$SYSROOT/usr/lib/"
           ls "$SYSROOT/usr/include/unicode/ucurr.h" "$SYSROOT/usr/lib" | head -5 || true
 
       - name: Build probe with standard bootstrap flow
@@ -116,10 +133,10 @@ jobs:
             -bootstrap \
             -cmakeargs "-DCMAKE_INCLUDE_PATH=/opt/ohos-assets/icu/include" \
             -cmakeargs "-DCMAKE_LIBRARY_PATH=/opt/ohos-assets/icu/lib" \
-            -cmakeargs "-DOPENSSL_ROOT_DIR=/opt/ohos-assets/openssl" \
-            -cmakeargs "-DOPENSSL_INCLUDE_DIR=/opt/ohos-assets/openssl/include" \
-            -cmakeargs "-DOPENSSL_CRYPTO_LIBRARY=/opt/ohos-assets/openssl/lib/libcrypto.a" \
-            -cmakeargs "-DOPENSSL_SSL_LIBRARY=/opt/ohos-assets/openssl/lib/libssl.a" \
+            -cmakeargs "-DOPENSSL_ROOT_DIR=$OHOS_OPENSSL_PREFIX" \
+            -cmakeargs "-DOPENSSL_INCLUDE_DIR=$OHOS_OPENSSL_PREFIX/include" \
+            -cmakeargs "-DOPENSSL_CRYPTO_LIBRARY=$OHOS_OPENSSL_PREFIX/lib/libcrypto.a" \
+            -cmakeargs "-DOPENSSL_SSL_LIBRARY=$OHOS_OPENSSL_PREFIX/lib/libssl.a" \
             -cmakeargs "-DICU_ROOT=/opt/ohos-assets/icu" \
             -cmakeargs "-DICU_INCLUDE_DIR=/opt/ohos-assets/icu/include" \
             -cmakeargs "-DICU_UC_LIBRARY=/opt/ohos-assets/icu/lib/libicuuc.a" \
