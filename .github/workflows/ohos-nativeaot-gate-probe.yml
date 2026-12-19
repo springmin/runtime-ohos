@@ -81,6 +81,7 @@ jobs:
           git -C aspnetcore submodule update --init --depth 1 src/submodules/MessagePack-CSharp \
             || git -C aspnetcore submodule update --init src/submodules/MessagePack-CSharp
           git clone --depth 1 -b "${{ inputs.sdk_ref }}" https://github.com/springmin/sdk-ohos.git sdk
+          git clone --depth 1 -b fix/nativeaot-gate-p0 https://github.com/springmin/runtime-ohos.git runtime-src
           mkdir -p evidence
 
       - name: Install pinned SDK (aspnetcore)
@@ -162,6 +163,9 @@ jobs:
               <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks"
                 ILLinkPackVersion="12.0.0-dev" />
             </ItemGroup>
+            <ItemGroup Condition="'$(OhosAotStaticOpenSslDir)' != ''">
+              <StaticSslLibs Include="-L$(OhosAotStaticOpenSslDir)" />
+            </ItemGroup>
           </Project>
           EOF
           python3 - "$GITHUB_WORKSPACE/aspnetcore/Directory.Build.targets" "$GITHUB_WORKSPACE/ohos-e2e.targets" <<'PY'
@@ -215,21 +219,35 @@ jobs:
           echo "tools_publish_default_rc=$rc" | tee "$GITHUB_WORKSPACE/evidence/tools-result.txt"
           if [ "$rc" -ne 0 ]; then
             echo "--- default publish tail ---"
-            tail -120 "$GITHUB_WORKSPACE/evidence/tools-publish-default.log"
-            echo "--- retry with OHOS NDK compiler locator disabled ---"
+            tail -80 "$GITHUB_WORKSPACE/evidence/tools-publish-default.log"
+            echo "--- building direct NativeAOT crypto archive + static OpenSSL layout ---"
+            chmod +x runtime-src/scripts/build-ohos-aot-static-openssl.sh
+            OHOS_SDK_ROOT="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}" \
+              OHOS_NDK_HOME="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}" \
+              runtime-src/scripts/build-ohos-aot-static-openssl.sh \
+                --openssl-dir /opt/ohos-assets/openssl \
+                --icu-dir /opt/ohos-assets/icu \
+                --out-dir "$GITHUB_WORKSPACE/aot-static-openssl" \
+                2>&1 | tee "$GITHUB_WORKSPACE/evidence/aot-static-openssl-build.log"
+            echo "--- retry with StaticOpenSslLinking + direct crypto archive ---"
             rm -rf artifacts/bin/aspnetcoretools artifacts/obj/aspnetcoretools \
               artifacts/bin/dotnet-dev-certs artifacts/obj/dotnet-dev-certs \
               artifacts/bin/dotnet-user-jwts artifacts/obj/dotnet-user-jwts \
               artifacts/bin/dotnet-user-secrets artifacts/obj/dotnet-user-secrets
             ./.dotnet/dotnet publish src/Tools/NativeAot/aspnetcoretools/aspnetcoretools.csproj \
-              "${common[@]}" -p:UseCommonLocateNativeCompilerTarget=false \
-              > "$GITHUB_WORKSPACE/evidence/tools-publish-ndk.log" 2>&1
+              "${common[@]}" \
+              -p:StaticOpenSslLinking=true \
+              -p:OhosAotStaticOpenSslDir="$GITHUB_WORKSPACE/aot-static-openssl" \
+              -p:StaticOpenSslCryptoArchive="$GITHUB_WORKSPACE/aot-static-openssl/libSystem.Security.Cryptography.Native.OpenSsl.a" \
+              > "$GITHUB_WORKSPACE/evidence/tools-publish-static-ssl.log" 2>&1
             rc=$?
-            echo "tools_publish_ndk_workaround_rc=$rc" | tee -a "$GITHUB_WORKSPACE/evidence/tools-result.txt"
+            echo "tools_publish_static_ssl_rc=$rc" | tee -a "$GITHUB_WORKSPACE/evidence/tools-result.txt"
             if [ "$rc" -ne 0 ]; then
-              tail -160 "$GITHUB_WORKSPACE/evidence/tools-publish-ndk.log"
+              tail -160 "$GITHUB_WORKSPACE/evidence/tools-publish-static-ssl.log"
               exit "$rc"
             fi
+          else
+            echo "tools_publish_static_ssl_rc=skipped_default_succeeded" | tee -a "$GITHUB_WORKSPACE/evidence/tools-result.txt"
           fi
           find artifacts/bin -path '*openharmony-arm64*' -type f -printf '%p %s\n' | sort | tee "$GITHUB_WORKSPACE/evidence/tools-outputs.txt"
           lib="$(find artifacts/bin/aspnetcoretools -type f -name 'libaspnetcoretools.so' | head -1)"
