@@ -1,0 +1,531 @@
+name: ohos-nativeaot-downstream-e2e
+
+# Temporary fork-only probe: consume the standard runtime feed artifact
+# (ohos-nativeaot-runtime-feed-allpacks, artifact 17277428662 from run
+# 50408930780) from downstream aspnetcore/sdk/maui checkouts.
+# Does not bump or modify upstream.
+
+on:
+  workflow_dispatch:
+    inputs:
+      aspnetcore_ref:
+        description: "aspnetcore-ohos ref"
+        required: true
+        default: "feature/openharmony"
+      sdk_ref:
+        description: "sdk-ohos ref"
+        required: true
+        default: "feature/openharmony"
+      maui_ref:
+        description: "maui-ohos ref"
+        required: true
+        default: "feature/openharmony"
+      feed_run_id:
+        description: "runtime-ohos workflow run that produced the feed artifact"
+        required: true
+        default: "50408930780"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  aspnetcore-e2e:
+    name: aspnetcore runtime pack + bundled tools AOT
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    container:
+      image: ghcr.io/springmin/dotnet-buildtools-prereqs:openharmony-6.0-openssl3.6.5@sha256:59ce05e400250f6072efb6cdff06b1cea39395a1ed10052ef0253a28484e43cb
+      options: --platform linux/amd64
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+    steps:
+      - name: Download runtime feed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ohos-nativeaot-runtime-feed-allpacks
+          run-id: ${{ inputs.feed_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: feed
+
+      - name: Show environment and feed
+        run: |
+          set -eu
+          uname -a
+          echo "OHOS_NDK_HOME=${OHOS_NDK_HOME:-unset}"
+          command -v clang clang++ cmake ninja dotnet git curl || true
+          clang --version | head -3 || true
+          ls -lh "$GITHUB_WORKSPACE/feed"
+          test -f "$GITHUB_WORKSPACE/feed/Microsoft.NETCore.App.Runtime.openharmony-arm64.12.0.0-dev.nupkg"
+
+      - name: Clone downstream checkouts
+        run: |
+          set -euo pipefail
+          git clone --depth 1 -b "${{ inputs.aspnetcore_ref }}" https://github.com/springmin/aspnetcore-ohos.git aspnetcore
+          git clone --depth 1 -b "${{ inputs.sdk_ref }}" https://github.com/springmin/sdk-ohos.git sdk
+          mkdir -p evidence
+
+      - name: Install pinned SDK (aspnetcore)
+        working-directory: aspnetcore
+        run: |
+          set -euo pipefail
+          bash ./eng/common/dotnet.sh --version
+          bash ./eng/common/dotnet.sh --info | head -30
+
+      - name: Inject OpenHarmony RID graph (aspnetcore)
+        run: |
+          set -euo pipefail
+          graph="$GITHUB_WORKSPACE/sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          test -f "$graph"
+          count=0
+          for f in "$GITHUB_WORKSPACE"/aspnetcore/.dotnet/sdk/*/PortableRuntimeIdentifierGraph.json \
+                   "$GITHUB_WORKSPACE"/aspnetcore/.dotnet/sdk/*/RuntimeIdentifierGraph.json; do
+            if [ -e "$f" ]; then cp -f "$graph" "$f"; echo "injected $f"; count=$((count+1)); fi
+          done
+          test "$count" -ge 1
+
+      - name: Dry-run aspnetcore OpenHarmony build
+        working-directory: aspnetcore
+        run: |
+          set -euo pipefail
+          ./eng/ohos/build-openharmony.sh \
+            --arch arm64 \
+            --runtime-version 12.0.0-dev \
+            --runtime-feed "$GITHUB_WORKSPACE/feed" \
+            --no-download \
+            --dotnet "$PWD/.dotnet/dotnet" \
+            --dry-run | tee "$GITHUB_WORKSPACE/evidence/aspnetcore-dryrun.log"
+
+      - name: Build aspnetcore shared framework
+        working-directory: aspnetcore
+        env:
+          NativeAotSupported: "true"
+        run: |
+          set -euo pipefail
+          ./eng/ohos/build-openharmony.sh \
+            --arch arm64 \
+            --runtime-version 12.0.0-dev \
+            --runtime-feed "$GITHUB_WORKSPACE/feed" \
+            --no-download \
+            --dotnet "$PWD/.dotnet/dotnet" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/aspnetcore-build.log"
+
+      - name: Stage aspnetcore runtime artifacts
+        if: success()
+        run: |
+          set -euo pipefail
+          ls -lh aspnetcore/artifacts/packages/Release/Shipping | tee "$GITHUB_WORKSPACE/evidence/aspnetcore-shipping.txt"
+          mkdir -p aspnetcore-pack
+          cp -f aspnetcore/artifacts/packages/Release/Shipping/Microsoft.AspNetCore.App.Runtime.openharmony-* aspnetcore-pack/ 2>/dev/null || true
+          cp -f aspnetcore/artifacts/packages/Release/Shipping/aspnetcore-runtime-*openharmony-*.tar.gz aspnetcore-pack/ 2>/dev/null || true
+          ls -lh aspnetcore-pack
+
+      - name: Prepare consumer harness for bundled tools AOT
+        run: |
+          set -euo pipefail
+          cat > "$GITHUB_WORKSPACE/ohos-e2e.targets" <<'EOF'
+          <Project>
+            <ItemGroup>
+              <KnownFrameworkReference Update="Microsoft.NETCore.App"
+                TargetingPackVersion="12.0.0-dev"
+                DefaultRuntimeFrameworkVersion="12.0.0-dev"
+                LatestRuntimeFrameworkVersion="12.0.0-dev"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownRuntimePack Update="Microsoft.NETCore.App"
+                LatestRuntimeFrameworkVersion="12.0.0-dev"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler"
+                ILCompilerPackVersion="12.0.0-dev"
+                ILCompilerRuntimePackNamePattern="Microsoft.NETCore.App.Runtime.NativeAOT.**RID**"
+                ILCompilerRuntimeIdentifiers="%(ILCompilerRuntimeIdentifiers);openharmony-arm64"
+                ILCompilerPortableRuntimeIdentifiers="%(ILCompilerPortableRuntimeIdentifiers);openharmony-arm64" />
+              <KnownAppHostPack Update="Microsoft.NETCore.App"
+                AppHostPackVersion="12.0.0-dev"
+                AppHostRuntimeIdentifiers="%(AppHostRuntimeIdentifiers);openharmony-arm64" />
+              <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks"
+                ILLinkPackVersion="12.0.0-dev" />
+            </ItemGroup>
+          </Project>
+          EOF
+          python3 - "$GITHUB_WORKSPACE/aspnetcore/Directory.Build.targets" "$GITHUB_WORKSPACE/ohos-e2e.targets" <<'PY'
+          import sys
+          path, imp = sys.argv[1], sys.argv[2]
+          text = open(path, encoding="utf-8-sig").read()
+          idx = text.rfind("</Project>")
+          assert idx != -1
+          if imp not in text:
+              text = text[:idx] + f'  <Import Project="{imp}" />\n' + text[idx:]
+              open(path, "w", encoding="utf-8").write(text)
+          print("appended harness import to", path)
+          PY
+
+      - name: Evaluate bundled tool AOT properties
+        working-directory: aspnetcore
+        run: |
+          set -euo pipefail
+          graph="$GITHUB_WORKSPACE/sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          ./.dotnet/dotnet msbuild src/Tools/NativeAot/aspnetcoretools/aspnetcoretools.csproj \
+            -nologo -v:m \
+            -p:NativeAotSupported=true \
+            -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev \
+            -p:RuntimeIdentifierGraphPath="$graph" \
+            -getProperty:NativeAotSupported,PublishAot,RuntimeIdentifiers,RuntimeIdentifier,NativeLib,TargetFramework,TargetRuntimeIdentifier,UseCommonLocateNativeCompilerTarget \
+            | tee "$GITHUB_WORKSPACE/evidence/aspnetcore-tool-props.json"
+
+      - name: Publish aspnetcore bundled tools (NativeAOT)
+        working-directory: aspnetcore
+        run: |
+          set -euo pipefail
+          graph="$GITHUB_WORKSPACE/sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          feed="$GITHUB_WORKSPACE/feed"
+          common=(
+            -c Release
+            -r openharmony-arm64
+            -p:NativeAotSupported=true
+            -p:TargetOS=openharmony
+            -p:RuntimeIdentifiers=openharmony-arm64
+            -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev
+            -p:RuntimeFrameworkVersion=12.0.0-dev
+            -p:RuntimeIdentifierGraphPath="$graph"
+            -p:RestoreAdditionalProjectSources="$feed"
+            -v:m
+          )
+          set +e
+          ./.dotnet/dotnet publish src/Tools/NativeAot/aspnetcoretools/aspnetcoretools.csproj \
+            "${common[@]}" > "$GITHUB_WORKSPACE/evidence/tools-publish-default.log" 2>&1
+          rc=$?
+          set -e
+          echo "tools_publish_default_rc=$rc" | tee "$GITHUB_WORKSPACE/evidence/tools-result.txt"
+          if [ "$rc" -ne 0 ]; then
+            echo "--- default publish tail ---"
+            tail -120 "$GITHUB_WORKSPACE/evidence/tools-publish-default.log"
+            echo "--- retry with OHOS NDK compiler locator disabled ---"
+            rm -rf artifacts/bin/aspnetcoretools artifacts/obj/aspnetcoretools \
+              artifacts/bin/dotnet-dev-certs artifacts/obj/dotnet-dev-certs \
+              artifacts/bin/dotnet-user-jwts artifacts/obj/dotnet-user-jwts \
+              artifacts/bin/dotnet-user-secrets artifacts/obj/dotnet-user-secrets
+            ./.dotnet/dotnet publish src/Tools/NativeAot/aspnetcoretools/aspnetcoretools.csproj \
+              "${common[@]}" -p:UseCommonLocateNativeCompilerTarget=false \
+              > "$GITHUB_WORKSPACE/evidence/tools-publish-ndk.log" 2>&1
+            rc=$?
+            echo "tools_publish_ndk_workaround_rc=$rc" | tee -a "$GITHUB_WORKSPACE/evidence/tools-result.txt"
+            if [ "$rc" -ne 0 ]; then
+              tail -160 "$GITHUB_WORKSPACE/evidence/tools-publish-ndk.log"
+              exit "$rc"
+            fi
+          fi
+          find artifacts/bin -path '*openharmony-arm64*' -type f -printf '%p %s\n' | sort | tee "$GITHUB_WORKSPACE/evidence/tools-outputs.txt"
+          lib="$(find artifacts/bin/aspnetcoretools -type f -name 'libaspnetcoretools.so' | head -1)"
+          [ -n "$lib" ] || { echo "libaspnetcoretools.so not found"; exit 1; }
+          ls -lh "$lib" | tee -a "$GITHUB_WORKSPACE/evidence/tools-outputs.txt"
+          python3 - "$lib" <<'PY' | tee -a "$GITHUB_WORKSPACE/evidence/tools-outputs.txt"
+          import struct, sys
+          data = open(sys.argv[1], "rb").read(20)
+          assert data.startswith(b"\x7fELF"), data[:4]
+          print("ELF machine", struct.unpack_from("<H", data, 18)[0])
+          PY
+          readelf -d "$lib" | grep -E 'NEEDED|SONAME' | tee -a "$GITHUB_WORKSPACE/evidence/tools-outputs.txt" || true
+
+      - name: NativeAOT test apps evaluation probe
+        if: success()
+        continue-on-error: true
+        working-directory: aspnetcore
+        run: |
+          set -euo pipefail
+          graph="$GITHUB_WORKSPACE/sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          ./.dotnet/dotnet msbuild src/Components/Testing/testassets/NativeAotTestApp/NativeAotTestApp.csproj \
+            -nologo -v:m \
+            -p:NativeAotSupported=true -p:E2ECompileTestHarness=true \
+            -p:MicrosoftNETCoreAppRefVersion=12.0.0-dev \
+            -p:RuntimeIdentifierGraphPath="$graph" \
+            -getProperty:NativeAotSupported,ExcludeFromBuild,PublishAot,SelfContained,TargetFramework,RuntimeIdentifier,RuntimeIdentifiers \
+            | tee "$GITHUB_WORKSPACE/evidence/nativeaot-testapp-props.json"
+
+      - name: Upload aspnetcore evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: downstream-e2e-aspnetcore
+          path: |
+            evidence/**
+            aspnetcore-pack/**
+          if-no-files-found: warn
+
+  sdk-e2e:
+    name: sdk dotnet-aot restore probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: ghcr.io/springmin/dotnet-buildtools-prereqs:openharmony-6.0-openssl3.6.5@sha256:59ce05e400250f6072efb6cdff06b1cea39395a1ed10052ef0253a28484e43cb
+      options: --platform linux/amd64
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+    steps:
+      - name: Download runtime feed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ohos-nativeaot-runtime-feed-allpacks
+          run-id: ${{ inputs.feed_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: feed
+
+      - name: Clone sdk-ohos
+        run: |
+          set -euo pipefail
+          git clone --depth 1 -b "${{ inputs.sdk_ref }}" https://github.com/springmin/sdk-ohos.git sdk
+          mkdir -p evidence
+          ls -lh feed
+
+      - name: Install pinned SDK (sdk-ohos)
+        working-directory: sdk
+        run: |
+          set -euo pipefail
+          bash ./eng/common/dotnet.sh --version
+          bash ./eng/common/dotnet.sh --info | head -30
+
+      - name: Inject OpenHarmony RID graph (sdk-ohos)
+        run: |
+          set -euo pipefail
+          graph="$PWD/sdk/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          found=0
+          for f in "$PWD"/sdk/.dotnet/sdk/*/PortableRuntimeIdentifierGraph.json \
+                   "$PWD"/sdk/.dotnet/sdk/*/RuntimeIdentifierGraph.json; do
+            if [ -e "$f" ]; then cp -f "$graph" "$f"; echo "injected $f"; found=1; fi
+          done
+          test "$found" -eq 1
+
+      - name: Evaluate dotnet-aot / layout gate properties
+        working-directory: sdk
+        run: |
+          set -euo pipefail
+          graph="$PWD/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          if grep -q 'NativeAotSupported=false' eng/ohos-install/build/build-ohos-all.sh; then
+            echo "build-ohos-all.sh still has NativeAotSupported=false"
+            exit 1
+          fi
+          ./.dotnet/dotnet msbuild src/Cli/dotnet-aot/dotnet-aot.csproj \
+            -nologo -v:m \
+            -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 \
+            -p:NativeAotSupported=true \
+            -p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev \
+            -p:RuntimeIdentifierGraphPath="$graph" \
+            -getProperty:TargetFramework,NativeAotSupported,PublishAot,RuntimeIdentifier,TargetRid,TargetOS,HostOS,NativeLib | tee "$GITHUB_WORKSPACE/evidence/sdk-dotnet-aot-props.json"
+          ./.dotnet/dotnet msbuild src/Layout/redist/redist.csproj \
+            -nologo -v:m \
+            -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:NativeAotSupported=true \
+            -p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev \
+            -getProperty:_DotnetAotTargetOSSupported,_DotnetAotIsSameOSBuild,_DotnetAotIsNativeBuild,_DotnetAotIsCrossBuild,_ShouldPublishDotnetAot,HostOS,TargetOS,OSName,TargetRid,TargetArchitecture,BuildArchitecture \
+            | tee "$GITHUB_WORKSPACE/evidence/sdk-layout-props.json"
+
+      - name: Restore dotnet-aot without harness (stock bootstrap SDK)
+        working-directory: sdk
+        run: |
+          set -euo pipefail
+          graph="$PWD/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          set +e
+          ./.dotnet/dotnet restore src/Cli/dotnet-aot/dotnet-aot.csproj \
+            -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 \
+            -p:NativeAotSupported=true \
+            -p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev \
+            -p:RuntimeIdentifierGraphPath="$graph" \
+            -p:RestoreAdditionalProjectSources="$GITHUB_WORKSPACE/feed" \
+            -v:m > "$GITHUB_WORKSPACE/evidence/sdk-dotnet-aot-restore-noharness.log" 2>&1
+          rc=$?
+          set -e
+          echo "restore_without_harness_rc=$rc" | tee "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt"
+          tail -60 "$GITHUB_WORKSPACE/evidence/sdk-dotnet-aot-restore-noharness.log" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt"
+
+      - name: Restore dotnet-aot with Known* harness (SDK 12 fork known packs)
+        working-directory: sdk
+        run: |
+          set -euo pipefail
+          graph="$PWD/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          cat > "$GITHUB_WORKSPACE/ohos-e2e.targets" <<'EOF'
+          <Project>
+            <ItemGroup>
+              <KnownFrameworkReference Update="Microsoft.NETCore.App"
+                TargetingPackVersion="12.0.0-dev"
+                DefaultRuntimeFrameworkVersion="12.0.0-dev"
+                LatestRuntimeFrameworkVersion="12.0.0-dev"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownRuntimePack Update="Microsoft.NETCore.App"
+                LatestRuntimeFrameworkVersion="12.0.0-dev"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler"
+                ILCompilerPackVersion="12.0.0-dev"
+                ILCompilerRuntimePackNamePattern="Microsoft.NETCore.App.Runtime.NativeAOT.**RID**"
+                ILCompilerRuntimeIdentifiers="%(ILCompilerRuntimeIdentifiers);openharmony-arm64"
+                ILCompilerPortableRuntimeIdentifiers="%(ILCompilerPortableRuntimeIdentifiers);openharmony-arm64" />
+              <KnownAppHostPack Update="Microsoft.NETCore.App"
+                AppHostPackVersion="12.0.0-dev"
+                AppHostRuntimeIdentifiers="%(AppHostRuntimeIdentifiers);openharmony-arm64" />
+              <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks"
+                ILLinkPackVersion="12.0.0-dev" />
+            </ItemGroup>
+          </Project>
+          EOF
+          python3 - "$PWD/Directory.Build.targets" "$GITHUB_WORKSPACE/ohos-e2e.targets" <<'PY'
+          import sys
+          path, imp = sys.argv[1], sys.argv[2]
+          text = open(path, encoding="utf-8-sig").read()
+          idx = text.rfind("</Project>")
+          assert idx != -1
+          if imp not in text:
+              text = text[:idx] + f'  <Import Project="{imp}" />\n' + text[idx:]
+              open(path, "w", encoding="utf-8").write(text)
+          print("appended harness import to", path)
+          PY
+          rm -rf artifacts/obj/dotnet-aot artifacts/obj/Cli/dotnet-aot src/Cli/dotnet-aot/obj
+          ./.dotnet/dotnet restore src/Cli/dotnet-aot/dotnet-aot.csproj \
+            -p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 \
+            -p:NativeAotSupported=true \
+            -p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev \
+            -p:RuntimeIdentifierGraphPath="$graph" \
+            -p:RestoreAdditionalProjectSources="$GITHUB_WORKSPACE/feed" \
+            -p:RestoreForce=true \
+            -v:m > "$GITHUB_WORKSPACE/evidence/sdk-dotnet-aot-restore-harness.log" 2>&1
+          echo "restore_with_harness_rc=0" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt"
+          assets="$(find artifacts/obj -name project.assets.json | head -1 || true)"
+          echo "assets=$assets" | tee -a "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt"
+          if [ -n "$assets" ]; then
+            grep -oiE 'runtime\.openharmony-arm64\.microsoft\.dotnet\.ilcompiler/[^"]*|microsoft\.netcore\.app\.runtime\.nativeaot\.openharmony-arm64/[^"]*' "$assets" | sort -u | tee -a "$GITHUB_WORKSPACE/evidence/sdk-restore-result.txt" || true
+          fi
+
+      - name: Upload sdk evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: downstream-e2e-sdk
+          path: evidence/**
+          if-no-files-found: warn
+
+  maui-e2e:
+    name: maui HostApp NativeAOT gate evaluation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: ghcr.io/springmin/dotnet-buildtools-prereqs:openharmony-6.0-openssl3.6.5@sha256:59ce05e400250f6072efb6cdff06b1cea39395a1ed10052ef0253a28484e43cb
+      options: --platform linux/amd64
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+    steps:
+      - name: Download runtime feed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ohos-nativeaot-runtime-feed-allpacks
+          run-id: ${{ inputs.feed_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: feed
+
+      - name: Clone maui-ohos
+        run: |
+          set -euo pipefail
+          git clone --depth 1 -b "${{ inputs.maui_ref }}" https://github.com/springmin/maui-ohos.git maui
+          mkdir -p evidence
+          ls -lh feed
+
+      - name: Fetch OpenHarmony RID graph
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/ridgraph"
+          curl -fsSL -o "$GITHUB_WORKSPACE/ridgraph/PortableRuntimeIdentifierGraph.json" \
+            "https://raw.githubusercontent.com/springmin/sdk-ohos/${{ inputs.sdk_ref }}/eng/PortableRuntimeIdentifierGraph.openharmony.json"
+          test -s "$GITHUB_WORKSPACE/ridgraph/PortableRuntimeIdentifierGraph.json"
+
+      - name: Install pinned SDK (maui-ohos)
+        working-directory: maui
+        run: |
+          set -euo pipefail
+          bash ./eng/common/dotnet.sh --version
+          bash ./eng/common/dotnet.sh --info | head -30
+          ./.dotnet/dotnet workload list || true
+
+      - name: Evaluate HostApp NativeAOT properties
+        working-directory: maui
+        run: |
+          set -euo pipefail
+          set +e
+          ./.dotnet/dotnet msbuild src/Controls/tests/TestCases.HostApp/Controls.TestCases.HostApp.csproj \
+            -nologo -v:m \
+            -p:NativeAotSupported=true -p:_UseNativeAot=true \
+            -p:IncludeOpenHarmonyTargetFrameworks=true -p:OpenHarmonyTargetFrameworkVersion=20.0 \
+            -getProperty:NativeAotSupported,_UseNativeAot,PublishAot,TargetFrameworks,IncludeOpenHarmonyTargetFrameworks \
+            > "$GITHUB_WORKSPACE/evidence/maui-hostapp-props.log" 2>&1
+          rc=$?
+          echo "hostapp_props_rc=$rc" | tee "$GITHUB_WORKSPACE/evidence/maui-result.txt"
+          cat "$GITHUB_WORKSPACE/evidence/maui-hostapp-props.log" | tee -a "$GITHUB_WORKSPACE/evidence/maui-result.txt"
+          set -e
+
+      - name: Attempt HostApp restore with runtime feed
+        working-directory: maui
+        run: |
+          set -euo pipefail
+          graph_dir="$GITHUB_WORKSPACE/ridgraph"
+          mkdir -p "$graph_dir"
+          cat > "$GITHUB_WORKSPACE/ohos-e2e.targets" <<'EOF'
+          <Project>
+            <ItemGroup>
+              <KnownFrameworkReference Update="Microsoft.NETCore.App"
+                TargetingPackVersion="12.0.0-dev"
+                DefaultRuntimeFrameworkVersion="12.0.0-dev"
+                LatestRuntimeFrameworkVersion="12.0.0-dev"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownRuntimePack Update="Microsoft.NETCore.App"
+                LatestRuntimeFrameworkVersion="12.0.0-dev"
+                RuntimePackRuntimeIdentifiers="%(RuntimePackRuntimeIdentifiers);openharmony-arm64" />
+              <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler"
+                ILCompilerPackVersion="12.0.0-dev"
+                ILCompilerRuntimePackNamePattern="Microsoft.NETCore.App.Runtime.NativeAOT.**RID**"
+                ILCompilerRuntimeIdentifiers="%(ILCompilerRuntimeIdentifiers);openharmony-arm64"
+                ILCompilerPortableRuntimeIdentifiers="%(ILCompilerPortableRuntimeIdentifiers);openharmony-arm64" />
+              <KnownAppHostPack Update="Microsoft.NETCore.App"
+                AppHostPackVersion="12.0.0-dev"
+                AppHostRuntimeIdentifiers="%(AppHostRuntimeIdentifiers);openharmony-arm64" />
+              <KnownILLinkPack Update="Microsoft.NET.ILLink.Tasks"
+                ILLinkPackVersion="12.0.0-dev" />
+            </ItemGroup>
+          </Project>
+          EOF
+          python3 - "$PWD/Directory.Build.targets" "$GITHUB_WORKSPACE/ohos-e2e.targets" <<'PY'
+          import sys, os
+          path, imp = sys.argv[1], sys.argv[2]
+          if os.path.exists(path):
+              text = open(path, encoding="utf-8-sig").read()
+              idx = text.rfind("</Project>")
+              assert idx != -1
+              if imp not in text:
+                  text = text[:idx] + f'  <Import Project="{imp}" />\n' + text[idx:]
+                  open(path, "w", encoding="utf-8").write(text)
+          else:
+              open(path, "w", encoding="utf-8").write(f'<Project><Import Project="{imp}" /></Project>\n')
+          print("harness attached to", path)
+          PY
+          set +e
+          timeout 600 ./.dotnet/dotnet restore src/Controls/tests/TestCases.HostApp/Controls.TestCases.HostApp.csproj \
+            -p:NativeAotSupported=true -p:_UseNativeAot=true \
+            -p:IncludeOpenHarmonyTargetFrameworks=true -p:OpenHarmonyTargetFrameworkVersion=20.0 \
+            -p:RuntimeFrameworkVersion=12.0.0-dev \
+            -p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev \
+            -p:RestoreAdditionalProjectSources="$GITHUB_WORKSPACE/feed" \
+            -p:RuntimeIdentifierGraphPath="$GITHUB_WORKSPACE/ridgraph/PortableRuntimeIdentifierGraph.json" \
+            -v:m > "$GITHUB_WORKSPACE/evidence/maui-hostapp-restore.log" 2>&1
+          rc=$?
+          echo "hostapp_restore_rc=$rc" | tee -a "$GITHUB_WORKSPACE/evidence/maui-result.txt"
+          tail -100 "$GITHUB_WORKSPACE/evidence/maui-hostapp-restore.log" | tee -a "$GITHUB_WORKSPACE/evidence/maui-result.txt" || true
+          set -e
+
+      - name: Upload maui evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: downstream-e2e-maui
+          path: evidence/**
+          if-no-files-found: warn
