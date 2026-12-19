@@ -681,8 +681,11 @@ jobs:
             -p:RestoreAdditionalProjectSources=https://api.nuget.org/v3/index.json
             -v:m
           )
+          # Repo restore generates artifacts/bin/GenerateFiles/Directory.Build.props
+          # and the Arcade restore graph needed by direct dotnet build.
+          ./restore.sh /p:UseMonoRuntime=false 2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-restore.log"
           ./.dotnet/dotnet restore src/Components/Testing/test/Microsoft.AspNetCore.Components.Testing.Tests.csproj \
-            "${common[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-restore.log"
+            "${common[@]}" 2>&1 | tee -a "$GITHUB_WORKSPACE/evidence/testing-restore.log"
           ./.dotnet/dotnet build src/Components/Testing/test/Microsoft.AspNetCore.Components.Testing.Tests.csproj \
             -c Release --no-restore "${common[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-build.log"
           dll="$(find artifacts/bin/Microsoft.AspNetCore.Components.Testing.Tests -name 'Microsoft.AspNetCore.Components.Testing.Tests.dll' -path '*/Release/*' | head -1)"
