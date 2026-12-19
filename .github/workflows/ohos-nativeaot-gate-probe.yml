@@ -338,17 +338,17 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/nativeaot-testapp-publish"
           cp -a "$pub"/. "$GITHUB_WORKSPACE/nativeaot-testapp-publish/"
           python3 - "$pub" <<'PY' | tee "$GITHUB_WORKSPACE/evidence/nativeaot-testapp-elf.txt"
-import glob, os, struct, subprocess, sys
-pub = sys.argv[1]
-for f in sorted(glob.glob(os.path.join(pub, '*'))):
-    if not os.path.isfile(f):
-        continue
-    data = open(f, 'rb').read(20)
-    if data.startswith(b'\x7fELF'):
-        print('ELF', os.path.basename(f), 'machine', struct.unpack_from('<H', data, 18)[0], 'size', os.path.getsize(f))
-        out = subprocess.run(['readelf', '-d', f], capture_output=True, text=True).stdout
-        print('NEEDED', os.path.basename(f), '; '.join(l.strip() for l in out.splitlines() if 'NEEDED' in l or 'SONAME' in l))
-PY
+          import glob, os, struct, subprocess, sys
+          pub = sys.argv[1]
+          for f in sorted(glob.glob(os.path.join(pub, '*'))):
+              if not os.path.isfile(f):
+                  continue
+              data = open(f, 'rb').read(20)
+              if data.startswith(b'\x7fELF'):
+                  print('ELF', os.path.basename(f), 'machine', struct.unpack_from('<H', data, 18)[0], 'size', os.path.getsize(f))
+                  out = subprocess.run(['readelf', '-d', f], capture_output=True, text=True).stdout
+                  print('NEEDED', os.path.basename(f), '; '.join(l.strip() for l in out.splitlines() if 'NEEDED' in l or 'SONAME' in l))
+          PY
 
       - name: Upload aspnetcore evidence
         if: always()
@@ -798,20 +798,20 @@ PY
           grep -E '(^|/)icu/' "$GITHUB_WORKSPACE/evidence/sdk-tar-list.txt" | head -20 | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt" || true
           (cd evidence && sha256sum "$(basename "$tb")") | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
           python3 - "$tb" <<'PY' | tee -a "$GITHUB_WORKSPACE/evidence/sdk-inspect.txt"
-import sys, tarfile
-tb = sys.argv[1]
-count = 0
-shim = None
-with tarfile.open(tb, 'r:gz') as t:
-    for m in t.getmembers():
-        count += 1
-        if m.isfile() and m.name.endswith('libSystem.Security.Cryptography.Native.OpenSsl.so'):
+          import sys, tarfile
+          tb = sys.argv[1]
+          count = 0
+          shim = None
+          with tarfile.open(tb, 'r:gz') as t:
+              for m in t.getmembers():
+                  count += 1
+                  if m.isfile() and m.name.endswith('libSystem.Security.Cryptography.Native.OpenSsl.so'):
             shim = t.extractfile(m).read()
-assert shim is not None, 'SDK tarball has no crypto shim'
-assert b'OpenSSL 3.5.10' in shim, 'SDK crypto shim is not OpenSSL 3.5.10 LTS'
-print('entries', count)
-print('crypto shim OpenSSL 3.5.10 OK', len(shim))
-PY
+          assert shim is not None, 'SDK tarball has no crypto shim'
+          assert b'OpenSSL 3.5.10' in shim, 'SDK crypto shim is not OpenSSL 3.5.10 LTS'
+          print('entries', count)
+          print('crypto shim OpenSSL 3.5.10 OK', len(shim))
+          PY
           cp -f work/standard-input-files.txt work/runtime-feed.SHA256SUMS "$GITHUB_WORKSPACE/evidence/" 2>/dev/null || true
 
       - name: Upload standard full-build evidence
