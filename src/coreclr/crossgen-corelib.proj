@@ -11,17 +11,18 @@
                       Targets="Build"
                       AdditionalProperties="$(ClrRuntimeBuildSubsets);$(TargetCxxLibraryProperties)"
                       Condition="'$(ClrRuntimeBuildSubsets)' != ''" />
-    <ProjectReference Include="$(CoreClrProjectRoot)/tools/aot/crossgen2/crossgen2_inbuild.csproj" OutputItemType="Crossgen2Files" />
+    <ProjectReference Include="$(CoreClrProjectRoot)/tools/aot/crossgen2/crossgen2_inbuild.csproj"
+                      GlobalPropertiesToRemove="$(BuildMachineProjectPropertiesToRemove)"
+                      OutputItemType="Crossgen2Files" />
     <ProjectReference Include="$(CoreClrProjectRoot)merge-mibc.proj"
-                      GlobalPropertiesToRemove="LibrariesRuntimeFlavor;RuntimeFlavor;RuntimeIdentifier;TargetFramework"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;TargetFramework"
                       OutputItemType="MergedMibcFile"
                       ReferenceOutputAssembly="false"
                       SetConfiguration="Configuration=$(CoreCLRConfiguration)"
                       SkipGetTargetFrameworkProperties="true"
                       Targets="Build;GetMibcFile" />
     <ProjectReference Include="$([MSBuild]::NormalizePath('$(CoreClrProjectRoot)', 'System.Private.CoreLib', 'System.Private.CoreLib.csproj'))" OutputItemType="CoreLib" />
-    <ProjectReference Include="$([MSBuild]::NormalizePath('$(RepoRoot)', 'src', 'tasks', 'Crossgen2Tasks', 'Crossgen2Tasks.csproj'))"
-                      SetConfiguration="Configuration=$(TasksConfiguration)" />
+    <ProjectReference Include="$([MSBuild]::NormalizePath('$(RepoRoot)', 'src', 'tasks', 'Crossgen2Tasks', 'Crossgen2Tasks.csproj'))" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(IsGraphBuild)' == 'true'">
@@ -49,6 +50,8 @@
     <!-- OpenHarmony CoreLib stays IL-only in the runtime build; the R2R image is produced
          by the SDK build. -->
     <PublishReadyToRun Condition="'$(TargetsOpenHarmony)' == 'true'">false</PublishReadyToRun>
+    <!-- wasm64 runs on the interpreter until ReadyToRun support is added. -->
+    <PublishReadyToRun Condition="'$(TargetsWasm64)' == 'true'">false</PublishReadyToRun>
 
     <!-- crossgen2 only knows base OS names; OpenHarmony R2R images are Linux ELF, so use the
          linux token for the crossgen2 target OS (same mapping as the NativeAOT SingleEntry
