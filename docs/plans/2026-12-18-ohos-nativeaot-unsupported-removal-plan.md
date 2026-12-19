@@ -467,3 +467,51 @@
 2. 生成并 pin 12.0 专属静态 OpenSSL 3.5.10 LTS + PIC direct archive（禁用 `no-shared`，保持静态默认），以及 12.0 workload ICU 资产 release 引用。
 3. 修正 MAUI net12 编译兼容项（memory safety/feature flag、正式 OpenHarmony Maps/BlazorWebView/PlatformImage 支持或裁剪）并跑可运行 HostApp HAP AOT/IL gate；跑 `sdk-ohos` 完整 restore 验证。
 4. 最后按用户确认处理 Arcade unsupported 条目删除/全仓同步。
+
+---
+
+## 4.5 12.0 workload 收口、HostApp 根化 AOT/HAP、静态 OpenSSL 资产与 `sdk.slnx` restore（2026-12-19 晚）
+
+### ohos-workload 1.0.18 / Sdk pack 1.0.7（fork 探针）
+
+- 在 `ohos-workload` fork 分支 `feature/openharmony-12`（远端 `a42a3d9e55002cfcacef45802939df273b1cb0a7`）收口 12.0.100 workload：
+  - manifest 版本 `1.0.18`，`Microsoft.OpenHarmony.Sdk` `1.0.7`（Ref/Runtime 仍 `1.0.2`，runtime/aspnetcore `12.0.0-dev`，Templates `1.0.4`）。
+  - Sdk 1.0.7 新增/修正：`OpenHarmony.NativeAot.targets` 的 `_OpenHarmonyApplyNativeAotRuntimePackLabel` 将 `FrameworkReference Update="Microsoft.NETCore.App" RuntimePackLabels="NativeAOT"` 限定到 `Microsoft.NETCore.App` 本身。1.0.6 无条件 Update 会把 `NativeAOT` 标签泄漏到 `Microsoft.OpenHarmony`，导致 AOT HostApp/HAP publish 解析不到平台 runtime pack；`selftest-nativeaot-wiring.sh` 增加回归断言（43 checks）。
+  - 四个 TestHost 工程（`TestHost`/`TestHost.Device`/`Testing.Protocol`/`Testing.Xunit.V3`）按 `OpenHarmonyTargetFramework` 选择 TFM；`scripts/prepare-packs.sh` 对 `TFM=net12.0` 构建 net12 TestHost 并放入 `packs/Microsoft.OpenHarmony.Sdk/1.0.7/tools/testing/`（runtimeconfig `tfm=net12.0`、framework `12.0.0-dev`，真机 `--help` 可运行）；`prepare-packs.sh` 还同步了 1.0.6/1.0.7 的 RID graph，并补入 12.0.100 AspNetCore runtime-pack 元数据。
+  - 新增离线 `scripts/selftest-12-workload.sh`（31/31 checks，覆盖 manifest/net12 layout/Sdk targets/TestHost/构建 plumbing）；`scripts/selftest-icu-assets.sh` 支持 `SDK_BAND=12.0.100`（11/12 各 7/7）；`scripts/lint-packs.sh`（111 文件/18 pack）通过；selftest workflow 增加 12.0 band 与 12.0 ICU step。
+  - fork prerelease r3 `springmin/ohos-workload@ci-openharmony-workload-12-r3` 发布 `openharmony-workload-1.0.18.tar.gz`（54,860,282 B，SHA-256 `178495df7f208113a110441e98d943ff86364919a3c47ba5dc509f59039b07f6`）、`SHA256SUMS` 和 `ohos-aot-static-openssl-12.0.0-3.5.10-pic.tar.gz`（4,010,732 B，SHA-256 `c9cc0bcded3a06dab0570a4561b05dc51c370a1f333b17ebf417850c25d2dd83`）。旧 r2 tag 保留 1.0.17/1.0.6，r1 保留 1.0.16。
+  - 最小 12 SDK 已安装 1.0.18（卸载 1.0.6，`dotnet workload list` 显示 `openharmony 1.0.18/12.0.100`）；`net12.0-openharmony` 控制台项目 restore/build 0 warning/0 error。
+
+### 12.0 静态 OpenSSL 3.5.10 LTS + PIC 资产
+
+- 从固定源码 `openssl-3.5.10.tar.gz`（SHA-256 `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03`）用 `scripts/build-ohos-openssl-static.sh` 重建 OHOS aarch64 `shared no-tests -fPIC`（定义 `OPENSSL_PIC`，不使用 `no-shared`），再以 12.0 runtime source 的 `scripts/build-ohos-aot-static-openssl.sh` 生成 direct archive；脚本 `OUT_CONFIG` 由 `net11.0-...` 修正为 `net12.0-openharmony-aotstatic-arm64`。
+- 资产目录 `ohos-aot-static-openssl-12.0.0-3.5.10-pic`：direct archive SHA-256 `a9d2370bf9027d51b31f6cbbedd58833ec4a8f05a08eabf59ed0712a3d5ec37b`（无 `opensslshim.c.o`，395 个未定义 OpenSSL 符号全部由静态 libcrypto/libssl 解析），`libssl.a` `b9e7c2adaf228dfd7df6c965c87d095f5d3310f9bd1c6a9a77a2cb12b34d2538`，`libcrypto.a` `2ca8e0748005746485d2598d37a2fa93fe26d0ad6af8eaf1f145ff749bded3a6`；含 `OpenSSL-LICENSE.txt`、`build-info.txt`、`SHA256SUMS`。
+- 独立 rooted crypto NativeAOT 探针（`SHA256.HashData` 通过 `[UnmanagedCallersOnly(EntryPoint = "crypto_probe_sha256")]` 导出）用最终资产发布成功：`libcrypto-aot-final.so` 6,097,248 B，SHA-256 `d8e89cc4053a6594633897e4f4b895b44d214b631f6bb0c84ec09110141f1877`，AArch64 ELF shared object，导出 `crypto_probe_sha256@@V1.0`，`.codesign` 存在，`NEEDED` 仅 `libc.so`，`llvm-nm -D -u` 无 OpenSSL 未解析符号。
+- 保持 11.x/12.x 静态 OpenSSL 默认策略，不切换动态 app-local；11.0.1/3.5.10-PIC 资产仍保留。ICU 保持 API 11-22 -> 72.1、API 23+ -> 74.2，资产 manifest 由 `sync-icu-assets.sh` 校验。
+
+### maui-ohos HostApp 根化 NativeAOT 与 HAP 打包 gate
+
+- fork 分支 `springmin/maui-ohos@ci/hostapp-12-aot-probe` 远端 commit `239b766cbe524791423e142dace828d5e62df277`（本地 `e89fb2ecdccba24f945c54e4eaaf0db0480c9388`）在探针改动上新增：
+  - `MauiProgram.CreateMauiApp` 在 `OPENHARMONY` 下调用 `appBuilder.UseOpenHarmony()`；
+  - `Controls.TestCases.HostApp.csproj` 为 `-openharmony` AOT publish 定义 `OPENHARMONY_AOT`；
+  - `OpenHarmonyAotEntry.cs` 导出 `[UnmanagedCallersOnly(EntryPoint = "openharmony_app_main")]`，构建 `MauiApp` 并调用 `OpenHarmonyMauiAppHost.Run`（与 JIT 路由相同）。
+- 根化 NativeAOT publish（`-f net12.0-openharmony -r openharmony-arm64`，`OpenHarmonyStaticOpenSsl=true`，12.0 静态资产）：产出 `libControls.TestCases.HostApp.so` 34 MB（AArch64 ELF shared object，导出 `openharmony_app_main@@V1.0`，`NEEDED` 仅 `libc.so`，`.codesign` 存在），ILC 告警仅 1 条 `IL2037`，`IL2026`/`IL3050`/`IL3051` 为 0；证明根化 AOT 不再是最小共享库表面。
+- HAP 打包（`OpenHarmonyHapPackage=true -p:OpenHarmonyRuntimeMode=aot -p:OpenHarmonyUIPage=pages/Index -p:OpenHarmonySdkRoot=$OHOS_SDK_ROOT -p:OpenHarmonyHapSigning=false -p:OpenHarmonyBundleName=mauidemo.dotnet.springmin.com`）：
+  - 使用 12.0 静态资产 + workload 1.0.18/Sdk 1.0.7 的最终 unsigned HAP 为 `Controls.TestCases.HostApp-unsigned.hap`（83,790,724 B，SHA-256 `692862d4c2cab611e6a7f61f18f21f85588b77373c209a56ffc33483e7d55e9f`）；`HAP stage validation OK (27 libs files, mode=aot, payloadInLibs=True, icu=True)`，无 CoreCLR/hostfxr；`libs/arm64-v8a/` 含 35,019,120 B 应用 `.so`、host、`libc++_shared.so`、ICU 72.1 两个库、`runtime-mode.txt=aot`、`.dotnet-payload.json`；`dotnet.zip` 20 entries 且排除 app `.so`；`ets/modules.abc` 为 647,256 B UI shell（`loadContent`/`XComponent`），`main_pages.json` 为 `pages/Index`，`app.json` 指向 `Controls.TestCases.HostApp.dll`。此 HAP 为 API 20 band（`min/target=60000020`）且未安装；`mauidemo.dotnet.springmin.com` 只是为匹配预编译 ArkTS shell 的探针 bundle 名。用 SDK debug profile（UDID 绑定）本地签名后的副本经 `hap-sign-tool verify-app` 校验成功（84,380,431 B，SHA-256 `c0aaabecf61f51edc2ab8f6efcadbd1ac761903b13a7f250febb89898db8da33`），未安装到设备。
+  - 先前用 1.0.17/Sdk 1.0.6 + 11.0.1 静态资产的 HAP 也已验证同一打包阶段（80 MB，SHA-256 `90903432...`）。
+
+### sdk-ohos 完整 restore 验证
+
+- 首次 `dotnet restore sdk.slnx`（minimal 12 SDK + 已安装 workload 1.0.18；`-p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 -p:NativeAotSupported=true -p:RestoreAdditionalProjectSources=/tmp/opencode/sdk12-feed`）失败：net10.0 工具项目（`Microsoft.DotNet.ApiCompat.Tool`/`ApiDiff.Tool`/`GenAPI.Tool`）报 `NETSDK1084: There is no application host available for the specified RuntimeIdentifier 'openharmony-arm64'`。原因是 minimal SDK 的 `KnownAppHostPack` net10.0 条目未含 OpenHarmony RID（net12/net11 已含），这些工具在 OHOS host 上请求 apphost。
+- 结果：**通过**（rc=0，196/196 工程，0 error/0 warning，35s）。最终在设备端 HarmonyOS/API 26 host 上用 minimal 12 SDK + workload 1.0.18/Sdk pack 1.0.7 执行，属性为 `-p:TargetOS=openharmony -p:TargetArchitecture=arm64 -p:TargetRid=openharmony-arm64 -p:NativeAotSupported=true -p:UseAppHost=false -p:MicrosoftNETCoreAppRuntimePackageVersion=12.0.0-dev -p:MicrosoftNETCoreAppHostPackageVersion=12.0.0-dev -p:MicrosoftAspNetCoreAppRuntimePackageVersion=12.0.0-dev -p:RestoreUseStaticGraphEvaluation=false -p:RestoreDisableParallel=false -p:NuGetAudit=false`，`--source` 使用本地 folder feed（公开/Azure feeds 包经 curl 预取，另含由 minimal SDK 已安装 packs 派生的 ref/runtime/template probe 包及 Windows runtime pack/`aspnetcoretools` restore-only stubs）；`dotnet-aot` 的 `project.assets.json` 解析到 `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler` 与 NativeAOT runtime pack `12.0.0-dev`。不加 `12.0.0-dev` 版本覆盖时仓库默认图要求 `12.0.0-alpha.1.26564.101` runtime/host/ILCompiler 包，而 minimal SDK 已装 runtime/host packs 为 `12.0.0-dev`，因此用上述属性对齐；`-p:UseAppHost=false` 仅为 minimal SDK net10 apphost 条目的 restore-only 环境绕过，不作为产品修复。
+- 说明：stock bootstrap SDK 仍需 harness 更新 `Known*` 才能 restore `dotnet-aot`（此前单项目探针 `NETSDK1203`）；fork minimal SDK 已验证有 OpenHarmony Known* 列表。`sdk-ohos` 完整构建仍以 linux-x64 CI 为主机，OHOS-host restore 的 net10 apphost 限制作为环境注意事项记录（未改上游/产品代码）。
+
+### 容器 API 20/23/26 验证（采纳 sibling session）
+
+- 详见 `2026-12-19-ohos-dockerharmony-api-matrix.md` 与 `qemu-alpine-podman/matrix/RESULTS.md`：QEMU TCG + Podman `ghcr.io/hqzing/dockerharmony:{6.0,6.1,7.0}`（arm64）验证 API 20/23/26 userland、native ICU loader direct/preload、CLI full globalization（72.1 cultures=819 / 74.2 cultures=860）、API 23 MSBuild band 边界；补上 `sdk-ohos` 12.0 workload ICU 资产与 loader 证据的一部分，并同步到 `2026-12-17-ohos-target-icu-e2e.md` 与 ledger。物理 API 20 设备仍无法由容器替代（API 20-target HAP 在 API 26 设备被拒 `code:9568297`）。
+
+### 结论与剩余项
+
+- 12.0 workload（含 net12 受管 packs、net12 TestHost、修复后的 NativeAOT label、12.0 静态 OpenSSL 资产）与根化 HostApp AOT/HAP gate 已收口；`sdk-ohos` restore 验证结论见上；API 20/23/26 容器验证已采纳。
+- 尚未执行（仅保留为后续/需确认项）：**Arcade unsupported gate 条目删除（等待用户明确确认）**、`sdk-ohos`/aspnetcore/maui 正式分支的完整迁移 CI 与上游 PR、物理 API 20 HAP/ArkUI 矩阵、MAUI 正式内存安全/`extern`/Resizetizer 修复与可安装 HostApp HAP 真机运行。未新开上游 PR、未重定基/合并上游 PR、未创建 `-ohos` tag。
+

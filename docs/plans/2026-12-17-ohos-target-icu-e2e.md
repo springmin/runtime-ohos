@@ -54,6 +54,17 @@ PROBE ok
   device`. A physical API 20 device remains required to repeat the full OS/API 20 run; the
   ICU 72.1 runtime band itself was validated on API 26 via the override above.
 
+## Container userland validation (API 20/23/26, 2026-12-19)
+
+A sibling QEMU TCG + Podman run using `ghcr.io/hqzing/dockerharmony:{6.0,6.1,7.0}` closed the
+API 20/23/26 userland/loader part of the gap: native ICU loader direct/preload and self-contained
+CLI probes returned `LoadICU=1` / `cultures=819` for API 20 + ICU 72.1 and `cultures=860` for
+API 23/26 + ICU 74.2; MSBuild evaluation confirmed the API 23 band boundary (20-22 -> ICU 72.1 /
+platform 20.0, 23+ -> ICU 74.2 / platform 26.0). Raw evidence:
+`qemu-alpine-podman/matrix/RESULTS.md`; summary and limitations:
+`2026-12-19-ohos-dockerharmony-api-matrix.md`. The container does not provide ArkUI/Ability or
+HAP install, so the physical API 20 device remains required for the full HAP matrix.
+
 ## Known observations / follow-ups
 
 - `TimeZoneInfo.FindSystemTimeZoneById("Asia/Shanghai")` returns
