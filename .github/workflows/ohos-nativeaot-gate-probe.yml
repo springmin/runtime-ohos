@@ -693,7 +693,6 @@ jobs:
             -p:IncludeComponentsWebAssets=false
             -p:BuildNodeJS=false
             -p:NativeAotSupported=true
-            -p:DisablePackageAssetsCache=true
             -p:RestoreAdditionalProjectSources="$feed"
             -v:m
           )
