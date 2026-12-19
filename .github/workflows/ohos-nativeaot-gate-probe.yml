@@ -693,6 +693,8 @@ jobs:
           export SDK_REPO="$PWD"
           export RUNTIME_REPO="$GITHUB_WORKSPACE"
           export WORK FEED="$WORK/feed" LOG="$WORK/build.log"
+          export TMPDIR="$WORK/tmp"
+          mkdir -p "$TMPDIR"
           set +e
           bash eng/ohos-install/build/pack-sdk.sh \
             --sdk-repo="$SDK_REPO" \
