@@ -690,7 +690,7 @@ jobs:
             -p:EnableNativeAotPackageIntegrationTests=true
             -p:PackageConsumerRuntimeIdentifier=linux-x64
             -p:TargetRuntimeIdentifier=linux-x64
-            -p:RestoreAdditionalProjectSources="$feed;https://api.nuget.org/v3/index.json"
+            -p:RestoreAdditionalProjectSources="$feed"
             -v:m
           )
           # Repo restore generates artifacts/bin/GenerateFiles/Directory.Build.props
