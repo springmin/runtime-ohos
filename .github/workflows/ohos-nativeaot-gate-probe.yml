@@ -309,6 +309,12 @@ jobs:
                               member = f'runtimes/openharmony-arm64/native/{so}'
                               if member in names:
                                   print(f'   {so} NEEDED:', needed_for(z, member))
+                          crypto_member = 'runtimes/openharmony-arm64/native/libSystem.Security.Cryptography.Native.OpenSsl.so'
+                          if crypto_member in names:
+                              crypto_data = z.read(crypto_member)
+                              if b'OpenSSL 3.5.10' not in crypto_data:
+                                  raise SystemExit('OpenHarmony shared crypto shim is not OpenSSL 3.5.10 LTS')
+                              print('   crypto shim OpenSSL 3.5.10 LTS verified')
                       elif base.startswith('Microsoft.NETCore.App.Runtime.NativeAOT.'):
                           check_missing(names, [
                               'data/RuntimeList.xml',
