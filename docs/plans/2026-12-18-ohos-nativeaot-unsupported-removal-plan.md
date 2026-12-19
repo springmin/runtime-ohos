@@ -378,3 +378,41 @@
   - 本地 GitHub runner：`actions-runner-aspnet` 与 sdk runner 均离线，`runtime-ohos` 未注册任何 runner；现有 runner 是通过本地 dotnet 11 SDK 启动的 shell wrapper，标签含误导性的 `X64/Linux`；GitHub 托管 Node actions（checkout/upload-artifact）所用 glibc node 在本机不可执行，native-host workflow 必须无 container、用 shell `git clone` 并避免 Node actions。现有 runner 的 `os-arm64` 标签可用于自托管，但需先注册/启动并补 12.0 SDK。
 
 **建议顺序**：先在 Linux x64 CI 完成并发布 12.0 OpenHarmony SDK（由 `sdk-ohos` 12.0 构建产出，含 fork 的 openharmony Known* 列表），在设备上安装该 SDK；再为本地 runner 注册 `[self-hosted, openharmony, ohos-arm64]` 并跑一个 `--bootstrap` 小探针（非全量）验证 `OHOS_NDK_HOME=$OHOS_SDK_ROOT`、静态 OpenSSL/ICU 资产与签名/执行策略；确认后再评估全量 native 构建。当前不要把“静态 C 编译可行”外推为“完整 runtime native 编译已可行”。
+
+---
+
+## 4.3 最小 12.0 OpenHarmony SDK 构建与真机首包验证（2026-12-19）
+
+### 最小 SDK 构建（fork 探针，仅用现有 12.0 runtime feed + aspnetcore 12.0 pack）
+
+- 在 `springmin/runtime-ohos:ci/downstream-e2e` 的探针 workflow 增加 `sdk-12-build` job（仅 fork），消费：
+  - runtime feed artifact `ohos-nativeaot-runtime-feed-allpacks`（id `17277428662`，run `50408930780`）；
+  - aspnetcore 12.0 pack artifact `downstream-e2e-aspnetcore`（run `50420812260`，含 `Microsoft.AspNetCore.App.Runtime.openharmony-arm64.12.0.0-dev.nupkg`）。
+- 配置：`RT_VERSION=12.0.0-dev`、`OPENSSL_VERSION=3.6.5`（仅探针容器内匹配已有静态 crypto shim/资产，不是最终发布策略；11.x/最终策略仍为静态 OpenSSL 3.5.10 LTS + PIC、禁止 `no-shared`）、本地 HTTP feed、`TMPDIR=$WORK/tmp`（规避容器跨设备 `os.replace` EXDEV）。SDK restore 额外需要 win-x86/win-x64/win-arm64 runtime packs 12.0.0-dev，探针在本地 feed 生成 3 个最小 stub nupkg（仅探针，不是产品方案）。
+- 结果：`sdk-12-build` 构建成功（0 warnings / 0 errors，约 5 分 55 秒），run `50426751904` 产出 artifact `minimal-sdk-12-e2e`（id `17284965332`）；并发布到 fork 临时 release `springmin/runtime-ohos@ci-minimal-sdk-12`，资产 `dotnet-sdk-12.0.100-openharmony-arm64.tar.gz` 196,464,337 B，SHA-256 `299a8ba0eb2705147e5804cd96f31aff1acf51bcacd4765f8f89b3fd4472fc1d`。
+- tarball 顶层包含：`dotnet`、`dnx`、`sdk/12.0.100`、`shared/Microsoft.NETCore.App/12.0.0-dev`、`host/fxr/12.0.0-dev`、`packs/Microsoft.NETCore.App.Ref/12.0.0-alpha.1.26564.101`、`packs/Microsoft.AspNetCore.App.Ref/12.0.0-alpha.1.26564.101`、`packs/Microsoft.NETCore.App.Host.openharmony-arm64/12.0.0-dev`、`templates/12.0.0-alpha.1.26564.101`、`icu/OpenHarmony-v6.0.0.1-Release`（ICU 72.1）与 `icu/OpenHarmony-v6.1-Release`（ICU 74.2）、`.codesign` 签名；最小 SDK 未包含 workload manifests 与 AspNetCore shared framework。
+- 过程中的探针问题不影响 SDK 产物：首次 run `50423855273` 因 win runtime packs 缺失失败（stub 后解决）；`50424450920` 因容器跨设备 rename EXDEV 失败（设置 `TMPDIR` 后解决）；`50425460309` 与 `50426751904` 均 `pack_sdk_rc=0`；inspect step 的 `tar | head` SIGPIPE 已修复为写文件后再截取。
+
+### OpenHarmony 真机验证（HAD-W24，HarmonyOS 7.0.0.130 / API 26，aarch64）
+
+将 tarball 解压到宿主机可写目录后在本地执行（`DOTNET_ROOT` 指向解压根）：
+
+1. **裸启动失败（ICU 环境）**：直接运行 `dotnet --version`/`--info` 会从系统 `/system/lib64/platformsdk/libhmicui18n.z.so` 加载 ICU 并失败：`Cannot get symbol ucol_closeElements_74 from libicui18n` → `Signal 6`。该设备的系统 `libhmicui18n.z.so` 虽有 ICU 74 符号但缺少 `ucol_closeElements_74`；这是新 OpenHarmony ICU loader 直接命中系统库的缺口。带上 SDK 内置 ICU 74.2 资产后正常：
+   - `LD_LIBRARY_PATH=sdkroot/icu/OpenHarmony-v6.1-Release`、`ICU_DATA=.../OpenHarmony-v6.1-Release`：`dotnet --version` → `12.0.100`；`dotnet --info` → `OS Platform: Linux`、`RID: openharmony-arm64`、Host `12.0.0-dev` commit `36d2e38eb0`、workload version `12.0.100-manifests.e3b0c442`、无 workload。
+   - 也验证了 `LD_LIBRARY_PATH=.../OpenHarmony-v6.0.0.1-Release`（ICU 72.1 资产）可运行 `--version`；`DOTNET_ICU_VERSION_OVERRIDE=72` 在系统库缺符号时不能修复该崩溃（回退仍被系统 `libhmicui18n.z.so` 拦住）。
+   - **后续要求**：12.0 SDK/workload 需要提供面向设备的 ICU 环境（例如 CLI 启动 wrapper 按 API band 选择/预加载 SDK 内 `icu/` 资产并设置 `ICU_DATA`，或 HAP host preload 路径），否则设备上直接调用 `dotnet` CLI 会命中系统 ICU 符号缺口。
+2. **JIT build/run 成功**：
+   - `dotnet new console`（默认 `TargetFramework=net12.0`）→ 本地空 feed restore 成功（192 ms）→ `dotnet build` 0 warnings/0 errors → `dotnet run`/apphost 均输出 `Hello, World!`（exit 0）。
+   - 托管 globalization 测试输出：`RuntimeInformation.FrameworkDescription=.NET 12.0.0-dev`、`OS=HarmonyOS HongMeng Kernel 1.13.0`、`RID=openharmony-arm64`、`CultureInfo` 数量 860、`de-DE` 数字 `1.234,56`、`SHA256` 正常。
+3. **self-contained JIT publish 成功**：用本地 feed（加入 aspnetcore 12.0 runtime pack 后 restore NU1101 解决）执行 `dotnet publish -c Release -r openharmony-arm64 --self-contained true` → 产出 apphost AArch64 ELF 并成功运行（exit 0，输出同上）。说明极简 SDK + runtime/aspnetcore pack feed 已能闭合 framework-dependent 与 self-contained 的 JIT 发布。
+4. **NativeAOT publish + 真机运行成功（含两项 host quirk 处理）**：
+   - `dotnet publish -c Release -r openharmony-arm64 -p:PublishAot=true -p:NativeAotSupported=true` 在极简 SDK 中正确解析 `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler/12.0.0-dev` 与 `Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-arm64/12.0.0-dev`（来自本地 feed）。
+   - quirk A：NuGet 缓存的 `tools/ilc` 等 25 个 ELF 未签名，真机执行 `ilc` 报 `Permission denied`；用宿主已有 `/storage/Users/currentUser/.dotnet/selfsign` 对 `tools/` 下 ELF 自签名后 `ilc --version` 返回 `12.0.0-dev`。后续 12.0 workload/包安装流程需覆盖 arm64 自举宿主的 host 工具签名（x64 CI 交叉构建不受影响）。
+   - quirk B：本机 OHOS NDK 的 `ld.lld` 不带 zlib，NativeAOT 默认 `-gz=zlib` 报 `ld.lld: error : --compress-debug-sections: zlib is not available`；追加 `-p:CompressSymbols=false` 后链接成功。后续需在 NativeAOT OpenHarmony targets 中默认关闭 `CompressSymbols` 或明确工具链要求。
+   - 最终 `publish_rc=0`：产物 `hello` 约 1.5 MB，AArch64 ELF，含 `.codesign` 段，`NEEDED` 仅 `libc.so`。执行输出 `Hello from .NET 12 OpenHarmony NativeAOT!`、`RID=openharmony-arm64`、`culture=Chinese (Simplified, China) count=860`、`de-DE number=1.234,56`、`isNativeAot=True`，exit code 0。
+   - 加密 AOT 说明：带 `SHA256.HashData` 的 NativeAOT 程序在运行到 OpenSSL 时按默认 shim 报 `No usable version of libssl was found`（需在二进制旁部署 `libssl.so.3`/`libcrypto.so.3`，或按 workload 约定使用 `StaticOpenSslLinking=true` + direct archive 静态链接）；本次未构建 direct archive，非加密 NativeAOT 路径已验证，加密路径沿用 §4.2 中 aspnetcore tools 的静态 OpenSSL direct archive 证据。
+
+### 结论与下一步
+
+- 极简 12.0 SDK 已证明可由现有 runtime feed + aspnetcore 12.0 pack 构建并在真机完成 JIT、self-contained 与 NativeAOT 发布/运行（NativeAOT 需 `CompressSymbols=false` + host 工具签名；加密功能需静态 OpenSSL direct archive）。
+- 下一步：构建并发布包含 workload manifests/packs 的 12.0 OpenHarmony workload bundle（含 CLI ICU wrapper/环境、host 工具签名方案与静态 OpenSSL 资产），再跑 `maui-ohos` HostApp AOT / IL gate 与 `sdk-ohos` 完整 restore 验证；之后处理最终 Arcade unsupported 条目删除（需用户确认）。
