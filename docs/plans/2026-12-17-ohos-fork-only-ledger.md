@@ -125,6 +125,14 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
     OpenSSL 3.5.10 static; restored pack `.a` direct).
     Note: earlier first runtime run `50488098004` failed only because
     `extra_props=/p:ApiCompatValidateAssemblies=false` was omitted; rerun with it succeeded.
+  - Pre-submission preparation (2026-12-19 late, no upstream PR opened): Arcade branch
+    `springmin/arcade@fix/nativeaot-openharmony-removal-upstream` (`d2322583044d`, parent
+    current upstream main `4ce75c14`) verified to be the single-line removal; PR title/body
+    and submission checklist drafted in
+    `2026-12-19-ohos-arcade-unsupported-removal-pr-draft.md`. SDK standard full-build
+    workflow defaults pinned to workload `ci-openharmony-workload-12-r5`
+    (`8bc7a23b...`), `buildid=20261219.3`; clean-machine workflow description updated for the
+    runtime-pack direct archive.
 
 - NativeAOT crypto archive redesign (2026-12-19, local-only per jkotas #139497 review):
   - runtime `feature/openharmony` `ba87efd5e8f4ad518bafe7d85b84575bec2ebb7f` makes OpenHarmony

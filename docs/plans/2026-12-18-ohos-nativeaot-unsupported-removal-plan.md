@@ -613,6 +613,9 @@
   - fresh / clean / incremental no-op 产物：6,265,184 B，AArch64 machine 183，`NEEDED` 仅 `libc.so`，含 `OpenSSL 3.5.10`，SHA-256 均为 `67e802bd79d386313847ab5eef3e5e07b452b6c7b35ae1a6586111ffad7b8f61`。
   - changed-source 产物 SHA-256 `4c447b505ae2733b8d708af3d30cbc9554ff8d3af23c7fabbcd79b38ccf58311`；可选 matched-archive override 产物 SHA-256 `3f1e89c0579a96f0c339138d80a8ca131b11843890ea573439b32d2c89726c4a`（staged archive 与 CI pack archive 构建路径不同，均通过）。
 - **结论更新**：runtime 标准构建 → aspnetcore → SDK 产品构建 → 新产物 clean-machine NativeAOT 验证的完整 CI/本机闭环已通过；当前唯一仍需等待的上游动作是 `#139497` 的维护者 review/合入（以及 `#1863`/上游 CI 相关维护者确认），Arcade 一行移除 PR 的本地证据链已完整齐备。
+- **移除 PR 准备与 CI 配置固化（2026-12-19 深夜，已执行，仍未提交上游 PR）**：
+  - Arcade 准备分支 `springmin/arcade@fix/nativeaot-openharmony-removal-upstream` 已核对：commit `d2322583044d296a5ec4a8e563e003f8b987040d`，基于当前 `dotnet/arcade@main` `4ce75c140abbd869095ed55456da82fb822acf88`，仅删除 `eng/common/native/NativeAotSupported.props` 的 `'$(TargetOS)' != 'openharmony'` 一行；PR 标题/正文/提交清单草稿写入 `2026-12-19-ohos-arcade-unsupported-removal-pr-draft.md`，**未提交 PR**。
+  - `sdk-ohos` standard workflow 默认配置固化：`ohos-standard-full-build.yml` 的 `workload_version=1.0.19`、`workload_tag=ci-openharmony-workload-12-r5`、`workload_sha256=8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f`、`buildid=20261219.3`，并加注已验证 runtime run `50489877861` 与 SDK SHA `a3c2506155...`；`ohos-clean-machine-nativeaot.yml` 的 static dir 描述更新为 runtime pack 提供 direct archive（目录只需 `libssl.a`/`libcrypto.a`）。
 
 ### 最终收口结论
 
