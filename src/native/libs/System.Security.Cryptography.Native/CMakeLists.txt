@@ -40,13 +40,12 @@ if (CLR_CMAKE_TARGET_OPENBSD AND FEATURE_DISTRO_AGNOSTIC_SSL)
     endif()
 endif()
 
-if (CLR_CMAKE_TARGET_OPENHARMONY AND NOT OPENHARMONY_AOT_STATIC_OPENSSL)
-    # The OpenHarmony loader cannot dlopen an app-local OpenSSL, so the shared
-    # shim links OpenSSL statically by default. The AOT static archive keeps the
-    # dlopen shim because ilc does not link libcrypto; -aotstaticopenssl sets
-    # OPENHARMONY_AOT_STATIC_OPENSSL and opts the archive into direct OpenSSL calls.
+if (CLR_CMAKE_TARGET_OPENHARMONY)
+    # OpenHarmony has no system OpenSSL that the loader can use, so both the
+    # shared crypto library and the NativeAOT static archive use direct OpenSSL
+    # calls. Keep both artifacts on the same FEATURE_DISTRO_AGNOSTIC_SSL mode
+    # as regular CoreCLR instead of splitting the static archive into a shim.
     set(FEATURE_DISTRO_AGNOSTIC_SSL OFF)
-    set(FEATURE_DISTRO_AGNOSTIC_SSL_STATIC ON)
     add_definitions(-DTARGET_OPENHARMONY)
 endif()
 
@@ -121,12 +120,12 @@ if (FEATURE_DISTRO_AGNOSTIC_SSL)
     add_linker_flag(-pthread)
 endif()
 
-# The static archive is linked directly into NativeAOT apps by ilc, which does
-# not link libcrypto/libssl, so the archive always needs the dlopen shim. It
-# shares the objects above unless the shared library links OpenSSL statically
-# (OpenHarmony -linkstaticopenssl); then the archive gets its own shim-enabled
-# object set, selected by FEATURE_DISTRO_AGNOSTIC_SSL_STATIC (defaults to
-# FEATURE_DISTRO_AGNOSTIC_SSL).
+# Fork-only compatibility for explicitly requested split builds: build the
+# static archive from its own dlopen-shim object set while the shared library
+# uses direct OpenSSL calls. Normal OpenHarmony builds leave
+# FEATURE_DISTRO_AGNOSTIC_SSL_STATIC off, so the shared library and the
+# NativeAOT archive share objlib with FEATURE_DISTRO_AGNOSTIC_SSL=0 and match
+# regular CoreCLR.
 if (NOT DEFINED FEATURE_DISTRO_AGNOSTIC_SSL_STATIC)
     set(FEATURE_DISTRO_AGNOSTIC_SSL_STATIC ${FEATURE_DISTRO_AGNOSTIC_SSL})
 endif()

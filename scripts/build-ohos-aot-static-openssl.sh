@@ -2,15 +2,12 @@
 # Build the direct NativeAOT crypto archive for OpenHarmony and stage it with
 # the static OpenSSL libraries the app link needs.
 #
-# The normal OpenHarmony native build produces a dlopen-shim crypto archive
-# (System.Security.Cryptography.Native.OpenSsl.a), which is what the NativeAOT
-# runtime pack ships for apps that load libssl.so/libcrypto.so at runtime. A
-# fully static app cannot use that archive even when it also links libssl.a/
-# libcrypto.a: the shim still calls dlopen and fails closed when no shared
-# OpenSSL exists. This script builds the same sources with
-# FEATURE_DISTRO_AGNOSTIC_SSL=0 and FEATURE_DISTRO_AGNOSTIC_SSL_STATIC=0, so
-# the archive contains direct OpenSSL calls and leaves the static libs to the
-# application link.
+# OpenHarmony native builds use FEATURE_DISTRO_AGNOSTIC_SSL=0 for both the
+# shared crypto library and the NativeAOT static archive, matching regular
+# CoreCLR (no dlopen shim). This script builds
+# System.Security.Cryptography.Native.OpenSsl-Static from that configuration
+# and stages it with the matching PIC static OpenSSL libraries for the workload
+# static-OpenSSL layout (OpenHarmonyStaticOpenSslDir).
 #
 # Usage:
 #   scripts/build-ohos-aot-static-openssl.sh \
@@ -174,7 +171,7 @@ echo "== configure direct NativeAOT crypto archive =="
     -os openharmony \
     -arch "$ARCH" \
     -buildtype "$CONFIGURATION" \
-    -aotstaticopenssl \
+    -linkstaticopenssl \
     -configureonly \
     -outconfig "$OUT_CONFIG" \
     -cmakeargs "$CMAKE_ARGS"

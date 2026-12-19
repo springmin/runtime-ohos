@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Validate the two upstream-ready NativeAOT changes without building the whole runtime:
-#   1. Microsoft.NETCore.Native.Unix.targets StaticOpenSslCryptoArchive hook
+#   1. Microsoft.NETCore.Native.Unix.targets StaticOpenSslLinking archive selection
+#      (OpenHarmony reuses the runtime-pack direct archive; other Unix targets build locally)
 #   2. ILCompiler native source packaging for TargetsOpenHarmony
 #
 # Usage:
@@ -78,6 +79,7 @@ run_targets_case() { # <label> <extra msbuild args...>
     <UseSystemBrotli>true</UseSystemBrotli>
     <UseSystemZstd>true</UseSystemZstd>
     <IlcHostPackagePath>$WORK/c1/host/</IlcHostPackagePath>
+    <IlcFrameworkNativePath>$WORK/c1/framework/</IlcFrameworkNativePath>
   </PropertyGroup>
   <Import Project="$TARGETS" />
   <Target Name="Dump">
@@ -93,8 +95,8 @@ EOF
 }
 
 if [ "$CANDIDATE" = all ] || [ "$CANDIDATE" = 1 ]; then
-section "C1 StaticOpenSslCryptoArchive hook ($TARGETS)"
-mkdir -p "$WORK/c1/bin" "$WORK/c1/host/native/src/libs" "$WORK/c1/direct"
+section "C1 StaticOpenSslLinking archive selection ($TARGETS)"
+mkdir -p "$WORK/c1/bin" "$WORK/c1/host/native/src/libs" "$WORK/c1/framework" "$WORK/c1/direct"
 cat > "$WORK/c1/bin/fakecc" <<'EOF'
 #!/bin/sh
 exit 0
@@ -106,65 +108,107 @@ exit 0
 EOF
 chmod +x "$WORK/c1/bin/fakecc" "$WORK/c1/host/native/src/libs/build-local.sh"
 
-DEFAULT_ARCHIVE='libs/System.Security.Cryptography.Native/build/libSystem.Security.Cryptography.Native.OpenSsl.a'
+LOCAL_ARCHIVE='libs/System.Security.Cryptography.Native/build/libSystem.Security.Cryptography.Native.OpenSsl.a'
+PACK_ARCHIVE="$WORK/c1/framework/libSystem.Security.Cryptography.Native.OpenSsl.a"
 DIRECT_ARCHIVE="$WORK/c1/direct/libSystem.Security.Cryptography.Native.OpenSsl.a"
+: > "$PACK_ARCHIVE"
 : > "$DIRECT_ARCHIVE"
 
-if run_targets_case default; then
-    pass_ "C1 default case evaluates"
+if run_targets_case linux -p:_originalTargetOS=linux; then
+    pass_ "C1 linux case evaluates"
 else
-    fail_ "C1 default case failed (see $WORK/c1/default.log)"
-    sed -n '1,80p' "$WORK/c1/default.log" >&2 || true
+    fail_ "C1 linux case failed (see $WORK/c1/linux.log)"
+    sed -n '1,80p' "$WORK/c1/linux.log" >&2 || true
 fi
-if grep -qF "$DEFAULT_ARCHIVE" "$WORK/c1/default/native.txt" 2>/dev/null; then
-    pass_ "C1 default uses the build-local crypto archive"
+if grep -qF "$LOCAL_ARCHIVE" "$WORK/c1/linux/native.txt" 2>/dev/null; then
+    pass_ "C1 linux uses the build-local crypto archive"
 else
-    fail_ "C1 default archive missing"
+    fail_ "C1 linux archive missing"
 fi
 if grep -qF "System.Security.Cryptography.Native" "$WORK/c1/build-local.log" 2>/dev/null; then
-    pass_ "C1 default runs build-local.sh for System.Security.Cryptography.Native"
+    pass_ "C1 linux runs build-local.sh for System.Security.Cryptography.Native"
 else
-    fail_ "C1 default did not run build-local.sh"
+    fail_ "C1 linux did not run build-local.sh"
+fi
+if grep -qF 'System.Security.Cryptography.Native.OpenSsl' "$WORK/c1/linux/pins.txt" &&
+    grep -qF -- '-lssl -lcrypto' "$WORK/c1/linux/ssl.txt"; then
+    pass_ "C1 linux keeps DirectPInvoke and static SSL link inputs"
+else
+    fail_ "C1 linux lost DirectPInvoke or StaticSslLibs"
 fi
 
-if run_targets_case override -p:StaticOpenSslCryptoArchive="$DIRECT_ARCHIVE"; then
-    pass_ "C1 override case evaluates"
+if run_targets_case openharmony -p:_originalTargetOS=openharmony; then
+    pass_ "C1 openharmony case evaluates"
 else
-    fail_ "C1 override case failed (see $WORK/c1/override.log)"
-    sed -n '1,80p' "$WORK/c1/override.log" >&2 || true
+    fail_ "C1 openharmony case failed (see $WORK/c1/openharmony.log)"
+    sed -n '1,80p' "$WORK/c1/openharmony.log" >&2 || true
 fi
-if grep -qxF "$DIRECT_ARCHIVE" "$WORK/c1/override/native.txt" 2>/dev/null; then
-    pass_ "C1 override links StaticOpenSslCryptoArchive"
+if grep -qxF "$PACK_ARCHIVE" "$WORK/c1/openharmony/native.txt" 2>/dev/null; then
+    pass_ "C1 openharmony links the runtime-pack crypto archive"
 else
-    fail_ "C1 override did not link the provided archive"
+    fail_ "C1 openharmony did not link the runtime-pack crypto archive"
 fi
-if ! grep -qF "$DEFAULT_ARCHIVE" "$WORK/c1/override/native.txt" 2>/dev/null; then
-    pass_ "C1 override omits the build-local crypto archive"
+if ! grep -qF "$LOCAL_ARCHIVE" "$WORK/c1/openharmony/native.txt" 2>/dev/null; then
+    pass_ "C1 openharmony omits the build-local crypto archive"
 else
-    fail_ "C1 override still linked the build-local crypto archive"
+    fail_ "C1 openharmony still linked the build-local crypto archive"
 fi
 if [ ! -s "$WORK/c1/build-local.log" ]; then
-    pass_ "C1 override skips build-local.sh"
+    pass_ "C1 openharmony skips build-local.sh"
 else
-    fail_ "C1 override still ran build-local.sh ($(tr '\n' ' ' < "$WORK/c1/build-local.log"))"
+    fail_ "C1 openharmony still ran build-local.sh ($(tr '\n' ' ' < "$WORK/c1/build-local.log"))"
 fi
-if grep -qF 'System.Security.Cryptography.Native.OpenSsl' "$WORK/c1/override/pins.txt" &&
-    grep -qF -- '-lssl -lcrypto' "$WORK/c1/override/ssl.txt"; then
-    pass_ "C1 override keeps DirectPInvoke and static SSL link inputs"
+if grep -qF 'System.Security.Cryptography.Native.OpenSsl' "$WORK/c1/openharmony/pins.txt" &&
+    grep -qF -- '-lssl -lcrypto' "$WORK/c1/openharmony/ssl.txt"; then
+    pass_ "C1 openharmony keeps DirectPInvoke and static SSL link inputs"
 else
-    fail_ "C1 override lost DirectPInvoke or StaticSslLibs"
+    fail_ "C1 openharmony lost DirectPInvoke or StaticSslLibs"
 fi
 
-if run_targets_case disabled -p:StaticOpenSslLinking=false; then
-    if ! grep -qF "$DEFAULT_ARCHIVE" "$WORK/c1/disabled/native.txt" 2>/dev/null &&
+if run_targets_case disabled -p:_originalTargetOS=openharmony -p:StaticOpenSslLinking=false; then
+    if ! grep -qF "$LOCAL_ARCHIVE" "$WORK/c1/disabled/native.txt" 2>/dev/null &&
         ! grep -qF "$DIRECT_ARCHIVE" "$WORK/c1/disabled/native.txt" 2>/dev/null &&
+        grep -qxF "$PACK_ARCHIVE" "$WORK/c1/disabled/native.txt" 2>/dev/null &&
         [ ! -s "$WORK/c1/build-local.log" ]; then
-        pass_ "C1 StaticOpenSslLinking=false keeps both static archive paths off"
+        pass_ "C1 StaticOpenSslLinking=false uses only the default runtime-pack archive"
     else
-        fail_ "C1 StaticOpenSslLinking=false still emitted a static archive input"
+        fail_ "C1 StaticOpenSslLinking=false did not keep the default runtime-pack archive path"
     fi
 else
     fail_ "C1 disabled case failed"
+fi
+
+if grep -qF "StaticOpenSslCryptoArchive" "$TARGETS"; then
+    if run_targets_case override -p:_originalTargetOS=openharmony -p:StaticOpenSslCryptoArchive="$DIRECT_ARCHIVE"; then
+        pass_ "C1 fork override case evaluates"
+    else
+        fail_ "C1 fork override case failed (see $WORK/c1/override.log)"
+        sed -n '1,80p' "$WORK/c1/override.log" >&2 || true
+    fi
+    if grep -qxF "$DIRECT_ARCHIVE" "$WORK/c1/override/native.txt" 2>/dev/null; then
+        pass_ "C1 fork override links StaticOpenSslCryptoArchive"
+    else
+        fail_ "C1 fork override did not link the provided archive"
+    fi
+    if ! grep -qF "$PACK_ARCHIVE" "$WORK/c1/override/native.txt" 2>/dev/null &&
+        ! grep -qF "$LOCAL_ARCHIVE" "$WORK/c1/override/native.txt" 2>/dev/null; then
+        pass_ "C1 fork override omits the runtime-pack and build-local archives"
+    else
+        fail_ "C1 fork override still linked a default crypto archive"
+    fi
+    if [ ! -s "$WORK/c1/build-local.log" ]; then
+        pass_ "C1 fork override skips build-local.sh"
+    else
+        fail_ "C1 fork override still ran build-local.sh ($(tr '\n' ' ' < "$WORK/c1/build-local.log"))"
+    fi
+    if grep -qF 'System.Security.Cryptography.Native.OpenSsl' "$WORK/c1/override/pins.txt" &&
+        grep -qF -- '-lssl -lcrypto' "$WORK/c1/override/ssl.txt"; then
+        pass_ "C1 fork override keeps DirectPInvoke and static SSL link inputs"
+    else
+        fail_ "C1 fork override lost DirectPInvoke or StaticSslLibs"
+    fi
+else
+    pass_ "C1 upstream target has no fork-only StaticOpenSslCryptoArchive property"
 fi
 fi
 
