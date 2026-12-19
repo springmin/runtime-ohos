@@ -690,6 +690,8 @@ jobs:
             -p:EnableNativeAotPackageIntegrationTests=true
             -p:PackageConsumerRuntimeIdentifier=linux-x64
             -p:TargetRuntimeIdentifier=linux-x64
+            -p:IncludeComponentsWebAssets=false
+            -p:BuildNodeJS=false
             -p:RestoreAdditionalProjectSources="$feed"
             -v:m
           )
