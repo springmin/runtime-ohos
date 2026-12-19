@@ -708,7 +708,7 @@ jobs:
           test -n "$dll"
           echo "$dll" | tee "$GITHUB_WORKSPACE/evidence/testing-test-dll.txt"
           set +e
-          ./.dotnet/dotnet exec "$dll" --timeout 15m --maximum-failed-tests 25 --minimum-expected-tests 1 \
+          ./.dotnet/dotnet exec "$dll" \
             > "$GITHUB_WORKSPACE/evidence/testing-tests.log" 2>&1
           rc=$?
           set -e
