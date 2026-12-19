@@ -19,7 +19,7 @@
     <ItemGroup>
       <AotSdkFile
         Include="$(CoreCLRAotSdkDir)/*"
-        Condition="'$(UseNativeAotForComponents)' == 'true'" />
+        Condition="'$(UseNativeAotForComponents)' == 'true' or '$(NativeAotSupported)' == 'true'" />
       <AppHostFile
         Include="$([MSBuild]::NormalizePath('$(DotNetHostBinDir)', 'apphost$(ExeSuffix)'))" />
       <AppHostFile
@@ -28,6 +28,10 @@
       <RefPackFile Include="$(MicrosoftNetCoreAppRefPackDir)/**/*" />
       <RuntimePackFile Include="$(MicrosoftNetCoreAppRuntimePackDir)/**/*" />
       <RidGraphFile Include="$(ArtifactsBinDir)Microsoft.NETCore.Platforms/*.json" />
+      <RidGraphFile Include="$(LibrariesProjectRoot)Microsoft.NETCore.Platforms/src/runtime.json" />
+      <RidGraphFile Include="$(LibrariesProjectRoot)Microsoft.NETCore.Platforms/src/PortableRuntimeIdentifierGraph.json" />
+      <BuildIntegrationFile Include="$(CoreCLRBuildIntegrationDir)*"
+                            Condition="Exists('$(CoreCLRBuildIntegrationDir)')" />
 
       <AotSdkFile
         DestinationPath="$(BootstrapAotSdkDir)/%(Filename)%(Extension)" />
@@ -39,9 +43,12 @@
         DestinationPath="$(BootstrapRuntimePackDir)/%(RecursiveDir)%(Filename)%(Extension)" />
       <RidGraphFile
         DestinationPath="$(BootstrapRidGraphDir)/%(RecursiveDir)%(Filename)%(Extension)" />
-      <BootstrapFile Include="@(AotSdkFile);@(AppHostFile);@(RefPackFile);@(RuntimePackFile);@(RidGraphFile)" />
+      <BuildIntegrationFile
+        DestinationPath="$(BootstrapBuildIntegrationDir)/%(Filename)%(Extension)" />
+      <BootstrapFile Include="@(AotSdkFile);@(AppHostFile);@(RefPackFile);@(RuntimePackFile);@(RidGraphFile);@(BuildIntegrationFile)" />
     </ItemGroup>
 
+    <MakeDir Directories="$(BootstrapBuildIntegrationDir)" Condition="'@(BuildIntegrationFile)' != ''" />
     <Copy
       SourceFiles="@(BootstrapFile)"
       DestinationFiles="@(BootstrapFile->Metadata('DestinationPath'))"
