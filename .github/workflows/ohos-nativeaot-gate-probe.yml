@@ -675,7 +675,6 @@ jobs:
         run: |
           set -euo pipefail
           common=(
-            -c Release
             -p:UseMonoRuntime=false
             -p:EnableNativeAotPackageIntegrationTests=true
             -p:PackageConsumerRuntimeIdentifier=linux-x64
@@ -686,7 +685,7 @@ jobs:
           ./.dotnet/dotnet restore src/Components/Testing/test/Microsoft.AspNetCore.Components.Testing.Tests.csproj \
             "${common[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-restore.log"
           ./.dotnet/dotnet build src/Components/Testing/test/Microsoft.AspNetCore.Components.Testing.Tests.csproj \
-            --no-restore "${common[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-build.log"
+            -c Release --no-restore "${common[@]}" 2>&1 | tee "$GITHUB_WORKSPACE/evidence/testing-build.log"
           dll="$(find artifacts/bin/Microsoft.AspNetCore.Components.Testing.Tests -name 'Microsoft.AspNetCore.Components.Testing.Tests.dll' -path '*/Release/*' | head -1)"
           test -n "$dll"
           echo "$dll" | tee "$GITHUB_WORKSPACE/evidence/testing-test-dll.txt"
