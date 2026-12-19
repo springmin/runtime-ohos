@@ -680,6 +680,21 @@ jobs:
           bash ./eng/common/dotnet.sh --version
           bash ./eng/common/dotnet.sh --info | head -30
 
+      - name: Prepare preview SDK package-assets workaround target
+        run: |
+          set -euo pipefail
+          cat > "$GITHUB_WORKSPACE/ohos-package-consumer.targets" <<'EOF'
+          <Project>
+            <!-- Work around a preview .NET 12 SDK ResolvePackageAssets cache issue when the
+                 PackageConsumer app is restored inside the same build that publishes it. -->
+            <Target Name="_OhosEnsurePackageConsumerAssets"
+                    BeforeTargets="ResolvePackageAssets"
+                    Condition="'$(MSBuildProjectName)' == 'PackageConsumer.App'">
+              <Exec Command="echo PackageConsumer assets prepared" />
+            </Target>
+          </Project>
+          EOF
+
       - name: Build Components.Testing tests + PackageConsumer NativeAOT assets
         working-directory: aspnetcore
         run: |
@@ -693,6 +708,7 @@ jobs:
             -p:IncludeComponentsWebAssets=false
             -p:BuildNodeJS=false
             -p:NativeAotSupported=true
+            -p:CustomAfterMicrosoftCommonTargets="$GITHUB_WORKSPACE/ohos-package-consumer.targets"
             -p:RestoreAdditionalProjectSources="$feed"
             -v:m
           )
