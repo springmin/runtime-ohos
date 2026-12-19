@@ -40,6 +40,10 @@ on:
         description: "Run minimal 12.0 SDK build job"
         type: boolean
         default: false
+      publish_sdk_asset:
+        description: "Publish already-built minimal SDK tarball to scratch release"
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -753,3 +757,39 @@ jobs:
             work/build.log
             work/assets-server.log
           if-no-files-found: warn
+
+  publish-minimal-sdk-asset:
+    name: publish minimal 12.0 SDK tarball for local test
+    if: ${{ github.event.inputs.publish_sdk_asset == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download minimal SDK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: minimal-sdk-12-e2e
+          run-id: 50426751904
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: dl
+
+      - name: Upload SDK tarball to scratch pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tb="$(find dl -name 'dotnet-sdk-12.0.100-openharmony-arm64.tar.gz' | head -1)"
+          test -n "$tb"
+          ls -lh "$tb"
+          tag=ci-minimal-sdk-12
+          repo="${{ github.repository }}"
+          if ! gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$repo" \
+              --title "CI minimal 12.0 SDK probe" \
+              --notes "Temporary fork-only minimal 12.0 SDK build output for local smoke testing." \
+              --prerelease
+          fi
+          gh release upload "$tag" "$tb" -R "$repo" --clobber
+          gh release view "$tag" -R "$repo" --json assets --jq '.assets[] | "\(.name) \(.size)"'
