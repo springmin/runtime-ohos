@@ -820,7 +820,7 @@ jobs:
               for m in t.getmembers():
                   count += 1
                   if m.isfile() and m.name.endswith('libSystem.Security.Cryptography.Native.OpenSsl.so'):
-            shim = t.extractfile(m).read()
+                      shim = t.extractfile(m).read()
           assert shim is not None, 'SDK tarball has no crypto shim'
           assert b'OpenSSL 3.5.10' in shim, 'SDK crypto shim is not OpenSSL 3.5.10 LTS'
           print('entries', count)
