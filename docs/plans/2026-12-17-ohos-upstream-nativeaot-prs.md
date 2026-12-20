@@ -1,16 +1,17 @@
 # OpenHarmony NativeAOT upstream PRs
 
-**Date:** 2026-12-17 (updated 2026-12-19 after jkotas's #139497 review redesign and downstream-only decision)
+**Date:** 2026-12-17 (updated 2026-12-20 after #139497 closure)
 **Scope:** runtime only. Upstream bases remain based on upstream `main` (`b769fe2de03b`);
 the 2026-12-19 redesign was pushed to the fork branches and updated the existing #139497 branch,
-with no upstream base modification, rebase, merge, or new PR. Planning assumption (2026-12-19):
-#139497 is closed and its runtime-pack archive reuse / static OpenSSL policy remain
-downstream/fork-only.
+with no upstream base modification, rebase, merge, or new PR. #139497 was **closed** on
+2026-12-20T02:02:15Z (`https://github.com/dotnet/runtime/pull/139497`) and its runtime-pack
+archive reuse / static OpenSSL policy remain downstream/fork-only. Its downstream consequence
+is the opened Arcade PR `https://github.com/dotnet/arcade/pull/17948`.
 **Validation:** `scripts/test-ohos-aot-upstream-candidates.sh`
 
 | PR | Branch / commit | Files | Change |
 | --- | --- | --- | --- |
-| dotnet/runtime#139497 (planned close / downstream-only; remote head `8f2db71594bc` tree-matches local `c47a26c39bb`) | local `pr/ohos-aot-static-crypto-archive` @ `c47a26c39bb` (preserves `eee6ea716e7`, then redesign commit) | `src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets` (+8/-2 net from `b769fe2de03b`) | For `StaticOpenSslLinking=true` on OpenHarmony (`_originalTargetOS == openharmony`), link the runtime-pack `libSystem.Security.Cryptography.Native.OpenSsl.a` and skip `build-local.sh`; other Unix targets keep the existing build-local archive. No new public property. With PR planned closed, this behavior remains in the fork; upstream generic static linking uses merged #139498 `build-local.sh` path. |
+| dotnet/runtime#139497 (**CLOSED** `2026-12-20T02:02:15Z`, downstream-only; remote head `8f2db71594bc` tree-matches local `c47a26c39bb`) | local `pr/ohos-aot-static-crypto-archive` @ `c47a26c39bb` (preserves `eee6ea716e7`, then redesign commit) | `src/coreclr/nativeaot/BuildIntegration/Microsoft.NETCore.Native.Unix.targets` (+8/-2 net from `b769fe2de03b`) | For `StaticOpenSslLinking=true` on OpenHarmony (`_originalTargetOS == openharmony`), link the runtime-pack `libSystem.Security.Cryptography.Native.OpenSsl.a` and skip `build-local.sh`; other Unix targets keep the existing build-local archive. No new public property. With PR closed, this behavior remains in the fork; upstream generic static linking uses merged #139498 `build-local.sh` path. |
 | dotnet/runtime#139498 (MERGED `8208034bef8b`, 2026-12-18; fork branch deleted) | `springmin/runtime-ohos:pr/ohos-ilcompiler-native-sources` @ `72339346ccb` | `src/installer/pkg/projects/Microsoft.DotNet.ILCompiler/runtime.Microsoft.DotNet.ILCompiler.proj` (+1/-1) | Include the native source tree (`System.Globalization.Native`, `System.Security.Cryptography.Native`, `build-local.sh`, `minipal`, `Common`) for non-mobile ELF hosts (`TargetsUnix` excluding `TargetsOSX`/`TargetsMobile`); review follow-ups `0e6947532ce` (all ELF hosts) and `72339346ccb` (exclude mobile/Android). |
 
 ## 2026-12-19 redesign per review
@@ -58,7 +59,7 @@ for this redesign (`springmin/runtime-ohos@feature/openharmony` and
 `springmin/runtime-ohos@pr/ohos-aot-static-crypto-archive`; the latter's remote commit
 `8f2db71594bcf578c9cb27de33690916ac9d4a42` has the same tree as local `c47a26c39bb`).
 
-## Downstream-only decision (2026-12-19, pending PR closure/ack)
+## Downstream-only decision (2026-12-20, PR closed)
 
 - jkotas's latest #139497 review asked what problem the PR solves now that #139498 makes
   `StaticOpenSslLinking` work through `build-local.sh` on OpenHarmony, and why OpenHarmony
@@ -69,12 +70,12 @@ for this redesign (`springmin/runtime-ohos@feature/openharmony` and
   avoiding a redundant local rebuild for our fork/downstream direct-archive pack
   configuration; clarified the change itself only affects `_originalTargetOS == openharmony`;
   and offered to close the PR and keep the runtime-pack reuse fork-only.
-- Planning assumption for Arcade unsupported-list removal: #139497 is closed and recorded as
-  downstream-only. The fork retains the direct-archive build configuration
+- PR closed on 2026-12-20T02:02:15Z. The fork retains the direct-archive build configuration
   (`build-native.sh`, `System.Security.Cryptography.Native` CMake/build changes) and the
   fork-only `Microsoft.NETCore.Native.Unix.targets` runtime-pack archive reuse hook /
   `StaticOpenSslCryptoArchive` override. Upstream static linking relies on #139498's generic
-  `build-local.sh` path. No upstream Arcade PR depends on #139497.
+  `build-local.sh` path. No upstream Arcade PR depends on #139497; the Arcade one-line
+  removal PR was opened as `https://github.com/dotnet/arcade/pull/17948` on 2026-12-20 UTC.
 
 ## Validation
 
@@ -108,10 +109,10 @@ toolchain/host package and `dotnet msbuild`; it supports `--repo <checkout>` and
   `/tmp/opencode/redesign-openssl-so-build.log`.
 
 Status: #139498 was approved and **merged** on 2026-12-18 at
-`8208034bef8bd7ab4e3f759798ee1ebac8d94be5`; its fork PR branch is deleted. #139497 was still
-open when this record was updated on 2026-12-19; its fork branch remains at remote commit
-`8f2db71594bcf578c9cb27de33690916ac9d4a42` (tree-identical to local `c47a26c39bb`). The reply
-at `discussion_r4990385635` offered to close it; **planning assumption: #139497 is closed and
-handled downstream/fork-only**, so the Arcade unsupported-list removal PR no longer waits on
-it. Current red checks on #139497 are unrelated Helix test failures/cancel, not caused by the
-patch.
+`8208034bef8bd7ab4e3f759798ee1ebac8d94be5`; its fork PR branch is deleted. #139497 was
+**closed** on 2026-12-20T02:02:15Z and is recorded as downstream/fork-only; its fork branch
+remains at remote commit `8f2db71594bcf578c9cb27de33690916ac9d4a42` (tree-identical to local
+`c47a26c39bb`). The reply at `discussion_r4990385635` offered to close it; the Arcade
+unsupported-list removal PR was opened as `https://github.com/dotnet/arcade/pull/17948` on
+2026-12-20 UTC with a one-line diff against `dotnet/arcade@main` `5d88130fdd1a`. Current red
+checks on #139497 were unrelated Helix test failures/cancel, not caused by the patch.

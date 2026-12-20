@@ -1,10 +1,11 @@
 # Draft: dotnet/arcade NativeAotSupported OpenHarmony removal PR
 
-**Status:** prepared, **not submitted**. Planning assumption (2026-12-19):
-`dotnet/runtime#139497` is closed and its OpenHarmony direct-archive reuse and
-static OpenSSL policy are handled downstream/fork-only; no upstream runtime PR
-dependency remains.
-**Draft date:** 2026-12-19 (branch refreshed and validated 2026-12-20).
+**Status:** **submitted** as https://github.com/dotnet/arcade/pull/17948
+(opened 2026-12-20 UTC).
+`dotnet/runtime#139497` was closed on 2026-12-20T02:02:15Z and its OpenHarmony
+direct-archive reuse and static OpenSSL policy are handled downstream/fork-only;
+no upstream runtime PR dependency remains.
+**Draft date:** 2026-12-19 (branch refreshed and validated 2026-12-20; PR opened 2026-12-20).
 
 ## Branch
 
@@ -19,7 +20,9 @@ dependency remains.
 -      '$(TargetOS)' != 'openharmony'
 ```
 
-No fork-only properties or other changes are included. No upstream PR has been opened.
+No fork-only properties or other changes are included. Opened as
+`dotnet/arcade#17948` on 2026-12-20 UTC with head `42f4020043f5443d80d60d657cce4fd19629ef0e`
+and base `5d88130fdd1a32c9d6bb3adb512a338301b24092` (1 changed file).
 
 ## Suggested PR title
 
@@ -94,18 +97,19 @@ OpenHarmony NativeAOT is now functional, so remove the temporary
 > This PR was authored with AI assistance (agent tooling) under the author's direction.
 ```
 
-## Submission checklist (before opening)
+## Post-submission checklist
 
-1. Confirm `dotnet/runtime#139497` is closed and recorded as downstream-only;
-   no upstream runtime PR dependency remains.
-2. Confirm `dotnet/arcade@main` still has the OpenHarmony entry and the branch
-   still applies cleanly; if main moved, merge it into the branch while keeping
-   the one-line diff, without force-pushing rewritten history.
-3. Re-check the `NativeAotSupported` property matrix and gate-guard scripts if
-   the branch is refreshed.
-4. Open a single one-line PR only after explicit user confirmation of the
-   upstream submission; use the updated body and keep fork-only direct-archive
-   configuration out of the PR.
-5. After merge, let Arcade `eng/common` sync flow to the consumer repos; keep
+1. ~~Confirm `dotnet/runtime#139497` is closed and recorded as downstream-only; no
+   upstream runtime PR dependency remains.~~ Done: closed `2026-12-20T02:02:15Z`.
+2. ~~Confirm `dotnet/arcade@main` still has the OpenHarmony entry and the branch
+   still applies cleanly; merge if main moved, preserving history and the
+   one-line diff.~~ Done: main `5d88130fdd1a` merged into branch; diff one line.
+3. ~~Re-check the `NativeAotSupported` property matrix and gate-guard scripts.~~
+   Done: 18/18 matrix assertions PASS; four repos' gate-guard scripts PASS.
+4. ~~Open a single one-line PR after explicit user confirmation.~~ Done:
+   https://github.com/dotnet/arcade/pull/17948.
+5. Follow up on maintainer review/CI answers. If the branch needs a refresh,
+   merge current main rather than rewriting history and keep the one-line diff.
+6. After merge, let Arcade `eng/common` sync flow to the consumer repos; keep
    the OpenHarmony gate-guard checks and leave frozen 11.0.2/service branches
    untouched.
