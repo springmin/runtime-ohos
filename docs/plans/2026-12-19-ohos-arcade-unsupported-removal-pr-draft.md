@@ -2,7 +2,7 @@
 
 **Status:** **submitted** as https://github.com/dotnet/arcade/pull/17948
 (opened 2026-12-20 UTC).
-`dotnet/runtime#139497` was closed on 2026-12-20T02:02:15Z and its OpenHarmony
+`dotnet/runtime#139497` was closed on 2026-12-20T07:30:06Z and its OpenHarmony
 direct-archive reuse and static OpenSSL policy are handled downstream/fork-only;
 no upstream runtime PR dependency remains.
 **Draft date:** 2026-12-19 (branch refreshed and validated 2026-12-20; PR opened 2026-12-20).
@@ -100,7 +100,7 @@ OpenHarmony NativeAOT is now functional, so remove the temporary
 ## Post-submission checklist
 
 1. ~~Confirm `dotnet/runtime#139497` is closed and recorded as downstream-only; no
-   upstream runtime PR dependency remains.~~ Done: closed `2026-12-20T02:02:15Z`.
+   upstream runtime PR dependency remains.~~ Done: closed `2026-12-20T07:30:06Z`.
 2. ~~Confirm `dotnet/arcade@main` still has the OpenHarmony entry and the branch
    still applies cleanly; merge if main moved, preserving history and the
    one-line diff.~~ Done: main `5d88130fdd1a` merged into branch; diff one line.

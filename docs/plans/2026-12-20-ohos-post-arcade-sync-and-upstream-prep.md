@@ -142,7 +142,7 @@ single-line removal. No force-push or unrelated changes were made.
 - **`pr/ohos-aot-static-crypto-archive`**:
   - local branch head `c47a26c39bb70a9c32013ed026b49908c432dd59`
   - remote branch head `8f2db71594bcf578c9cb27de33690916ac9d4a42`
-  - `dotnet/runtime#139497` is closed (`2026-12-20T02:02:15Z`).
+  - `dotnet/runtime#139497` is closed (`2026-12-20T07:30:06Z`).
   - Keep the branch as archived history; do not delete or rewrite it, and keep
     references in historical docs valid. No active script depends on it.
 - **Arcade prepared/active branches**:
