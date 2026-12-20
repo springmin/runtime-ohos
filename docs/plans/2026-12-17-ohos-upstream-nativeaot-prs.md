@@ -76,6 +76,9 @@ for this redesign (`springmin/runtime-ohos@feature/openharmony` and
   `StaticOpenSslCryptoArchive` override. Upstream static linking relies on #139498's generic
   `build-local.sh` path. No upstream Arcade PR depends on #139497; the Arcade one-line
   removal PR was opened as `https://github.com/dotnet/arcade/pull/17948` on 2026-12-20 UTC.
+- The local/remote PR branch `pr/ohos-aot-static-crypto-archive` (`c47a26c39bb` /
+  `8f2db71594bc`) is **archived and preserved** as history; it is not deleted or rewritten
+  and has no active release dependency.
 
 ## Validation
 
