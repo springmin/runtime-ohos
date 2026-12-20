@@ -96,8 +96,8 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   `127.0.0.1:44041` (old keys backed up as `~/.harmony/hdckey*.broken-20261217-212035`).
 - 11.0.2 servicing candidates remain blocked on official runtime/aspnetcore 11.0.2 packs
   (expected 2027-01-12); `selftest-packs.sh` T9 retains the known-unpublished-pack baseline.
-- Upstream ICU PR dotnet/runtime#139493 is open (branch pushed to `springmin/runtime-ohos:pr/ohos-icu-loader`); mergeability is clean. Review follow-up `0f3e7a79928` keeps the generic ICU probe and `DOTNET_ICU_VERSION_OVERRIDE` as fallback; both review comments were answered. On API 26: HAP preloaded ICU 74.2 `cultures=860` / ICU 72.1 `cultures=819`, direct shell no-preload `860`/`819`, legacy-only fallback `860`, override=72 fallback `819`; native loader probe direct/preload `LoadICU=1`. See `2026-12-18-ohos-icu-review-validation.md`. Full SDK CLI redist rebuild/artifact verification passed in `ohos-full-build.yml` run `50200969199` (artifact `ohos-build-openharmony-arm64-50200969199`); local SDK source changes and offline artifact gates passed.
-- NativeAOT candidate validation added (`scripts/test-ohos-aot-upstream-candidates.sh`): candidate 1 9/9 checks, candidate 2 7/7 checks (after #139498 review change: openharmony/linux/android/freebsd included; windows/osx/ios excluded), plus negative controls fail on the unmodified peer checkout. Upstream PRs dotnet/runtime#139497 (`pr/ohos-aot-static-crypto-archive` @ `eee6ea716e7`, +4/-2) and dotnet/runtime#139498 (`pr/ohos-ilcompiler-native-sources` @ `0e6947532ce`, all-ELF-host condition applied from review) are OPEN and mergeable. See `2026-12-17-ohos-upstream-nativeaot-prs.md`.
+- [Historical 2026-12-17; #139493 has since **MERGED** 2026-12-18 at `926e92a13d`.] Upstream ICU PR dotnet/runtime#139493 was open (branch pushed to `springmin/runtime-ohos:pr/ohos-icu-loader`); mergeability was clean. Review follow-up `0f3e7a79928` keeps the generic ICU probe and `DOTNET_ICU_VERSION_OVERRIDE` as fallback; both review comments were answered. On API 26: HAP preloaded ICU 74.2 `cultures=860` / ICU 72.1 `cultures=819`, direct shell no-preload `860`/`819`, legacy-only fallback `860`, override=72 fallback `819`; native loader probe direct/preload `LoadICU=1`. See `2026-12-18-ohos-icu-review-validation.md`. Full SDK CLI redist rebuild/artifact verification passed in `ohos-full-build.yml` run `50200969199` (artifact `ohos-build-openharmony-arm64-50200969199`); local SDK source changes and offline artifact gates passed.
+- NativeAOT candidate validation added (`scripts/test-ohos-aot-upstream-candidates.sh`): candidate 1 9/9 checks, candidate 2 7/7 checks (after #139498 review change: openharmony/linux/android/freebsd included; windows/osx/ios excluded), plus negative controls fail on the unmodified peer checkout. At the time, upstream PRs dotnet/runtime#139497 (`pr/ohos-aot-static-crypto-archive` @ `eee6ea716e7`, +4/-2) and dotnet/runtime#139498 (`pr/ohos-ilcompiler-native-sources` @ `0e6947532ce`, all-ELF-host condition applied from review) were OPEN and mergeable; later #139498 merged 2026-12-18 (`8208034bef8b`) and #139497 closed 2026-12-20 as downstream-only. See `2026-12-17-ohos-upstream-nativeaot-prs.md`.
 
 ## Closeout status (2026-12-18)
 
@@ -245,8 +245,9 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   embeds OpenSSL (`--exclude-libs,ALL`), while the NativeAOT pack also carries a dlopen-shim `.a`
   (`FEATURE_DISTRO_AGNOSTIC_SSL_STATIC=1`); the direct archive for `StaticOpenSslLinking=true`
   must match the app's static `libssl.a`/`libcrypto.a` and is supplied by the workload through
-  `StaticOpenSslCryptoArchive`/`StaticSslLibs`. #139497 remains OPEN awaiting review/CI (current
-  red checks are unrelated Helix test failures/cancel). On Arcade #17907, jkotas confirmed
+  `StaticOpenSslCryptoArchive`/`StaticSslLibs`. [Historical 2026-12-18: #139497 was then OPEN
+  awaiting review/CI (red checks were unrelated Helix failures); it was later closed on
+  2026-12-20 as downstream-only.] On Arcade #17907, jkotas confirmed
   openharmony should be removed from the unsupported list entirely once NativeAOT works;
   **#17907 was closed** on 2026-12-18 so it does not extend the denylist beyond #17723.
 

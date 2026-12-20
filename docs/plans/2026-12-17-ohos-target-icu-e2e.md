@@ -74,7 +74,15 @@ HAP install, so the physical API 20 device remains required for the full HAP mat
 - Plain probe UI shell does not emit the optional host status log line; the device gate now
   asserts the managed `GLOBPROBE` output and app-local `ICU_DATA` path. The host-level status
   contract remains covered by `selftest-host-icu.sh` and the managed MAUI apps.
-- Still open from the broader plan: full SDK CLI redist rebuild/artifact verification on Linux
-  CI, refreshed workload bundles carrying ICU assets (published `1.0.3`/`1.0.12` predate ICU
-  staging; `1.0.8` is unpublished), official 11.0.2 runtime/aspnetcore packs, and maintainer
-  confirmation before opening the prepared upstream ICU PR.
+- **Follow-up status (updated 2026-12-20; supersedes the earlier open list):**
+  - Full SDK CLI redist rebuild/artifact verification on Linux CI: **done** —
+    `ohos-full-build.yml` run `50200969199` and final standard full build run
+    `50494228448` (SDK tarball SHA-256 `a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af`).
+  - Refreshed workload bundles carrying ICU assets: **published** — fork prerelease
+    `ci-openharmony-workload-12-r5` has `openharmony-workload-1.0.19.tar.gz`
+    (SHA-256 `8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f`);
+    published `1.0.3`/`1.0.12` remain historical, `1.0.8` is superseded.
+  - Upstream ICU PR: **merged** — `dotnet/runtime#139493` merged 2026-12-18 (`926e92a13d`).
+  - Still outstanding: physical API 20 device for the full HAP/ArkUI/Ability matrix (API
+    21/22/24/25 also lack real device/container coverage), tzdata/sandbox follow-up noted
+    above, and official .NET 11.0.2 runtime/aspnetcore packs (expected 2027-01-12).
