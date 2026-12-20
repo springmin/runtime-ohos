@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-18（根据当日审计结果修订）
 **Scope:** `runtime-ohos`, `sdk-ohos`, `aspnetcore-ohos`, `maui-ohos`, `ohos-workload`, `dotnet/arcade` 与其 vendored `eng/common/native/NativeAotSupported.props`
-**Status:** 分析已按审计结果修订；runtime P0 修复已在 fork 分支 `fix/nativeaot-gate-p0`（当前 fork head `57e789151677dc96d53878b463af8d1262cd7384`；源码修复 `a73f328715c1` 之后仅 workflow 增强）落地；标准 `--bootstrap` 三变体、`tools.cdac`、`clr.toolstests` 与最新 commit 增强包检查 `50349409561` 全部通过；上游 `dotnet/runtime#139498` 已合并，`#139497` 仍待 review，`dotnet/arcade#17907` 已关闭；未修改上游，未新开上游 PR（2026-12-18 晚更新）。2026-12-19 已按 jkotas 对 `#139497` 的最新 review 完成 redesign 并推送 fork（`feature/openharmony@ba87efd5e8f`、PR 分支本地 `c47a26c39bb` / 远端 `8f2db71594bc`，已更新既有 #139497；未重定基/未合并/未新开上游 PR），详见 §4.6 新增小节。
+**Status:** 分析已按审计结果修订；runtime P0 修复已在 fork 分支 `fix/nativeaot-gate-p0`（当前 fork head `57e789151677dc96d53878b463af8d1262cd7384`；源码修复 `a73f328715c1` 之后仅 workflow 增强）落地；标准 `--bootstrap` 三变体、`tools.cdac`、`clr.toolstests` 与最新 commit 增强包检查 `50349409561` 全部通过；上游 `dotnet/runtime#139498` 已合并，`#139497` 仍待 review，`dotnet/arcade#17907` 已关闭；未修改上游，未新开上游 PR（2026-12-18 晚更新）。2026-12-19 已按 jkotas 对 `#139497` 的最新 review 完成 redesign 并推送 fork（`feature/openharmony@ba87efd5e8f`、PR 分支本地 `c47a26c39bb` / 远端 `8f2db71594bc`，已更新既有 #139497；未重定基/未合并/未新开上游 PR），详见 §4.6 新增小节。**2026-12-19 晚（下游化规划假设）**：已回复 jkotas（`discussion_r4990385635`），确认 `#139498` 已覆盖通用 `build-local.sh` 路径并同意关闭 `#139497`；按 `#139497` 关闭并留在下游处理，fork 永久保留 direct-archive 构建配置与 runtime-pack reuse hook，Arcade unsupported 移除 PR 不再等待 `#139497`（详见文末「下游化处理与 Arcade 解锁准备」）。
 **Related audit:** `docs/plans/2026-12-18-ohos-nativeaot-gate-consumer-audit.md`
 
 ---
@@ -44,7 +44,7 @@
   - portable RID graph 已包含 `openharmony-*`；
   - ICU 加载后端 `dotnet/runtime#139493` 已合并。
 - fork 侧已经在 API 26 真机跑通 NativeAOT HAP、静态 OpenSSL、ICU 72/74、MAUI AOT。
-- `dotnet/runtime#139498`（ELF host 的 ILCompiler native source 打包）已合并（merge commit `8208034bef8bd7ab4e3f759798ee1ebac8d94be5`，2026-12-18），fork PR 分支已删除；`dotnet/runtime#139497` 仍 OPEN，jkotas 最新 review 要求 NativeAOT shim 与 CoreCLR 一样使用 `FEATURE_DISTRO_AGNOSTIC_SSL=0` 且 `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 留在 fork；已完成无新增属性的 redesign 并推送 fork 更新 #139497 分支（远端 `8f2db71594bc`，见 §4.6）。
+- `dotnet/runtime#139498`（ELF host 的 ILCompiler native source 打包）已合并（merge commit `8208034bef8bd7ab4e3f759798ee1ebac8d94be5`，2026-12-18），fork PR 分支已删除；`dotnet/runtime#139497` 仍 OPEN，jkotas 最新 review 要求 NativeAOT shim 与 CoreCLR 一样使用 `FEATURE_DISTRO_AGNOSTIC_SSL=0` 且 `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` 留在 fork；已完成无新增属性的 redesign 并推送 fork 更新 #139497 分支（远端 `8f2db71594bc`，见 §4.6）。2026-12-19 晚已回复 jkotas（`discussion_r4990385635`）并同意关闭 `#139497`；规划假设：`#139497` 关闭并留在下游/fork-only，上游通用静态链接路径由 `#139498` 的 `build-local.sh` 覆盖，fork 保留 direct-archive 配置与 reuse hook。
 - 上游 bootstrap 机制（`--bootstrap` / `--use-bootstrap`）已在 runtime 代码和文档中，`Build.proj` 的 `SetupBootstrapLayout` 会复制 ref/runtime/host/aotsdk/ridgraph；fork 分支正在补齐 BuildIntegration targets 的 bootstrap 布局支持。
 
 ### 1.2 为什么不能直接删 gate
@@ -123,7 +123,7 @@
 ### Phase 1：完成 runtime 标准 NativeAOT 路径（修订）
 
 1. **用标准 bootstrap 流程验证三变体（最高优先级；standard/allpacks 已通过）**：
-   - 先合入现有 PR（`#139497`、`#139498`，待维护者）并删除 fork 中的重复分支（后续动作待合入）。
+   - `#139498` 已合入；`#139497` 已回复并计划关闭/下游化（不再等待上游动作），后续上游同步时使用 split `runtime.Microsoft.DotNet.ILCompiler.proj` 条件并移除 fork 重复条件、保留 fork direct-archive hook/配置。
    - 在 fork 分支用标准 `--bootstrap` 跑：
      - `standard`: `./build.sh clr+libs+packs -c release -arch arm64 -cross -os openharmony -bootstrap /p:NativeAotSupported=true ...`
      - `allpacks`: 加 `/p:DotNetBuildAllRuntimePacks=true /p:BuildHostTools=true`
@@ -211,10 +211,10 @@
 1. **先在 fork/测试分支用标准 `--bootstrap` + `/p:NativeAotSupported=true` 试跑全套**（不落永久 override），提前暴露所有 gate 消费方失败；
 2. 完成并验证 runtime / sdk / aspnetcore / maui / workload 的移除提交，使其在强制 true 下通过；
 3. 等待并协调上游：
-   - `#139498` 已合入，后续同步上游 main 时删除 fork 重复的 native-source 打包条件并改用 split 项目；`#139497` 合入后删除 fork 中的同款临时 hook；
+   - `#139498` 已合入，后续同步上游 main 时删除 fork 重复的 native-source 打包条件并改用 split 项目；`#139497` 已计划关闭/下游化，fork 保留同款 runtime-pack reuse hook 与 direct-archive 构建配置作为永久下游维护项；
    - `#17907` 已关闭，不再保留 cross-target denylist 扩展；最终移除只针对 `#17723` 的 `TargetOS != openharmony` 条目；
    - 在未获确认前不新开上游 PR、不 retroactively retarget/merge PR；
-4. **Arcade 提移除 PR**（仅在用户确认后）：删除 `TargetOS != openharmony` 与 `#17907` 的 `TargetsOpenHarmony` / RID 前缀检查；
+4. **Arcade 提移除 PR**（仅在用户确认后）：删除 `TargetOS != openharmony` 与 `#17907` 的 `TargetsOpenHarmony` / RID 前缀检查；下游化规划下不再等待 `#139497`；
 5. **同步 Arcade `eng/common`** 到 runtime、sdk、aspnetcore、maui，删除所有本地覆盖和构建参数；
 6. **跑完整矩阵后**更新账本/文档、关闭或说明 `#137243` 已被标准构建 + feed 模式取代，按需更新 `#132866` 记录；
 7. **后续清理**：删除已完成历史使命的 fork 脚本/兼容别名，保留短期兼容转发即可；加 CI 防回归检查，禁止再引入 OpenHarmony 专用 `NativeAotSupported=false`。
@@ -329,7 +329,7 @@
 - `docs/plans/2026-10-03-ohos-aotpack-structural.md`：AOT runtime pack 的 shim / static archive 拆分
 - `docs/plans/2026-09-03-nativeaot-platform-analysis.md`：NativeAOT 在 macOS / linux-musl / OpenHarmony 分流机制
 - `docs/workflow/building/coreclr/cross-building.md`：community RID 的 `--bootstrap` / `--use-bootstrap` 标准文档
-- `dotnet/runtime#139497`（OPEN，已推送 redesigned PR 分支：本地 `c47a26c39bb` / 远端 `8f2db71594bc`，改为 OpenHarmony 复用 runtime-pack direct archive、无新增属性；2026-12-19 按 jkotas review redesign）
+- `dotnet/runtime#139497`（OPEN → 2026-12-19 已回复 `discussion_r4990385635` 并计划关闭/下游化；已推送 redesigned PR 分支：本地 `c47a26c39bb` / 远端 `8f2db71594bc`，改为 OpenHarmony 复用 runtime-pack direct archive、无新增属性；2026-12-19 按 jkotas review redesign）
 - `dotnet/runtime#139498`（MERGED，ILCompiler native sources for ELF hosts，merge commit `8208034bef8b`）
 - `dotnet/runtime#139493`（MERGED，OpenHarmony ICU loader）
 - `dotnet/arcade#17723`（MERGED，临时 `TargetOS != openharmony`）
@@ -579,7 +579,7 @@
 
 ### 本地彻底清理与验证结论（2026-12-19 晚，移除 PR 前）
 
-> 结论：本地静态清理、downstream 新 direct archive 适配与端到端验证已完成；`dotnet/runtime#139424` / `dotnet/sdk#57618` 经核对为非阻塞项（仅 R2R/Crossgen2 目标 OS 列表/测试对齐，OpenHarmony 识别已由已合入的 `#137328` / `sdk#56732` 提供，且不触及 `NativeAotSupported.props`）。Arcade 移除 PR 仍不立即提：等待 `#139497` 维护者反馈/合入；本地准备工作已完成，可在确认后提交。
+> 结论：本地静态清理、downstream 新 direct archive 适配与端到端验证已完成；`dotnet/runtime#139424` / `dotnet/sdk#57618` 经核对为非阻塞项（仅 R2R/Crossgen2 目标 OS 列表/测试对齐，OpenHarmony 识别已由已合入的 `#137328` / `sdk#56732` 提供，且不触及 `NativeAotSupported.props`）。Arcade 移除 PR 当时不立即提：等待 `#139497` 维护者反馈/合入；2026-12-19 下游化规划更新后该阻塞解除（`#139497` 计划关闭/留在下游，见文末），仍需用户明确确认后提交。
 
 - **静态清理审计（active branches）**：
   - `runtime-ohos@feature/openharmony`、`sdk-ohos@feature/openharmony`、`aspnetcore-ohos@feature/openharmony`、`maui-ohos@feature/openharmony`（props 经 `git show` 核对；当前本地 probe 工作区为 `ci/hostapp-12-aot-probe`，其 props 同样通过）均无 OpenHarmony 专用 `NativeAotSupported=false` 覆盖或 `-p:NativeAotSupported=false` 构建参数；四个 gate-guard 脚本全部 PASS。源码搜索仅命中 guard 脚本自身模式与历史文档说明。
@@ -596,7 +596,7 @@
   - 用更新后的 workload 源码重打 Sdk 1.0.7 pack 并组装临时 workload bundle `/tmp/opencode/openharmony-workload-1.0.19-redesign.tar.gz`（SHA-256 `8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f`）。
   - 以标准 SDK tarball（SHA-256 `4e2bec921e32e5970f845685bb3ab699e1a1057b984dbda844835d8f7f3d78e6`）在隔离空缓存运行更新后的 `clean-machine-nativeaot.sh`（work root `/tmp/opencode/clean-nativeaot-redesign`，summary `.../run/logs/summary.txt`）**PASS**：安装 SDK + workload 后验证 shared crypto shim 为 OpenSSL 3.5.10；fresh restore 得到 direct runtime-pack archive（无 `opensslshim.c.o`）；fresh/clean/incremental-noop 产物均 6,265,184 B、AArch64、`NEEDED` 仅 `libc.so`、含 `OpenSSL 3.5.10`，SHA-256 均为 `ae95a0a5bb050ef187b05a3a83129d1c3cf8e0fe1829465e2b7f4bb06359670a`；changed-source 为 `9c6536bda8bcb276dcdea2d0101740bf633ae9817c1f2381cbd6adc0369d5d87`；显式 matched-archive override 同样成功且使用 override 消息。
   - 说明：本次本地矩阵通过替换现有 CI feed/workload 产物验证新 direct archive、targets 与 workload/sdk 脚本闭环；尚未在 CI 全量重跑 runtime 标准构建 → aspnetcore → SDK 产品链路，也未刷新已发布固定资产（1.0.19/r4 原 SHA 不变）。待用户确认后可推送并触发新 feed/产品链路 CI。
-- **结论边界**：`#139424` / `dotnet/sdk#57618` 非阻塞；Arcade 移除 PR 的技术与本地验证准备已充分，但仍应等 `#139497` 获得维护者反馈/合入（以及 `#1863`/上游 CI 状态明确）再提交，PR 保持只删 `'$(TargetOS)' != 'openharmony'` 一行。物理 API 20 设备矩阵仍按既定要求暂缓，仅作为残余范围记录。
+- **结论边界**：`#139424` / `dotnet/sdk#57618` 非阻塞；Arcade 移除 PR 的技术与本地验证准备已充分；2026-12-19 下游化规划更新后不再等待 `#139497`（`#1863`/上游 CI 状态亦非阻塞），仍需用户确认后提交，PR 保持只删 `'$(TargetOS)' != 'openharmony'` 一行。物理 API 20 设备矩阵仍按既定要求暂缓，仅作为残余范围记录。
 
 #### CI 全量链路重跑（2026-12-19 晚，完成）
 
@@ -612,7 +612,7 @@
   - 安装后 shared crypto shim 校验为 OpenSSL 3.5.10；fresh restore 的 NativeAOT runtime pack `.a` 为 direct（无 `opensslshim.c.o`）。
   - fresh / clean / incremental no-op 产物：6,265,184 B，AArch64 machine 183，`NEEDED` 仅 `libc.so`，含 `OpenSSL 3.5.10`，SHA-256 均为 `67e802bd79d386313847ab5eef3e5e07b452b6c7b35ae1a6586111ffad7b8f61`。
   - changed-source 产物 SHA-256 `4c447b505ae2733b8d708af3d30cbc9554ff8d3af23c7fabbcd79b38ccf58311`；可选 matched-archive override 产物 SHA-256 `3f1e89c0579a96f0c339138d80a8ca131b11843890ea573439b32d2c89726c4a`（staged archive 与 CI pack archive 构建路径不同，均通过）。
-- **结论更新**：runtime 标准构建 → aspnetcore → SDK 产品构建 → 新产物 clean-machine NativeAOT 验证的完整 CI/本机闭环已通过；当前唯一仍需等待的上游动作是 `#139497` 的维护者 review/合入（以及 `#1863`/上游 CI 相关维护者确认），Arcade 一行移除 PR 的本地证据链已完整齐备。
+- **结论更新**：runtime 标准构建 → aspnetcore → SDK 产品构建 → 新产物 clean-machine NativeAOT 验证的完整 CI/本机闭环已通过；当时唯一仍需等待的上游动作是 `#139497` 的维护者 review/合入（以及 `#1863`/上游 CI 相关维护者确认），Arcade 一行移除 PR 的本地证据链已完整齐备。**2026-12-19 下游化规划更新**：`#139497` 已回复并计划关闭/留在下游，不再阻塞 Arcade 移除 PR（见文末新节）。
 - **移除 PR 准备与 CI 配置固化（2026-12-19 深夜，已执行，仍未提交上游 PR）**：
   - Arcade 准备分支 `springmin/arcade@fix/nativeaot-openharmony-removal-upstream` 已核对：commit `d2322583044d296a5ec4a8e563e003f8b987040d`，基于当前 `dotnet/arcade@main` `4ce75c140abbd869095ed55456da82fb822acf88`，仅删除 `eng/common/native/NativeAotSupported.props` 的 `'$(TargetOS)' != 'openharmony'` 一行；PR 标题/正文/提交清单草稿写入 `2026-12-19-ohos-arcade-unsupported-removal-pr-draft.md`，**未提交 PR**。
   - `sdk-ohos` standard workflow 默认配置固化：`ohos-standard-full-build.yml` 的 `workload_version=1.0.19`、`workload_tag=ci-openharmony-workload-12-r5`、`workload_sha256=8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f`、`buildid=20261219.3`，并加注已验证 runtime run `50489877861` 与 SDK SHA `a3c2506155...`；`ohos-clean-machine-nativeaot.yml` 的 static dir 描述更新为 runtime pack 提供 direct archive（目录只需 `libssl.a`/`libcrypto.a`）。
@@ -620,8 +620,39 @@
 ### 最终收口结论
 
 - 目标“真正删除”闭环在 fork 上全部打通：runtime 标准 `--bootstrap` allpacks 产出 OpenSSL 3.5.10 LTS feed（run `50458083777`，gate probe `50464563206` success），aspnetcore shared framework + bundled tools AOT + NativeAotTestApp 实际发布成功（run `50463285655`，artifact `17300057006`），Components.Testing PackageConsumer NativeAOT package E2E 实际执行成功（run `50473017681`，117 tests / 0 failed / 0 skipped，artifact `17304336027`），标准 sdk 完整产品流水线成功（run `50477051146`，SDK SHA-256 `4e2bec92...`，artifact `17305418756` 镜像 `ci-standard-sdk-12-3510`），最终新 SDK clean-machine 隔离矩阵 PASS。
-- 分支/上游收口：活跃规范分支均无 `NativeAotSupported=false` 且有 gate-guard；未来分支继承该策略；冻结历史/服务分支（含 11.0.2 等官方 packs）不重写；release tag 保持 `v<version>-openharmony` 规则且未新建 `-ohos` tag；Arcade upstream-ready 单行删除分支已准备但未开上游 PR；#139493/#139498 已合入，#139497/#139424/sdk#57618/#1863 仍为上游待办。
+- 分支/上游收口：活跃规范分支均无 `NativeAotSupported=false` 且有 gate-guard；未来分支继承该策略；冻结历史/服务分支（含 11.0.2 等官方 packs）不重写；release tag 保持 `v<version>-openharmony` 规则且未新建 `-ohos` tag；Arcade upstream-ready 单行删除分支已准备但未开上游 PR；#139493/#139498 已合入；`#139497` 已回复并计划关闭、留在下游；#139424/sdk#57618/#1863 仍为上游待办但不阻塞 Arcade 移除 PR。
 - 按用户指示仍显式暂缓/未完成项：物理 API 20 设备上的 HAP/ArkUI/Ability 全矩阵（容器 API 20/23/26 用户态/ICU 验证已完成并在 §4.5/独立文档记录）；真实 Maps/BlazorWebView/PlatformImage 产品实现；非共享 shell 可安装 HAP 真机运行；上游 PR 合并/收口。其余本地可完成的 fork 验证与文档收口均已完成。
+
+### 下游化处理与 Arcade 解锁准备（2026-12-19 晚，规划假设）
+
+- **`#139497` 状态更新**：已向 `jkotas` 的 review 线程发送回复
+  `https://github.com/dotnet/runtime/pull/139497#discussion_r4990385635`，确认
+  `#139498` 合入后 `StaticOpenSslLinking=true` 已可通过通用 `build-local.sh` 路径在
+  OpenHarmony 工作；本 PR 只剩避免 fork/downstream direct-archive pack 重复本地编译的
+  优化价值，并明确同意关闭 PR、将 runtime-pack reuse 保留在 fork。实际关闭动作待
+  maintainer 回复/确认（规划假设：PR 关闭）。
+- **下游长期保留项**：`runtime-ohos@feature/openharmony` 继续保留
+  `Microsoft.NETCore.Native.Unix.targets` 的 OpenHarmony runtime-pack archive reuse hook
+  与 `StaticOpenSslCryptoArchive` override，以及 `build-native.sh` /
+  `System.Security.Cryptography.Native` 的直接静态 OpenSSL 构建配置；后续同步上游 `main`
+  时不得将其误删。上游通用静态链接由 `#139498` 的 `build-local.sh` 路径覆盖。
+- **Arcade PR 草稿调整**：
+  `docs/plans/2026-12-19-ohos-arcade-unsupported-removal-pr-draft.md` 已更新：
+  - 状态改为“prepared, not submitted；假设 `#139497` 关闭并下游化，无上游 runtime PR 依赖”；
+  - PR body 删除 `#139497` 依赖条目，改为说明 downstream-only static OpenSSL policy，
+    上游依赖仅列已合并的 `#132953/#136185/#139493/#139498/#137328` 与 `dotnet/sdk#56732`；
+  - 上游 Validation 改为 `NativeAotSupported` 属性矩阵与无 OpenHarmony false override；
+    fork runtime/SDK/clean-machine CI 证据移入明确标注的
+    “Downstream fork validation (extra context, not a prerequisite)”；
+  - `#139424`、`dotnet/sdk#57618`、`dotnet/dotnet-buildtools-prereqs-docker#1863` 均标为
+    非阻塞；提交 checklist 删除“等待 `#139497`”并保留“需用户明确确认后提交上游 PR”。
+- **Arcade 分支状态复核**：`springmin/arcade@fix/nativeaot-openharmony-removal-upstream`
+  `d2322583044d` 仍基于 `dotnet/arcade@main` `4ce75c140abb`，diff 仍只删除
+  `'$(TargetOS)' != 'openharmony'` 一行；当前无需改代码或重建分支，若提交前 main 前进则
+  合并最新 main 并保持单行 diff（不 force rewrite）。提交前仍需用户确认。
+- **非阻塞上游项**：`#139424`（Crossgen2 target OS 列表）、`dotnet/sdk#57618`（R2R target
+  OS 列表）、`dotnet/dotnet-buildtools-prereqs-docker#1863`（OpenSSL 3.5.10/PIC prereqs
+  镜像）均不阻塞 Arcade unsupported 条目移除。
 
 ### ASP.NET Core 实际 E2E（runtime pack、bundled tools、NativeAotTestApp、PackageConsumer）
 

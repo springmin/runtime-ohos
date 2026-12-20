@@ -1,6 +1,9 @@
 # Draft: dotnet/arcade NativeAotSupported OpenHarmony removal PR
 
-**Status:** prepared, **not submitted** (waiting for `dotnet/runtime#139497` maintainer feedback/merge).
+**Status:** prepared, **not submitted**. Planning assumption (2026-12-19):
+`dotnet/runtime#139497` is closed and its OpenHarmony direct-archive reuse and
+static OpenSSL policy are handled downstream/fork-only; no upstream runtime PR
+dependency remains.
 **Draft date:** 2026-12-19.
 
 ## Branch
@@ -35,28 +38,28 @@ OpenHarmony NativeAOT is now functional, so remove the temporary
 - `dotnet/runtime#136185` added NativeAOT and pack integration.
 - `dotnet/runtime#139493` (ICU loader) and `dotnet/runtime#139498` (ILCompiler
   native sources for non-mobile ELF hosts) are merged.
-- `dotnet/runtime#139497` aligns the NativeAOT static OpenSSL crypto archive
-  with the regular CoreCLR configuration (`FEATURE_DISTRO_AGNOSTIC_SSL=0`) and
-  reuses the runtime-pack archive on OpenHarmony. (Update status link if merged
-  before submission.)
+- OpenHarmony-specific static OpenSSL archive reuse and the OpenSSL 3.5.10 LTS
+  PIC direct-archive pack policy remain downstream/fork-only. Upstream OpenHarmony
+  NativeAOT static linking uses the generic `build-local.sh` path enabled by
+  merged `dotnet/runtime#139498`, so this Arcade change does not depend on any
+  fork-only runtime change.
 - `dotnet/arcade#17907` was closed in favor of removing OpenHarmony from the
   unsupported list entirely rather than extending the denylist.
 
 ### Validation
 
-- OpenHarmony runtime standard `allpacks` + consumer PublishAot CI run
-  `springmin/runtime-ohos` `50489877861` passed; runtime pack static crypto
-  archive is direct (no `opensslshim.c.o`) and consumer E2E published with
-  `PublishAot=true`.
-- SDK standard product build (`runtime feed -> aspnetcore -> SDK`) run
-  `springmin/sdk-ohos` `50494228448` passed; SDK tarball SHA-256
-  `a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af`.
-- Fresh-artifact clean-machine NativeAOT matrix passed: restored runtime-pack
-  archive is direct; AArch64 output links only `libc.so` and statically embeds
-  OpenSSL 3.5.10 LTS.
-- Active consumer branches (runtime/sdk/aspnetcore/maui) have no OpenHarmony
-  `NativeAotSupported=false` overrides, and all evaluate `NativeAotSupported=true`
-  for `TargetOS=openharmony` and OpenHarmony RID forms.
+- Property evaluation with `NativeAotSupported.props` after the one-line removal:
+  `NativeAotSupported=true` for `TargetOS=openharmony`, `TargetsOpenHarmony=true`,
+  `TargetRid=openharmony-arm64`, `PortableTargetRid=openharmony.26-arm64`, and
+  `RuntimeIdentifier=openharmony-arm64`; other supported OS inputs remain
+  unchanged and unsupported OS inputs remain rejected.
+- Active consumer branches (runtime/sdk/aspnetcore/maui) have no
+  OpenHarmony-specific `NativeAotSupported=false` overrides or
+  `-p:NativeAotSupported=false` build arguments.
+- Merged upstream prerequisites: OpenHarmony build infrastructure/RID
+  (`#132953`), NativeAOT and pack integration (`#136185`), ICU loader (`#139493`),
+  ILCompiler native sources (`#139498`), and target OS / RID recognition
+  (`#137328`, `dotnet/sdk#56732`).
 
 ### Related
 
@@ -65,7 +68,23 @@ OpenHarmony NativeAOT is now functional, so remove the temporary
   `dotnet/runtime#137328` and `dotnet/sdk#56732`, so they do not gate this
   removal.
 - `dotnet/dotnet-buildtools-prereqs-docker#1863` tracks the upstream OpenSSL
-  3.5.10/PIC prereqs image follow-up.
+  3.5.10/PIC prereqs image follow-up; the existing `#1786` image covers the
+  upstream OpenHarmony community build leg and does not gate this one-line
+  removal.
+- Static OpenSSL direct-archive build policy is downstream-only and is not part
+  of this PR.
+
+### Downstream fork validation (extra context, not a prerequisite)
+
+- `springmin/runtime-ohos` OpenHarmony allpacks + consumer PublishAot run
+  `50489877861` passed; `springmin/sdk-ohos` standard product build run
+  `50494228448` passed (SDK tarball SHA-256
+  `a3c25061558d325aaafb9b270a69e32e9c222de4b493ed72969f2503e7a0f0af`).
+- Fresh-artifact clean-machine NativeAOT matrix passed, with AArch64 output
+  linking only `libc.so` and statically embedding OpenSSL 3.5.10 LTS.
+- These runs use the fork-only OpenHarmony direct-archive configuration and are
+  provided only as downstream evidence; they are not required for the
+  `NativeAotSupported` property change.
 
 > [!NOTE]
 > This PR was authored with AI assistance (agent tooling) under the author's direction.
@@ -73,13 +92,16 @@ OpenHarmony NativeAOT is now functional, so remove the temporary
 
 ## Submission checklist (before opening)
 
-1. Wait for `dotnet/runtime#139497` maintainer LGTM/merge (or explicit maintainer
-   confirmation that the fork validation is sufficient).
+1. Confirm `dotnet/runtime#139497` is closed and recorded as downstream-only;
+   no upstream runtime PR dependency remains.
 2. Confirm `dotnet/arcade@main` still has the OpenHarmony entry and the branch
-   still applies cleanly; recreate/refresh the fork branch from current main if
-   needed.
-3. Open a single one-line PR; paste the current run/artifact links and update
-   `#139497` status in the body.
-4. Do not include fork-only `StaticOpenSslCryptoArchive`,
-   `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC`, static OpenSSL distribution, or HAP
-   changes.
+   still applies cleanly; if main moved, merge it into the branch while keeping
+   the one-line diff, without force-pushing rewritten history.
+3. Re-check the `NativeAotSupported` property matrix and gate-guard scripts if
+   the branch is refreshed.
+4. Open a single one-line PR only after explicit user confirmation of the
+   upstream submission; use the updated body and keep fork-only direct-archive
+   configuration out of the PR.
+5. After merge, let Arcade `eng/common` sync flow to the consumer repos; keep
+   the OpenHarmony gate-guard checks and leave frozen 11.0.2/service branches
+   untouched.
