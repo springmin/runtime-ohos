@@ -4,14 +4,14 @@
 `dotnet/runtime#139497` is closed and its OpenHarmony direct-archive reuse and
 static OpenSSL policy are handled downstream/fork-only; no upstream runtime PR
 dependency remains.
-**Draft date:** 2026-12-19.
+**Draft date:** 2026-12-19 (branch refreshed and validated 2026-12-20).
 
 ## Branch
 
 - Fork: `springmin/arcade`
 - Branch: `fix/nativeaot-openharmony-removal-upstream`
-- Commit: `d2322583044d296a5ec4a8e563e003f8b987040d`
-- Base: `dotnet/arcade@main` `4ce75c140abbd869095ed55456da82fb822acf88` (verified current on 2026-12-19)
+- Commit: `42f4020043f5443d80d60d657cce4fd19629ef0e` (merge of current main into the original one-line removal commit `d2322583044d296a5ec4a8e563e003f8b987040d`; parents `d2322583` + `5d88130f`)
+- Base: `dotnet/arcade@main` `5d88130fdd1a32c9d6bb3adb512a338301b24092` (verified current on 2026-12-20 UTC; previously `4ce75c140abb`)
 - Diff: one line removed in `eng/common/native/NativeAotSupported.props`:
 
 ```diff
@@ -48,11 +48,15 @@ OpenHarmony NativeAOT is now functional, so remove the temporary
 
 ### Validation
 
+- Branch is based on current `dotnet/arcade@main` (`5d88130fdd1a`); merging main into the
+  original removal commit preserved history and the diff remains only the one-line removal
+  in `eng/common/native/NativeAotSupported.props`.
 - Property evaluation with `NativeAotSupported.props` after the one-line removal:
   `NativeAotSupported=true` for `TargetOS=openharmony`, `TargetsOpenHarmony=true`,
   `TargetRid=openharmony-arm64`, `PortableTargetRid=openharmony.26-arm64`, and
-  `RuntimeIdentifier=openharmony-arm64`; other supported OS inputs remain
-  unchanged and unsupported OS inputs remain rejected.
+  `RuntimeIdentifier=openharmony-arm64`. An 18-case matrix confirmed that only the
+  OpenHarmony target cases changed from empty to `true`; other supported OS/arch
+  inputs remain unchanged and unsupported OS/arch inputs remain rejected.
 - Active consumer branches (runtime/sdk/aspnetcore/maui) have no
   OpenHarmony-specific `NativeAotSupported=false` overrides or
   `-p:NativeAotSupported=false` build arguments.

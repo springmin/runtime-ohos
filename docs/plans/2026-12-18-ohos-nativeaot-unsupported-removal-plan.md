@@ -646,10 +646,22 @@
     “Downstream fork validation (extra context, not a prerequisite)”；
   - `#139424`、`dotnet/sdk#57618`、`dotnet/dotnet-buildtools-prereqs-docker#1863` 均标为
     非阻塞；提交 checklist 删除“等待 `#139497`”并保留“需用户明确确认后提交上游 PR”。
-- **Arcade 分支状态复核**：`springmin/arcade@fix/nativeaot-openharmony-removal-upstream`
-  `d2322583044d` 仍基于 `dotnet/arcade@main` `4ce75c140abb`，diff 仍只删除
-  `'$(TargetOS)' != 'openharmony'` 一行；当前无需改代码或重建分支，若提交前 main 前进则
-  合并最新 main 并保持单行 diff（不 force rewrite）。提交前仍需用户确认。
+- **Arcade 分支状态复核与刷新（2026-12-20 UTC）**：`dotnet/arcade@main` 已前进到
+  `5d88130fdd1a32c9d6bb3adb512a338301b24092`（`Yield MSBuild node while waiting for CMake build mutex (#17927)`）；
+  fork `main` 已 fast-forward 到该提交并推送。`springmin/arcade@fix/nativeaot-openharmony-removal-upstream`
+  通过合并当前 main 刷新为 `42f4020043f5443d80d60d657cce4fd19629ef0e`（parents
+  `d2322583` + `5d88130f`，保留历史、非 rewrite），`git diff main...HEAD` 仍只删除
+  `'$(TargetOS)' != 'openharmony'` 一行（`1 insertion(+), 2 deletions(-)`，props SHA-256
+  `52b3c1289e99533b0c55786566b70302bd0018570ab1133e28a15fb4cc852b40`）。活跃 fork
+  `fix/nativeaot-openharmony-cross` 同步合并 main 为 `53d0803cc300abfdfaa7b2dbad911be242edc908`，
+  diff 同样仅一行。提交前仍需用户确认。
+- **Arcade 提交前属性矩阵与 gate-guard 验证（2026-12-20 UTC）**：使用 .NET 11 SDK MSBuild 对
+  当前 main（props SHA-256 `7d1f2b71...`）与 prepared branch（`52b3c128...`）做 18 个
+  target/architecture 用例求值：仅 OpenHarmony 用例
+  （`openharmony-arm64`、`openharmony-x64`、`openharmony+TargetsOpenHarmony/RID/RI`）从空变为
+  `NativeAotSupported=true`；linux/freebsd/windows/osx/android/ios、windows-x86 保持 `true`；
+  haiku/illumos/netbsd/solaris 及 linux-s390x/ppc64le/x86 仍为空（拒绝）；断言 18/18 PASS。
+  四仓（runtime/sdk/aspnetcore/maui）`check-nativeaot-gate-removal.sh` 全部 PASS。
 - **非阻塞上游项**：`#139424`（Crossgen2 target OS 列表）、`dotnet/sdk#57618`（R2R target
   OS 列表）、`dotnet/dotnet-buildtools-prereqs-docker#1863`（OpenSSL 3.5.10/PIC prereqs
   镜像）均不阻塞 Arcade unsupported 条目移除。

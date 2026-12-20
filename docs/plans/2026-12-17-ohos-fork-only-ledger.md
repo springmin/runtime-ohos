@@ -38,11 +38,18 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   no longer cites `#139497` as a dependency; fork CI/clean-machine direct-archive results are
   explicitly labeled downstream-only, while upstream validation relies on merged prerequisites
   and `NativeAotSupported` property evaluation.
-- Arcade branch state remains valid: `springmin/arcade@fix/nativeaot-openharmony-removal-upstream`
-  (`d2322583044d`) is based on `dotnet/arcade@main` (`4ce75c14`) with a one-line removal;
-  opening the upstream PR still requires explicit user confirmation. `#139424`,
-  `dotnet/sdk#57618`, and `dotnet/dotnet-buildtools-prereqs-docker#1863` do not block this
-  one-line removal.
+- Arcade branch refreshed and validated (2026-12-20 UTC): `dotnet/arcade@main` advanced to
+  `5d88130fdd1a`; fork `main` fast-forwarded/pushed. Prepared branch
+  `springmin/arcade@fix/nativeaot-openharmony-removal-upstream` merged current main into the
+  original removal commit and is now `42f4020043f5443d80d60d657cce4fd19629ef0e` (parents
+  `d2322583` + `5d88130f`; diff still only the one-line removal; props SHA-256
+  `52b3c1289e99533b0c55786566b70302bd0018570ab1133e28a15fb4cc852b40`). Active fork
+  `fix/nativeaot-openharmony-cross` merged main to `53d0803cc300` with the same one-line diff.
+  MSBuild property matrix (18 cases): only OpenHarmony cases changed from empty to
+  `NativeAotSupported=true`; all other OS/arch cases unchanged; assertions PASS. Four repos'
+  gate-guard scripts PASS. Opening the upstream PR still requires explicit user confirmation;
+  `#139424`, `dotnet/sdk#57618`, and `dotnet/dotnet-buildtools-prereqs-docker#1863` do not
+  block this one-line removal.
 
 ## Local validation evidence (2026-12-17)
 
