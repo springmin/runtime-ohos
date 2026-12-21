@@ -262,3 +262,10 @@ path for direct roots, explicit `intermediates present` fallback for the three-l
 chain, and the definitive `rc=2305010` mapping. API 26/7.0 passed the same self/direct/
 multilevel cases before the local VM run hit its wall-clock limit (the full API 26
 matrix had already passed in the earlier manual run).
+
+Hosted CI validation: `shim-ohos-check` run `50787662331` (commit `7ec4b040b22`,
+2026-12-21) completed **success**, including the cross-built shim/fake-stub artifacts and
+the `ubuntu-24.04-arm` API 20/23/26 DockerHarmony fallback matrix job (the earlier
+`50781085825` run failed only because the probe build ran inside the runtime checkout's
+SDK 12 `global.json`; the runner now builds from its temp work directory with the
+setup-dotnet 11 SDK).
