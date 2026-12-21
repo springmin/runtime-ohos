@@ -159,3 +159,43 @@ Matrix result on the API 26 device (built shim, `CustomRootTrust`):
 
 Not handled by design: public multi-level chains (API 20 cannot build them),
 custom verification times, CRL/OCSP policy flags, and multiple trust anchors.
+
+## 10. API 26 sorted-chain extension (2026-12-21)
+
+The API 26 NDK entry point (`OH_NetStack_CreateAndVerifySortedCertChain`,
+`net_ssl_c.h` since 26.0.0) is now wired into the same opt-in backend in the fork runtime:
+
+- `src/native/libs/System.Security.Cryptography.Native/openharmony_x509.c` dynamically resolves
+  the sorted-chain symbol from the system-only `libnet_ssl.so` (API 20/23 images do not export it
+  and keep the previous direct-root/self-signed path).
+- Supported shape on API 26+: one-certificate PEM blobs, leaf first, followed by the chain
+  intermediates discovered from OpenSSL's untrusted stack; one custom trust anchor (`caCert`) or
+  the system preset store when the X509_STORE has no objects. The sorted-chain output array is
+  not requested (`outSortedChain = NULL`) because `CryptoNative_X509VerifyCert` builds the
+  OpenSSL chain afterward for managed `X509Chain` enumeration. `hostname` is passed as `NULL`:
+  `X509Chain` has no hostname and `SslStream` performs its own hostname check.
+- Candidate anchors are selected by actual signature verification (`X509_verify`) against the
+  leaf chain, not just by subject/issuer name. A store with multiple anchors that cannot be
+  reduced to one unambiguous signer (for example the 125-root system trust store for a public
+  TLS chain) falls back to OpenSSL rather than guessing a custom root.
+- `CryptoNative_X509StoreCtxRebuildChain` (`pal_x509.c`) now routes through
+  `CryptoNative_X509VerifyCert`, so the opt-in backend also runs when managed `X509Chain` adds
+  `ExtraStore` intermediates after the first incomplete-chain attempt.
+- Error mapping is unchanged (expired/not-yet-valid/invalid CA/signature are definitive; issuer
+  missing/untrusted/decode failures fall back to OpenSSL and preserve the OpenSSL status).
+
+Validated on the local API 26 HarmonyOS host with the fork's rebuilt crypto shim and the existing
+`scripts/ohos-cert-probe` managed cases:
+
+| Case | OpenSSL backend | OpenHarmony backend |
+| --- | --- | --- |
+| self-signed leaf trusted as root | `ok=True []` | sorted `rc=0`, `sorted=1`, `ok=True []` |
+| leaf directly issued by custom root | `ok=True []` | sorted `rc=0`, `sorted=2`, `ok=True []` |
+| leaf -> intermediate -> custom root | `ok=True []` | second verify sorted `rc=0`, `certs=2`, `sorted=3`, `ok=True []` |
+| untrusted custom root | `ok=False [PartialChain]` | sorted `rc=2305020` -> OpenSSL fallback, same status |
+| expired / not-yet-valid leaf | `ok=False [NotTimeValid]` | sorted `rc=2305010` / `2305009`, same status |
+| TLS 1.3 `api.github.com` | auth OK | auth OK via OpenSSL fallback (ambiguous multi-root system store) |
+
+Remaining boundaries: API 20/23 still use OpenSSL for multi-level chains; API 26 system trust
+requires a single unambiguous configured root (the full system store currently falls back), and
+path/name constraint policies beyond this backend's flag gate remain OpenSSL-only.

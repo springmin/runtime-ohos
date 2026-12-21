@@ -381,7 +381,10 @@ int32_t CryptoNative_X509StoreCtxRebuildChain(X509_STORE_CTX* ctx)
         return -1;
     }
 
-    return X509_verify_cert(ctx);
+    // Rebuild goes through the same entry point as the initial verification so the
+    // OpenHarmony opt-in trust backend also sees ExtraStore intermediates added after the
+    // first incomplete-chain attempt.
+    return CryptoNative_X509VerifyCert(ctx);
 }
 
 int32_t CryptoNative_X509StoreCtxSetVerifyCallback(X509_STORE_CTX* ctx, X509StoreVerifyCallback callback, void* appData)

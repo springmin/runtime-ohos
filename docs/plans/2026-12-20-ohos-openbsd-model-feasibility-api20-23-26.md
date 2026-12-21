@@ -51,7 +51,7 @@ OpenHarmony 已经具备“**上游源码平台使能 + 社区/fork 分发**”�
 | 当前宿主 | HarmonyOS localhost，HongMeng Kernel 1.13.0，aarch64 GNU/Linux | 宿主本身就是受限 OpenHarmony 环境，JIT/W^X/ptrace/sandbox 与 Linux 桌面不同 |
 | hdc/设备 | `hdc list targets` = `127.0.0.1:44041`；对应 HAD-W24/HAD-W32，HarmonyOS 7.0.0.130，**API 26**，aarch64 | API 26 可做真机 HAP/CLI/ICU/X.509/device 测试；不能安装 API 20-target HAP（`code:9568297`） |
 | API 20/23/26 用户态 | QEMU TCG + Podman DockerHarmony `6.0`(API20)/`6.1`(API23)/`7.0`(API26) 已有证据：`qemu-alpine-podman/matrix/RESULTS.md`、`2026-12-19-ohos-dockerharmony-api-matrix.md` | 只覆盖 userland/ICU loader/CLI/globalization/MSBuild band；无 HAP/ArkUI/Ability/cert store/clipboard/hdc/OHOS kernel |
-| 当前 shell 容器工具 | 当前 PATH 未见 `podman`/`qemu-system-aarch64`；历史证据已落盘 | 复跑容器矩阵需恢复 QEMU/Podman 环境或改用 arm64 CI runner |
+| 当前 shell 容器工具 | 2026-12-21 已恢复验证：`brew` 安装的 QEMU 11.1.4（`~/.harmonybrew/opt/qemu`）启动 `qemu-alpine-podman` 的 Alpine Linux 7.3.9 VM；VM 内 Podman 6.2.1 运行 `quay.io/libpod/alpine` 输出 `hello-from-podman`；镜像/ICU/CLI 资产仍在 `qemu-alpine-podman/disk.img`。宿主仍无 Podman formula，VM 启动约 10s（非交互管道需延迟输入）。 | 复跑容器矩阵可直接使用该 QEMU+Podman VM；CI 仍可用 arm64 runner 或扩展工作流 |
 | 物理 API 20 设备 | 无 | API 20 HAP/ArkUI/Ability/权限沙箱完整矩阵无法完成；需设备采购/借用 |
 | API 21/22/24/25 | 无设备/无官方容器镜像；只有 MSBuild band 配置级验证 | 不能宣称实际运行支持；需要构建对应系统镜像/设备或继续标注 configuration-only |
 | 12.0 SDK/资产 | 本机有 `/storage/Users/currentUser/sdk12-minimal-test`、`/storage/Users/currentUser/ohos-aot-static-openssl-12.0.0-3.5.10-pic`；宿主也装有 .NET 11.0.101 SDK；minimal 12 SDK 在宿主直接 `--info` 可能需要 ICU wrapper/env | 本机可做 SDK/CLI/静态 AOT 实验；HAP/设备验证仍需 API26 hdc 或 API20 设备 |
@@ -64,10 +64,10 @@ OpenHarmony 已经具备“**上游源码平台使能 + 社区/fork 分发**”�
 | --- | --- | --- | --- |
 | 用户态/CLI/ICU loader/globalization | 容器验证通过（LoadICU=1、cultures=819）；API26 设备 ICU72 override 也通过 | 容器验证通过（cultures=860、box band 边界） | 真机验证通过（cultures=860） |
 | HAP/ArkUI/Ability/权限沙箱 | **缺物理 API 20 设备**；API26 设备拒装 API20 HAP | 无物理 API23 设备/无 HAP 矩阵证据（只有容器 userland） | 真机可做 API26 HAP/Ability/ArkUI/权限测试；部分服务当前镜像缺失（见降级项） |
-| 原生 X.509 (`OH_NetStack_CertVerification`) | 只支持自签/直接根/单证书 blob；多级链、多根、CRL/OCSP、自定义时间不支持；只能 opt-in，默认 OpenSSL | 平台接口能力未单独验证；默认可按 OpenSSL fallback | API 26 sorted-chain API 存在，但 runtime 后端 deferred/未实现；当前仍 opt-in/OpenSSL |
+| 原生 X.509 (`OH_NetStack_CertVerification`) | 只支持自签/直接根/单证书 blob；多级链、多根、CRL/OCSP、自定义时间不支持；只能 opt-in，默认 OpenSSL | 平台接口能力未单独验证；默认可按 OpenSSL fallback | API 26 sorted-chain API 存在；fork opt-in 后端已于 2026-12-21 实现并本地 API26 矩阵通过（多级自定义根成功）；系统信任库多根歧义保守回退 OpenSSL；默认仍 OpenSSL |
 | trust store | 无 app-visible 系统 CA 标准化；workload/HAP 自备 `trust.json`/`trust-ca.pem` | 同左；容器无系统 cert store 服务 | 同左；系统服务/对象能力不等于通用 .NET CA store |
-| tzdata / TimeZoneInfo | `TZDIR` 可注入；当前宿主 `/system/usr/share/zoneinfo` 不可读/应用沙箱失败；需随 HAP/SDK 带 tzdata | 同左；容器可验证 `TZDIR` 资产 | 当前同左；本机 API26 真机可验证 bundle tzdata 后时区行为 |
-| GSSAPI/Kerberos/System.Net.Security.Native | 无 krb5/gssapi，跳过 native；managed NTLM fallback | 同左 | 同左；API 版本不改变依赖缺失 |
+| tzdata / TimeZoneInfo | `TZDIR` 可注入；当前宿主 `/system/usr/share/zoneinfo` 不可读/应用沙箱失败；需随 HAP/SDK 带 tzdata。workload 1.0.7 已实现 `OpenHarmonyTzDataDir` -> `tzdata.zip` -> shell 解压到 `filesDir/tzdata` -> host 导出 `TZDIR` | 同左；容器可验证 `TZDIR` 资产 | 实现与 host/打包单测、宿主 .NET `TZDIR` 验证通过；API26 真机 HAP 已签名安装，启动复验待设备解锁 |
+| GSSAPI/Kerberos/System.Net.Security.Native | 无系统 krb5/gssapi，跳过 native；managed NTLM fallback。本机开发环境已有 MIT krb5 1.22.2_2 与 Heimdal 7.8.0（brew keg-only，含 `gssapi.h`/`libgssapi.so`/`libkrb5.so`） | 同左；开发环境具备头文件/库但目标 OHOS 交叉构建/随包分发未做 | 同左；API 版本不改变目标系统依赖缺失 |
 | NativeAOT/clean-machine/静态 OpenSSL 3.5.10 | 通用构建/clean-machine 路径可用（fork feed/SDK 组合） | 同左；无独立 API23 设备证据 | API26 真机 clean-machine/CLI/HAP probe 验证已存在 |
 | W^X/JIT | 发布默认 AOT；debug/ACL/JITFORT 受限；匿名 RWX/隐藏 prctl | 同左 | 同左；release/手机域 ACL 未获批 |
 | createdump/ptrace/debug | 设备 sandbox ptrace 不可用；无 on-device dump 闭环 | 同左 | 同左；外部 glibc runner/日志为当前替代 |
@@ -191,7 +191,27 @@ OpenHarmony 已经具备“**上游源码平台使能 + 社区/fork 分发**”�
 - **最关键的降级点**：API20/23 X.509 公链走 OpenSSL；无 GSSAPI 走 managed NTLM；无合规 JIT 时 release AOT-only；无 ptrace 用外部 glibc runner；API20 HAP 待物理设备；API21-25 只做配置级声明。
 - **最关键的不可支持项**：Microsoft 官方 OpenHarmony binary packs、设备沙箱内 ptrace dump、无平台 ACL 的合规 JIT、API20 原生多级 X.509/CRL/OCSP、API21-25 在现有资产下的真实验证、arm32 当前交付、容器覆盖 HAP/ArkUI/kernel。
 
-## 9. 相关证据索引
+## 9. 实施进展（2026-12-21）
+
+- **本机环境补齐**：`brew` 安装 Heimdal 7.8.0（带入 `lmdb 1.0.3`，keg-only）后头文件/库齐全；
+  QEMU 11.1.4 + Google `qemu-alpine-podman` VM 已重新启动验证，Podman 6.2.1 容器运行成功。
+- **API 26 sorted-chain X.509 opt-in（C6，已完成 fork 实现与本地 API26 矩阵）**：
+  `runtime-ohos` 扩展 `openharmony_x509.c`/`pal_x509.c`，自定义根 + 中间证书走
+  `OH_NetStack_CreateAndVerifySortedCertChain`；自签/直接根/三级链、过期/未生效、untrusted
+  与 TLS 1.3 回退结果均与 OpenSSL 一致；API20/23 无该符号继续原 narrow fallback。系统
+  信任库多根/歧义场景保守回退 OpenSSL。
+- **tzdata bundle + TZDIR（C8，已完成 workload/host 实现与本地测试）**：
+  `OpenHarmonyTzDataDir` 在 1.0.7 Sdk pack 中生成确定性 `resources/rawfile/tzdata.zip`；
+  headless/UI ArkTS shell 解压到 `filesDir/tzdata` 并写 marker；`host_environment.c` 在
+  `<filesDir>/tzdata` 含 `UTC`/`Etc/UTC` 时导出 `TZDIR`。`selftest-host-environment`（29/29）、
+  `selftest-12-workload`（38/38）、HAP 构建（646 个 zoneinfo 文件，`tzdata.zip` 310,295 B）、
+  host .NET `TimeZoneInfo`（`Europe/Berlin` 夏时制偏移 02:00，419 zones）通过；API26 真机
+  HAP 已签名安装，启动仍需解锁屏幕后复验。CA/trust bundle 策略已在
+  `openharmony-hap-packaging.md` 的 "CA trust (OpenSSL)" 明确为 `both`/`app` 两档。
+- **仍待推进**：DockerHarmony API20/23/26 CI matrix 工作流（VM/本地证据已恢复）、API20/23
+  sorted-chain fallback 真机/容器回归、API26 真机启动复验、物理 API20 设备。
+
+## 10. 相关证据索引
 
 - `runtime-ohos/docs/plans/2026-12-20-ohos-os-porting-gap-vs-macos-openbsd.md`
 - `runtime-ohos/docs/plans/2026-12-17-ohos-target-icu-e2e.md`

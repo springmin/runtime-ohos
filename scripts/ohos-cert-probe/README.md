@@ -87,12 +87,17 @@ The shim implements a narrow opt-in backend:
 DOTNET_OPENHARMONY_X509_BACKEND=openharmony
 ```
 
-It only handles a leaf plus one trust anchor already in the `X509_STORE`
-(system or custom root), with no untrusted intermediates. It passes one PEM
-certificate per blob, maps definitive platform errors (expired, revoked,
-invalid CA, signature) to `X509ChainStatus`, and falls back to OpenSSL for
-every unsupported shape. See
-`docs/plans/2026-12-11-ohos-x509-api20-optin-plan.md`.
+On API 20/23 (no `OH_NetStack_CreateAndVerifySortedCertChain` symbol) it only
+handles a leaf plus one trust anchor already in the `X509_STORE` (system or
+custom root), with no untrusted intermediates. On API 26+ it also accepts
+`ExtraStore` intermediates, passes the leaf first followed by one-certificate
+intermediate blobs to the sorted-chain API with the single custom root as
+`caCert`, and maps definitive platform errors (expired, revoked, invalid CA,
+signature) to `X509ChainStatus`. It falls back to OpenSSL for unsupported
+shapes, multiple ambiguous system-store anchors, and public TLS chains whose
+system trust store cannot be reduced to one signer. See
+`docs/plans/2026-12-11-ohos-x509-api20-optin-plan.md` and the
+`2026-12-21` section for the validated API 26 matrix.
 
 See `docs/plans/2026-12-11-ohos-x509-tls-kit-feasibility.md` for the full
 assessment.
