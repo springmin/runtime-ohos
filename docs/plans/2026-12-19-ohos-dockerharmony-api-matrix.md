@@ -206,3 +206,5 @@ A hosted `ubuntu-24.04-arm` GitHub Actions workflow
 (`ohos-workload/.github/workflows/ohos-dockerharmony-matrix.yml`) now runs the
 native ICU loader (direct/preload) and managed CLI/TZDIR smoke matrix against the
 same three images using workload bundle `1.0.20` (`ci-openharmony-workload-12-r6`).
+First hosted run `50774968502` passed on API 20/23/26 (ICU 72.1.0.0/74.2.0.0,
+cultures 819/860/860, TZPROBE Europe/Berlin 02:00 DST=True).
