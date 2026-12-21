@@ -199,3 +199,39 @@ Validated on the local API 26 HarmonyOS host with the fork's rebuilt crypto shim
 Remaining boundaries: API 20/23 still use OpenSSL for multi-level chains; API 26 system trust
 requires a single unambiguous configured root (the full system store currently falls back), and
 path/name constraint policies beyond this backend's flag gate remain OpenSSL-only.
+
+## 11. API 20/23 fallback regression in DockerHarmony containers (2026-12-21)
+
+The DockerHarmony arm64 images (`ghcr.io/hqzing/dockerharmony:{6.0,6.1,7.0}`) do not carry
+`/system/lib64/ndk/libnet_ssl.so`. To exercise the API 20/23 code path (single-certificate
+`OH_NetStack_CertVerification` symbol present, `OH_NetStack_CreateAndVerifySortedCertChain`
+absent) rather than only the missing-library fallback, a tiny test
+`libnet_ssl.so` exporting only `OH_NetStack_CertVerification` was mounted at
+`/system/lib64/ndk/libnet_ssl.so` in the containers. The fork crypto shim from the current
+`feature/openharmony` source (with the local `CryptoNative_EvpMdSize` test compatibility symbol
+used by the minimal 12 SDK managed assemblies) was mounted over the self-contained CLI probe's
+crypto library and run under `DOTNET_OPENHARMONY_X509_BACKEND=openharmony` with
+`DOTNET_OPENHARMONY_X509_DEBUG=1` on API 20, 23 and 26 userlands:
+
+| Case | Result on each of API 20/23/26 containers |
+| --- | --- |
+| self-signed leaf trusted as root | single-cert OH path (`rc=0`), `ok=True []` |
+| leaf directly issued by custom root | single-cert OH path (`rc=0`), `ok=True []` |
+| leaf -> intermediate -> custom root | no sorted symbol; OpenSSL fallback, `ok=True []` |
+| untrusted leaf/root | `no single trust anchor` fallback, `ok=False [PartialChain]` |
+| expired + fake platform rc `2305010` | mapped definitive error, `ok=False [NotTimeValid]` |
+
+The regression also exposed that `X509_STORE_CTX_get_num_untrusted(ctx)` is still 0 before
+OpenSSL populates chain state even after managed `X509Chain` adds `ExtraStore` intermediates;
+the API 20/23 guard now also inspects `X509_STORE_CTX_get0_untrusted(ctx)` stack count, so the
+second verify logs `intermediates present; falling back to OpenSSL` explicitly. The API 26
+sorted-chain matrix remains unchanged and passes (see section 10).
+
+**Upstream generalization assessment:** keep this backend fork-only for now. A platform trust
+backend is not required for OpenBSD-style upstream enablement: the generic OpenHarmony build/
+RID/PAL/native-libs/ICU loader/ILCompiler paths are already upstream, while the opt-in X.509
+backend encodes OpenHarmony-specific API 20/23/26 differences, a process-local opt-in switch,
+and conservative system-store ambiguity fallback. Upstreaming the generic guard/rebuild-chain
+hook alone is possible in a future runtime PR if maintainers want a platform-hook abstraction,
+but it would be a policy/architecture change rather than a build fix and should not block the
+current fork rollout. No upstream PR was opened for this work.

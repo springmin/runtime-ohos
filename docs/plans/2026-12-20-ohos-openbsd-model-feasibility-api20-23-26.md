@@ -211,8 +211,8 @@ OpenHarmony 已经具备“**上游源码平台使能 + 社区/fork 分发**”�
   `TZPROBE tzdir=.../files/tzdata id=Europe/Berlin offset=02:00:00 dst=True zones=419`，
   二次启动无解压日志且结果一致。CA/trust bundle 策略已在
   `openharmony-hap-packaging.md` 的 "CA trust (OpenSSL)" 明确为 `both`/`app` 两档。
-- **仍待推进**：DockerHarmony API20/23/26 CI matrix 工作流（VM/本地证据已恢复）、API20/23
-  sorted-chain fallback 真机/容器回归、物理 API20 设备。
+- **仍待推进**：DockerHarmony API20/23/26 CI matrix 工作流已新增（`ohos-workload/.github/workflows/ohos-dockerharmony-matrix.yml`，等待首次 hosted-arm64 运行）、API20/23
+  sorted-chain fallback 已完成容器回归（DockerHarmony 6.0/6.1/7.0 注入 fake single-cert `libnet_ssl.so`）、物理 API20 设备。
 
 ## 10. 相关证据索引
 

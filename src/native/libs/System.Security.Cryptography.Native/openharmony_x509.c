@@ -613,8 +613,12 @@ OPENHARMONY_X509_INTERNAL int32_t OpenHarmonyX509_TryVerify(X509_STORE_CTX* ctx,
 
     // ExtraStore intermediates are a multi-level chain; the API 20/23
     // single-certificate API does not build them (and a multi-cert blob
-    // crashes the platform parser).
-    if (X509_STORE_CTX_get_num_untrusted(ctx) > 0)
+    // crashes the platform parser). X509_STORE_CTX_get_num_untrusted is still
+    // 0 before X509_verify_cert populates chain state, so inspect the untrusted
+    // stack itself as well.
+    STACK_OF(X509)* untrusted = X509_STORE_CTX_get0_untrusted(ctx);
+    int untrustedCount = untrusted != NULL ? OPENSSL_sk_num((const OPENSSL_STACK*)untrusted) : 0;
+    if (X509_STORE_CTX_get_num_untrusted(ctx) > 0 || untrustedCount > 0)
     {
         if (DebugEnabled())
         {

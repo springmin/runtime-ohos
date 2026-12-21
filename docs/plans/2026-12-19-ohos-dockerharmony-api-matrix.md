@@ -185,3 +185,24 @@ cover HAP install/launch or OHOS kernel/sandbox behavior.
    is recorded; no GitHub workflow was added in this cycle).
 4. Optional follow-up: bake the ICU libraries into the images by extending
    `build-components.sh`/`build-rootfs.sh` if repeatable container-only runs are wanted.
+
+## 2026-12-21 TZDIR and API 20/23 X.509 fallback regressions
+
+Using the same QEMU/Podman VM and `6.0`/`6.1`/`7.0` images:
+
+- **TZDIR bundle:** the 646-file zoneinfo tree (same tree packaged as the HAP
+  `tzdata.zip`, 310,295 B) was mounted at `/tz` and the self-contained 12.0 CLI probe
+  was run with `TZDIR=/tz` and band-matched ICU (`/icu72` or `/icu74`). All three
+  userlands printed
+  `TZPROBE tzdir=/tz id=Europe/Berlin offset=02:00:00 dst=True zones=419`.
+- **API 20/23 X.509 fallback:** a test `libnet_ssl.so` exporting only the API 11
+  single-certificate symbol was mounted under `/system/lib64/ndk`; the rebuilt
+  `feature/openharmony` crypto shim was run with the managed X.509 probe. Self-signed
+  and direct-root used the single-cert OH path; three-level chain and untrusted root
+  fell back to OpenSSL with matching statuses; fake `2305010` mapped to
+  `NotTimeValid`. See `2026-12-11-ohos-x509-api20-optin-plan.md` section 11.
+
+A hosted `ubuntu-24.04-arm` GitHub Actions workflow
+(`ohos-workload/.github/workflows/ohos-dockerharmony-matrix.yml`) now runs the
+native ICU loader (direct/preload) and managed CLI/TZDIR smoke matrix against the
+same three images using workload bundle `1.0.20` (`ci-openharmony-workload-12-r6`).
