@@ -66,7 +66,7 @@ OpenHarmony 已经具备“**上游源码平台使能 + 社区/fork 分发**”�
 | HAP/ArkUI/Ability/权限沙箱 | **缺物理 API 20 设备**；API26 设备拒装 API20 HAP | 无物理 API23 设备/无 HAP 矩阵证据（只有容器 userland） | 真机可做 API26 HAP/Ability/ArkUI/权限测试；部分服务当前镜像缺失（见降级项） |
 | 原生 X.509 (`OH_NetStack_CertVerification`) | 只支持自签/直接根/单证书 blob；多级链、多根、CRL/OCSP、自定义时间不支持；只能 opt-in，默认 OpenSSL | 平台接口能力未单独验证；默认可按 OpenSSL fallback | API 26 sorted-chain API 存在；fork opt-in 后端已于 2026-12-21 实现并本地 API26 矩阵通过（多级自定义根成功）；系统信任库多根歧义保守回退 OpenSSL；默认仍 OpenSSL |
 | trust store | 无 app-visible 系统 CA 标准化；workload/HAP 自备 `trust.json`/`trust-ca.pem` | 同左；容器无系统 cert store 服务 | 同左；系统服务/对象能力不等于通用 .NET CA store |
-| tzdata / TimeZoneInfo | `TZDIR` 可注入；当前宿主 `/system/usr/share/zoneinfo` 不可读/应用沙箱失败；需随 HAP/SDK 带 tzdata。workload 1.0.7 已实现 `OpenHarmonyTzDataDir` -> `tzdata.zip` -> shell 解压到 `filesDir/tzdata` -> host 导出 `TZDIR` | 同左；容器可验证 `TZDIR` 资产 | 实现与 host/打包单测、宿主 .NET `TZDIR` 验证通过；API26 真机 HAP 已签名安装，启动复验待设备解锁 |
+| tzdata / TimeZoneInfo | `TZDIR` 可注入；当前宿主 `/system/usr/share/zoneinfo` 不可读/应用沙箱失败；需随 HAP/SDK 带 tzdata。workload 1.0.7 已实现 `OpenHarmonyTzDataDir` -> `tzdata.zip` -> shell 解压到 `filesDir/tzdata` -> host 导出 `TZDIR` | 同左；容器可验证 `TZDIR` 资产 | 实现与 host/打包单测、宿主 .NET `TZDIR` 验证通过；API26 真机 HAP 已签名安装并启动复验通过（`Europe/Berlin` 偏移 02:00、DST=True、419 zones，二次启动跳过解压） |
 | GSSAPI/Kerberos/System.Net.Security.Native | 无系统 krb5/gssapi，跳过 native；managed NTLM fallback。本机开发环境已有 MIT krb5 1.22.2_2 与 Heimdal 7.8.0（brew keg-only，含 `gssapi.h`/`libgssapi.so`/`libkrb5.so`） | 同左；开发环境具备头文件/库但目标 OHOS 交叉构建/随包分发未做 | 同左；API 版本不改变目标系统依赖缺失 |
 | NativeAOT/clean-machine/静态 OpenSSL 3.5.10 | 通用构建/clean-machine 路径可用（fork feed/SDK 组合） | 同左；无独立 API23 设备证据 | API26 真机 clean-machine/CLI/HAP probe 验证已存在 |
 | W^X/JIT | 发布默认 AOT；debug/ACL/JITFORT 受限；匿名 RWX/隐藏 prctl | 同左 | 同左；release/手机域 ACL 未获批 |
@@ -206,10 +206,13 @@ OpenHarmony 已经具备“**上游源码平台使能 + 社区/fork 分发**”�
   `<filesDir>/tzdata` 含 `UTC`/`Etc/UTC` 时导出 `TZDIR`。`selftest-host-environment`（29/29）、
   `selftest-12-workload`（38/38）、HAP 构建（646 个 zoneinfo 文件，`tzdata.zip` 310,295 B）、
   host .NET `TimeZoneInfo`（`Europe/Berlin` 夏时制偏移 02:00，419 zones）通过；API26 真机
-  HAP 已签名安装，启动仍需解锁屏幕后复验。CA/trust bundle 策略已在
+  HAP 已签名安装并启动复验通过：首启日志 `time-zone data ready in
+  /data/storage/el2/base/haps/entry/files/tzdata`，托管探针输出
+  `TZPROBE tzdir=.../files/tzdata id=Europe/Berlin offset=02:00:00 dst=True zones=419`，
+  二次启动无解压日志且结果一致。CA/trust bundle 策略已在
   `openharmony-hap-packaging.md` 的 "CA trust (OpenSSL)" 明确为 `both`/`app` 两档。
 - **仍待推进**：DockerHarmony API20/23/26 CI matrix 工作流（VM/本地证据已恢复）、API20/23
-  sorted-chain fallback 真机/容器回归、API26 真机启动复验、物理 API20 设备。
+  sorted-chain fallback 真机/容器回归、物理 API20 设备。
 
 ## 10. 相关证据索引
 
