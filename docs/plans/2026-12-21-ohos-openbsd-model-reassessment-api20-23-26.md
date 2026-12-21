@@ -70,13 +70,13 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 | C3 | OpenHarmony in-tree R2R/Crossgen2 默认化 | 全 API | 未默认化，已有 stock-crossgen2 overlay 降级 | upstream runtime/sdk + fork runtime/sdk | 完成 target-OS 对齐，在 API26 真机/容器多 band 验证后切换 |
 | C4 | 扩展上游 CI/测试（PAL/libs 基础测试、x64/cross-build） | 全 API | 当前仅 `clr.runtime+libs.native` 小覆盖面 | upstream runtime + CI/infra | 需要可用的 arm64/容器 runner；先恢复 self-hosted/排队 clean-machine |
 | C5 | `dotnet-aot` SDK layout 支持 | 全 API | 未启用；OpenBSD 同样未启用 | upstream SDK / fork sdk | 在 `src/Layout/Directory.Build.props` 增加 openharmony 条件并验证 publish；非阻塞项，保留 managed muxer fallback |
-| C6 | **API 26 sorted-chain X.509 opt-in 后端** | **API 26+（API20/23 不适用）** | **已完成 fork 实现 + 本地 API26 矩阵**（self/direct/multilevel native、expired/future 映射、TLS fallback） | fork runtime native crypto（可向上游提案通用化） | 保持 opt-in `DOTNET_OPENHARMONY_X509_BACKEND=openharmony`；API20/23 fallback；明确系统多根歧义与 CRL/OCSP/自定义时间为 OpenSSL |
-| C7 | CA/trust store bundle 策略与验证 | 全 API | **已实现/已文档化**：`OpenHarmonyTrustMode=system/app/both`、`OpenHarmonyCaBundle`、`OpenHarmonySystemCaDir`；`app` 模式已做负向设备验证 | workload/SDK（runtime 不新增公共 ABI） | 继续在 API20/23 容器/设备复验；保持 `both` 默认、`app` 可控 CA 集、审计更新 HAP 内 PEM |
-| C8 | **tzdata bundle + `TZDIR`** | 全 API（API 无关机制） | **已完成 workload/host/shell + API26 真机验证**；host 单测 29/29、12.0 selftest 38/38；1.0.7 in-place 更新待重打 bundle | workload/SDK/HAP host | API20/23 容器/设备补验证；11.0.100 仍用 Sdk 1.0.3，后续按服务线回移；保持 bundle asset 可审计/版本化 |
-| C9 | API 26 HostApp/HAP 真机安装与运行路径（非共享 shell/bundle identity 或 API26 target） | API 26 | 普通 API26 HAP/CLI 已验证（本轮 tzdata probe）；HostApp rooted AOT/HAP publish 已通过（unsigned gate），完整 HostApp 真机运行仍待 | MAUI fork + workload + device test | 构建非共享 bundle/shell 或 API26-target HAP，签名后安装运行；API20-target HAP 仍需物理 API20 设备 |
-| C10 | MAUI 产品实现补齐：Maps / BlazorWebView / PlatformImage | API 26（API20 视设备） | probe/fallback 已有；产品 handler 未全补齐 | maui-ohos 平台层 | 实现真实平台 handler/薄 proxy，补 API26 真机测试；需产品 API/UX 决策 |
-| C11 | 12.0 社区/OpenBSD 式分发收口：发布资产、pin、release notes、workload feed/组织迁移 | 全 API | r5/1.0.19 dev 验证链路已通；官方 12.0 资产/pin 未发布；1.0.7 本轮 in-place 改动需新 bundle | fork sdk/workload/OpenHarmony 分发层 | 重新打 bundle、生成 SHA/签名校验清单、切换 `versions.env` 产品 pin、发布 notes；不创建 `-ohos` 新 tag |
-| C12 | API 20/23/26 DockerHarmony CI matrix 工作流（userland/ICU/CLI） | API20/23/26 | 本地 QEMU/Podman 证据与 VM 已恢复；**GitHub workflow 已新增并首次通过**（run `50774968502`：native ICU loader + managed CLI/TZDIR API20/23/26） | fork CI/workload | 以 arm64 runner 或 QEMU VM 运行 3-tag 容器，挂载 ICU，跑 native loader/CLI probe；不能替代 HAP/物理设备 |
+| C6 | **API 26 sorted-chain X.509 opt-in 后端** | **API 26+（API20/23 不适用）** | **已完成 fork 实现 + 本地 API26 矩阵 + 自动化容器回归**；`shim-ohos-check` hosted run `50787662331` 通过 API20/23/26 fallback 矩阵（API20/23 单证书路径/multilevel 回退/untrusted/expired 映射） | fork runtime native crypto（可向上游提案通用化） | 保持 opt-in `DOTNET_OPENHARMONY_X509_BACKEND=openharmony`；API20/23 fallback；明确系统多根歧义与 CRL/OCSP/自定义时间为 OpenSSL |
+| C7 | CA/trust store bundle 策略与验证 | 全 API | **已完成实现 + API26 真机 app/both 复验 + API20/23/26 容器链回归**（hosted run `50788219650`）：`OpenHarmonyTrustMode=system/app/both`、`OpenHarmonyCaBundle`、`OpenHarmonySystemCaDir`；`test/trust-probe` app/both 在 API26 设备通过（自定义根/公共根/负向） | workload/SDK（runtime 不新增公共 ABI） | 保持 `both` 默认、`app` 可控 CA 集、审计更新 HAP 内 PEM；CI 继续跑容器链回归 |
+| C8 | **tzdata bundle + `TZDIR`** | 全 API（API 无关机制） | **已完成 workload/host/shell + API26 真机 + API20/23/26 容器验证**；host 单测 29/29、12.0 selftest 38/38；bundle `1.0.21`/r7 升级 Sdk pack `1.0.8`，`ohos-standard-full-build` r7 run `50778582382` 通过 | workload/SDK/HAP host | 保持 bundle asset 可审计/版本化；11.0.2 官方 packs 后按 prep 清单回移（11.0.100 仍用 Sdk 1.0.3） |
+| C9 | API 26 HostApp/HAP 真机安装与运行路径（非共享 shell/bundle identity 或 API26 target） | API 26 | **已完成**：API26 HostApp AOT 静态 OpenSSL HAP（bundle/shell `demo.example.com`，Sdk 1.0.8 shell，unsigned SHA `fbbb0607…`）签名后在 API26 真机安装并启动，AOT `openharmony_app_main`、MAUI `CoreNavigationPage` 与 2091x1324 首帧绘制成功 | MAUI fork + workload + device test | API20-target HostApp 仍需物理 API20 设备；保持 `demo.example.com` 设备签名材料与自建 shell abc |
+| C10 | MAUI 产品实现补齐：Maps / BlazorWebView / PlatformImage | API 26（API20 视设备） | **BlazorWebView 真 handler 已编译进 package 并由 `AddMauiBlazorWebView()` 注册（私有 JSON context + overlay hook）；Maps 改为非抛错 OpenHarmony handlers；`OpenHarmonyInterop` 递归 bug 修复**；`PlatformImage` 仍为 header-only 通用实现（resize/draw/格式转换待 image codec） | maui-ohos 平台层 | 后续补 PlatformImage 图像 codec/缩放，以及 API26 真机 Maps/Blazor 页面级交互验证 |
+| C11 | 12.0 社区/OpenBSD 式分发收口：发布资产、pin、release notes、workload feed/组织迁移 | 全 API | r5/1.0.19 dev 验证链路已通；r7/1.0.21 已验证并发布 prerelease；官方 12.0 资产/pin 未发布 | fork sdk/workload/OpenHarmony 分发层 | 保持 r7 历史资产不可变，后续发布正式社区资产、生 SHA/签名清单、切换 `versions.env` 产品 pin、发布 notes；不创建 `-ohos` 新 tag |
+| C12 | API 20/23/26 DockerHarmony CI matrix 工作流（userland/ICU/CLI/TZDIR/trust） | API20/23/26 | **GitHub workflow 已新增并通过**：`50774968502`（ICU loader+CLI/TZDIR）、`50778460684`（r7 repack）、`50788219650`（增加 app/both trust chain matrix 全 API band） | fork CI/workload | 继续在 arm64 runner 跑 3-tag 容器；不能替代 HAP/物理设备 |
 | C13 | GSSAPI/Kerberos 可选移植 | 全 API | 本机 MIT/Heimdal dev 环境已具备；未做 OHOS 目标构建 | prereqs/community + upstream native libs | 若产品需要，在 prereqs 交叉编译 krb5/Heimdal 并随 runtime/应用提供 `System.Net.Security.Native`；否则保持 D5 降级 |
 | C14 | x64 用户态/CLI 验证 | API 26 容器（amd64 main image） | 未做；有 amd64 API26 DockerHarmony 镜像 | runtime/sdk CI + container | 增加 x64 runtime pack build/CI 与 CLI/ICU/loader 验证；x64 HAP/设备仍缺 |
 
@@ -135,12 +135,12 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 
 1. **上游收口**：等待/review `dotnet/arcade#17948`（合并后运行 `scripts/check-arcade-removal-rollout.sh`、同步 `eng/common`、更新 ledger）；推进 `#139424`、`sdk#57618`；准备 R2R/in-tree crossgen2 对齐。
 2. **已完成落地项回归/推广**：
-   - tzdata + `TZDIR`：API26 真机已通过；补 API20/23 容器/设备回归，更新 12.0 bundle/pin，后续按服务线回移；保持 `OpenHarmonyTzDataDir` 文档和 selftest。
-   - API26 sorted-chain X.509 opt-in：保持 opt-in 默认 OpenSSL；补 API26 HAP/真机托管测试与 API20/23 fallback 回归；评估是否向上游提交通用平台代码。
-   - CA/trust bundle：按已确定的 `both`/`app` 策略补 API20/23 容器与 API26 真机回归。
-3. **CI/环境**：把已恢复的 QEMU/Podman VM 证据提升为 `API20/23/26 DockerHarmony CI matrix` 工作流（arm64 runner 或 VM）；补 x64 DockerHarmony CLI/ICU 验证；恢复 self-hosted runner。
-4. **API26 产品化**：HostApp API26-target / 非共享 shell 真机安装运行；MAUI Maps/BlazorWebView/PlatformImage 产品路径；记录当前镜像服务缺失为降级。
-5. **SDK/workload/Release**：12.0 社区 release 资产/版本 pin/release notes/workload feed 收口；11.0.2 等官方 packs 后按 prep checklist 回移；本次 pack 1.0.7 in-place 改动需重打 bundle；清理旧 3.6.5 引用等 `#1863`。
+   - tzdata + `TZDIR`：API26 真机与 API20/23/26 容器已通过；12.0 bundle 升级到 r7/1.0.21 + Sdk pack 1.0.8 修复同版本 pack 跳过升级，`ohos-standard-full-build` r7 通过；11.0.2 等官方 packs 后回移。
+   - API26 sorted-chain X.509 opt-in：保持 opt-in 默认 OpenSSL；`shim-ohos-check` hosted run `50787662331` 自动回归 API20/23/26 fallback 矩阵通过。
+   - CA/trust bundle：`test/trust-probe` API26 真机 app/both 验证通过（自定义根/公共根/负向控制），API20/23/26 容器链矩阵 hosted run `50788219650` 通过。
+3. **CI/环境**：`API20/23/26 DockerHarmony CI matrix` 已在 arm64 runner 运行（ICU loader/CLI/TZDIR/trust）；本地 QEMU/Podman VM 仍可复现；x64 CLI/ICU 与 self-hosted runner 仍待补。
+4. **API26 产品化**：HostApp API26-target + 非共享 `demo.example.com` shell/bundle 已签名、安装并在 API26 真机启动渲染（AOT）；BlazorWebView 真 handler 已接入 package，Maps 改为非抛错 OpenHarmony handlers；PlatformImage 缩放/绘制待 codec。
+5. **SDK/workload/Release**：r7/1.0.21（Sdk 1.0.8）作为当前 12.0 dev 验证 bundle 已发布；正式 12.0 社区发布资产/pin/release notes/workload feed 收口继续；11.0.2 等官方 packs 后按 prep checklist 回移；清理旧 3.6.5 引用等 `#1863`。
 
 ### Phase 1：需要设备/CI/上游平台资源
 
