@@ -66,7 +66,9 @@ mkdir -p "$WORK/probe-out" "$WORK/runtime" "$WORK/muxroot" "$WORK/fakenss"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
 echo "== build managed probe"
-"$DOTNET" publish "$HERE/probe/Probe.csproj" -c Release -o "$WORK/probe-out" --nologo >/dev/null
+# Run from the work directory so the runtime repo's global.json (SDK 12 preview)
+# does not override the .NET 11 SDK used for this net11 probe.
+( cd "$WORK" && "$DOTNET" publish "$HERE/probe/Probe.csproj" -c Release -o "$WORK/probe-out" --nologo >/dev/null )
 cp "$WORK/probe-out/globprobe.dll" "$WORK/runtime/globprobe.dll"
 cat > "$WORK/runtime/globprobe.runtimeconfig.json" <<'JSON'
 {
