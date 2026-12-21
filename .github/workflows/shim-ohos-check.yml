@@ -6,6 +6,19 @@ name: shim ohos check
 # regression, this job proves the OHOS shim keeps the static/no-lock contract.
 on:
   workflow_dispatch:
+    inputs:
+      workload_version:
+        description: "Workload bundle version for the X.509 fallback matrix"
+        required: false
+        default: "1.0.21"
+      workload_tag:
+        description: "Fork release tag hosting the workload bundle"
+        required: false
+        default: "ci-openharmony-workload-12-r7"
+      workload_sha256:
+        description: "Pinned workload bundle SHA-256"
+        required: false
+        default: "ebe45649905ff23240d157f0c763c5ab6ae483233523bd849eec4d6ed7334e06"
   push:
     branches:
       - feature/openharmony
@@ -16,6 +29,7 @@ on:
       - 'src/native/libs/build-native.proj'
       - 'eng/native/configurecompiler.cmake'
       - 'eng/native/configureplatform.cmake'
+      - 'scripts/ohos-x509-fallback/**'
       - '.github/workflows/shim-ohos-check.yml'
   pull_request:
     paths:
@@ -24,6 +38,7 @@ on:
       - 'src/native/libs/build-native.proj'
       - 'eng/native/configurecompiler.cmake'
       - 'eng/native/configureplatform.cmake'
+      - 'scripts/ohos-x509-fallback/**'
       - '.github/workflows/shim-ohos-check.yml'
 
 permissions:
@@ -119,6 +134,27 @@ jobs:
           [ "$(stat -c%s "$f")" -gt 1000000 ]
           echo "static OpenSSL 3.6.5 shim OK: $(stat -c%s "$f") bytes, $(grep -c CryptoNative_ "$RUNNER_TEMP/shim-symbols.txt") entry points"
 
+      - name: Stage X.509 fallback inputs
+        env:
+          PATH: /opt/ohos-toolchain/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        run: |
+          set -euxo pipefail
+          mkdir -p x509-fallback-out/fakenss
+          f="$(find artifacts/bin/native -name 'libSystem.Security.Cryptography.Native.OpenSsl.so' 2>/dev/null | head -1)"
+          [ -n "$f" ]
+          cp "$f" x509-fallback-out/libSystem.Security.Cryptography.Native.OpenSsl.so
+          aarch64-linux-ohos-cc -shared -fPIC -O2 -Wl,-soname,libnet_ssl.so \
+            -o x509-fallback-out/fakenss/libnet_ssl.so \
+            scripts/ohos-x509-fallback/fake_net_ssl.c
+          nm -D --defined-only x509-fallback-out/fakenss/libnet_ssl.so > "$RUNNER_TEMP/fake-net-ssl-symbols.txt"
+          grep -q 'OH_NetStack_CertVerification' "$RUNNER_TEMP/fake-net-ssl-symbols.txt"
+          if grep -q 'OH_NetStack_CreateAndVerifySortedCertChain' "$RUNNER_TEMP/fake-net-ssl-symbols.txt"; then
+            echo "ERROR: fake libnet_ssl.so must not export the sorted-chain API"
+            exit 1
+          fi
+          readelf -h x509-fallback-out/libSystem.Security.Cryptography.Native.OpenSsl.so | grep -q AArch64
+          readelf -h x509-fallback-out/fakenss/libnet_ssl.so | grep -q AArch64
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -126,3 +162,52 @@ jobs:
           path: |
             artifacts/bin/native/**/libSystem.Security.Cryptography.Native.OpenSsl.so
           if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: x509-fallback-inputs
+          path: x509-fallback-out/
+          if-no-files-found: warn
+
+  x509-fallback-matrix:
+    name: API 20/23/26 X.509 fallback matrix
+    needs: build
+    # The single-certificate fallback matrix consumes the net12 workload/minimal
+    # SDK, so keep it on the active 12.0 dev branch rather than 11.0 servicing.
+    if: github.ref == 'refs/heads/feature/openharmony'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 11 SDK for the managed probe
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openssl python3 curl tar
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: x509-fallback-inputs
+          path: ${{ runner.temp }}/x509-inputs
+
+      - name: Run API 20/23/26 DockerHarmony X.509 fallback cases
+        env:
+          WORKLOAD_VERSION: ${{ inputs.workload_version }}
+          WORKLOAD_TAG: ${{ inputs.workload_tag }}
+          WORKLOAD_SHA256: ${{ inputs.workload_sha256 }}
+        run: |
+          set -euo pipefail
+          export WORKLOAD_VERSION="${WORKLOAD_VERSION:-1.0.21}"
+          export WORKLOAD_TAG="${WORKLOAD_TAG:-ci-openharmony-workload-12-r7}"
+          export WORKLOAD_SHA256="${WORKLOAD_SHA256:-ebe45649905ff23240d157f0c763c5ab6ae483233523bd849eec4d6ed7334e06}"
+          shim="$(find "$RUNNER_TEMP/x509-inputs" -name 'libSystem.Security.Cryptography.Native.OpenSsl.so' | head -1)"
+          fake="$(find "$RUNNER_TEMP/x509-inputs" -name 'libnet_ssl.so' | head -1)"
+          [ -n "$shim" ] && [ -n "$fake" ]
+          bash scripts/ohos-x509-fallback/run-dockerharmony-matrix.sh \
+            --shim "$shim" --fake-lib "$fake"

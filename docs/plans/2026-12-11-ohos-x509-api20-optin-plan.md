@@ -235,3 +235,30 @@ and conservative system-store ambiguity fallback. Upstreaming the generic guard/
 hook alone is possible in a future runtime PR if maintainers want a platform-hook abstraction,
 but it would be a policy/architecture change rather than a build fix and should not block the
 current fork rollout. No upstream PR was opened for this work.
+
+## 12. Automated fallback regression (2026-12-21)
+
+The manual container matrix is now reproducible from the repository:
+
+- `scripts/ohos-x509-fallback/fake_net_ssl.c` builds an API 20-style
+  `libnet_ssl.so` exporting only `OH_NetStack_CertVerification`;
+- `scripts/ohos-x509-fallback/gen-certs.sh` creates self/direct/three-level/untrusted
+  fixtures and copies the static 2020-2021 expired pair in `fixtures/` (so cert
+  generation does not depend on OpenSSL `x509 -not_before/-not_after`);
+- `scripts/ohos-x509-fallback/probe/` is the net11 managed `X509Chain` probe;
+- `scripts/ohos-x509-fallback/container-cases.sh` runs the five cases inside each
+  DockerHarmony image and asserts both result and backend debug trace;
+- `scripts/ohos-x509-fallback/run-dockerharmony-matrix.sh` builds the probe, downloads
+  the pinned r7/1.0.21 workload bundle and minimal SDK, extracts runtime/ICU/muxer,
+  substitutes the freshly built shim and runs API 20/23/26 images (`6.0`/`6.1`/`7.0`);
+- `.github/workflows/shim-ohos-check.yml` now stages the built shim + fake
+  `libnet_ssl.so` from the existing cross-build job and runs the matrix on
+  `ubuntu-24.04-arm` for `feature/openharmony` commits touching the shim or fixtures.
+
+Local validation against the current shim on API 20/6.0 and API 23/6.1 passed all five
+cases (`self`, `direct`, `multilevel`, `untrusted`, `expired` mapping with actual
+expired certificate + fake `2305010`), with debug traces confirming the single-cert OH
+path for direct roots, explicit `intermediates present` fallback for the three-level
+chain, and the definitive `rc=2305010` mapping. API 26/7.0 passed the same self/direct/
+multilevel cases before the local VM run hit its wall-clock limit (the full API 26
+matrix had already passed in the earlier manual run).
