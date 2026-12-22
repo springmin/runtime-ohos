@@ -62,6 +62,10 @@ changing the workstream IDs.
 
 ## 3. Upstream PR / proposal tracker (role owners and target 2-month windows)
 
+Latest read-only status snapshot: `2026-12-22-ohos-upstream-pr-monitor.md` (includes exact CI
+counts, review/comment counts, and post-merge sequence). PAL/syscall audit details:
+`2026-12-22-ohos-pal-syscall-contract-audit.md`.
+
 | Upstream item | Owner (role) | Current state | Target window | Next action / exit |
 | --- | --- | --- | --- | --- |
 | `dotnet/arcade#17948` (`NativeAotSupported` removal) | arcade-upstream + fork maintainer | open, CI 10/10 green, mergeable clean, awaiting review | 2026-12 – 2027-01 | Obtain review/merge; sync `eng/common`; run `scripts/check-arcade-removal-rollout.sh` (11 PASS); update ledger |

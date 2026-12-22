@@ -20,14 +20,19 @@ workarounds stay minimal and documented. No blanket `TARGET_LINUX` removal.
   implements `SetCloexecForOpenFds()` using `/proc/self/fd` + `getdents64` (shared with Android)
   and iterates only open descriptors. Addendum 6 records the correction.
 - **Current fork delta in the scanned native areas** (vs `upstream/main` merge base) is tiny:
-  `pal_signal.c` adds `#include <pthread.h>` (generic build fix candidate), and
-  `ds-portable-rid.c` adds a comment. The OpenHarmony guards (including `pal_process.c`,
-  `pal_interfaceaddresses.c`, `numasupport.cpp`) are present in the current tree; keep them
-  minimal and upstreamable rather than adding platform-wide `TARGET_LINUX` replacements.
-- **Upstream-ready follow-ups from this audit are tests/CI and one include fix**, not new
+  `pal_signal.c` adds `#include <pthread.h>` (generic build fix candidate; the same fork commit
+  `a2477ccb0e4` also adds `<pthread.h>` to `pal_err.c`/`pal_hmac.c` in
+  `System.Security.Cryptography.Native` because the OHOS NDK sysroot does not provide the
+  transitive include), and `ds-portable-rid.c` adds a comment. The OpenHarmony guards (including
+  `pal_process.c`, `pal_interfaceaddresses.c`, `numasupport.cpp`) are present in the current
+  tree; keep them minimal and upstreamable rather than adding platform-wide `TARGET_LINUX`
+  replacements.
+- **Upstream-ready follow-ups from this audit are tests/CI and header hygiene fixes**, not new
   platform behavior: add runtime community CI coverage for the existing PAL/native paths (L9),
   add/adjust PAL or Process handle-inheritance tests if maintainers accept them, and upstream
-  the `pal_signal.c` include if it is still absent from `main` at PR time.
+  the `<pthread.h>` self-contained include change (fork commit `a2477ccb0e4`, three files:
+  `pal_signal.c`, `pal_err.c`, `pal_hmac.c`) if it is still absent from `main` at PR time.
+  That is a generic one-topic make-headers-self-contained change suitable for upstream review.
 
 ## 2. `TARGET_LINUX` source-file audit (23 C/C++/H/S files)
 
@@ -96,10 +101,12 @@ changes remain small and upstreamable per component.
    smoke and x64/arm64 cross-build coverage; include `System.Native` handle-inheritance/Process
    tests and `System.Globalization.Native` loader tests in downstream first, then upstream if
    maintainers accept runner requirements.
-2. **Generic one-line include candidate:** verify `pal_signal.c`'s `<pthread.h>` include against
-   current `upstream/main`; if still absent and needed for strict headers/OpenHarmony, submit a
-   single-topic upstream PR (owner: runtime-upstream; target window 2027-02–2027-04 under
-   long-term schedule L2/L9).
+2. **Generic header include candidate:** fork commit `a2477ccb0e4` ("Include <pthread.h> where
+   pthread APIs are used without it") adds self-contained `<pthread.h>` includes to
+   `System.Native/pal_signal.c`, `System.Security.Cryptography.Native/pal_err.c`, and
+   `System.Security.Cryptography.Native/pal_hmac.c` (OHOS NDK lacks the transitive include).
+   Verify against current `upstream/main`; if still absent, submit as a single-topic upstream PR
+   (owner: runtime-upstream; target window 2027-02–2027-04 under long-term schedule L2/L9).
 3. **Generic test candidate:** add/confirm a runtime test for fd inheritance fallback behavior
    where it can run without seccomp (e.g., force the `/proc/self/fd` path in a test build), so
    the `/proc/self/fd` + `getdents64` logic has portable CI coverage. Keep platform seccomp
