@@ -1,6 +1,7 @@
 # Runtime-local TLS long-term plan and test matrix
 
 **Date:** 2026-12-11
+**Updated:** 2026-12-22 — Phase 1 `PalTls_*` seam partial (opaque-handle swap remains); Phase 2 X.509 opt-in done including API26 sorted-chain with API20/23 fallback regression; Phase 3 OH Crypto optional/not started; Phase 4 raw TLS NDK proposal only (platform-dependent); dynamic app-local remains frozen. Current status in `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md` and `2026-12-22-ohos-longterm-platform-schedule.md`.
 **Scope:** runtime-ohos fork, `PalTls_*` internal boundary, OpenSSL and
 OpenHarmony NDK backends, native X.509 and optional OH Crypto primitives.
 **Assumption:** the public `OH_TlsClient_*` NDK is developed in
