@@ -270,8 +270,9 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   `springmin/ohos-workload@ci-openharmony-workload-12-r8` (`openharmony-workload-1.0.22.tar.gz`
   54,831,369 B, SHA-256 `0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221` +
   `SHA256SUMS`), validated on API22/API26; SDK standard workflow pin/defaults switched to r8
-  (commit `1b0678d9e1`) and standard full build run `50960686167` dispatched; r7/1.0.21 remains
-  an immutable historical prerelease.
+  (commit `1b0678d9e1`) and standard full build run `50960686167` completed **success** on
+  2026-12-22 (SDK tarball SHA-256 `ce5187c5a856c575c7cba46e80596113b33d584c6d38057a3001f3ba03e370b6`,
+  4,650 entries, artifact id `17506727307`); r7/1.0.21 remains an immutable historical prerelease.
 - tzdata/TZDIR done (API26 real device + API20/23/26 containers); CA/trust done
   (API26/API22 devices + containers, run `50788219650`); API26 sorted-chain opt-in done
   (`shim-ohos-check` run `50787662331`); PlatformImage P1 + EXIF/benchmark done with 16
