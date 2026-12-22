@@ -1,0 +1,39 @@
+# Upstream PR / CI monitor — 2026-12-22
+
+**Status:** read-only status snapshot. No upstream PR, branch, tag, comment, review or check
+was modified by this pass. Upstream interaction requires explicit user confirmation.
+**Related:** `2026-12-20-ohos-post-arcade-sync-and-upstream-prep.md`,
+`2026-12-22-ohos-longterm-platform-schedule.md` (section 3 tracker).
+
+## Current status (GitHub API, 2026-12-22)
+
+| PR | Head | State / merge | CI summary | Reviews / comments | Next action |
+| --- | --- | --- | --- | --- | --- |
+| `dotnet/arcade#17948` — NativeAotSupported removal | `42f4020043f5` | open, mergeable=true, `merge_state=blocked` (awaiting review), updated 2026-12-20 | 10/10 success, 0 failed, 0 pending | 0 reviews, 0 review comments, 0 issue comments | Await maintainer review/merge. After merge: confirm `eng/common` sync SHA, run `scripts/check-arcade-removal-rollout.sh`, update ledger/PR record. No action until review. |
+| `dotnet/runtime#139424` — Crossgen2Tasks target OS list | `04b1b8a19a23` | open, mergeable=true, `merge_state=blocked`, updated 2026-12-17 | 91/100 success; failed: `Build Insights`, `runtime`, `runtime (Build Monitor Helix Jobs)` (CI/monitor baseline; unrelated Wasm/Helix per prior triage) | 7 reviews, 6 review comments, 5 issue comments (prior review requested full OS list; head includes desired list) | Wait for maintainer rerun/triage; after merge remove RID/Crossgen2 mirror/overlay and start in-tree R2R defaulting validation. |
+| `dotnet/sdk#57618` — ReadyToRun target OS list | `3a1458a41e98` | open, mergeable=true, `merge_state=blocked`, updated 2026-12-16 | 15/18 success; failed: `dotnet-sdk-public-ci`, `dotnet-sdk-public-ci (Build Monitor Helix Jobs)` (locale/timing/signal CLI tests + monitor per prior triage) | 0 reviews, 0 review comments, 1 issue comment | Wait for maintainer rerun/review; after merge align with runtime #139424 and remove SDK/workload target-OS mirror/overlay. |
+| `dotnet/dotnet-buildtools-prereqs-docker#1863` — OpenSSL 3.5.10/PIC mirror | `967934320b22` | open, mergeable=true, `merge_state=blocked`, updated 2026-12-19 | 88/100 success; failed graph legs (12): crossdeps/android graph jobs (pre-existing Alpine `apk-tools-static` 404/codeflow, not OpenHarmony change) | 0 reviews, 0 review comments, 3 issue comments | Wait for external `netcorenativeassets` mirror upload and image rebuild/digest; then update runtime CI image digest and clean historical fork 3.6.5 image/assertion references. |
+
+## Verified local readiness for post-merge work
+
+- Ran `sh scripts/check-arcade-removal-rollout.sh` on the current fork workspace:
+  **11 PASS / 0 FAIL** (`Arcade NativeAotSupported OpenHarmony removal rollout check OK`).
+  This checks the four consumer repos' vendored props + gate-guard scripts, Arcade props if
+  present, and the fork-only OpenHarmony direct-archive reuse hook/build configuration.
+- Post-merge sequence for `#17948`:
+  1. Confirm the merged `eng/common/native/NativeAotSupported.props` SHA and let codeflow sync
+     (or perform a history-preserving sync commit if needed).
+  2. Run `sh scripts/check-arcade-removal-rollout.sh` with `ARCADE_PROPS` if the Arcade checkout
+     is outside the default `SOURCES_ROOT`.
+  3. Update `2026-12-17-ohos-fork-only-ledger.md`, the Arcade PR draft record, and the long-term
+     schedule tracker; keep frozen 11.0.2/service branches untouched.
+- Post-merge sequence for `#139424`/`sdk#57618`:
+  1. Confirm the merged target-OS list matches both runtime and SDK (including any maintained
+     OS names from review).
+  2. Remove/reduce `PortableRuntimeIdentifierGraph.openharmony.json` and workload RID graph
+     mirrors once the upstream graph ships the same RIDs; keep `sync-ridgraph.sh` byte checks
+     until then.
+  3. Validate in-tree R2R/Crossgen2 defaulting on API26/API22/containers; remove stock-crossgen2
+     overlay/switch only after startup/R2R/regression evidence.
+- No upstream comment/review/ping was posted in this pass; ask the user before any upstream
+  interaction or branch update. Preserve history: no force-push/rebase/rewrite of PR branches.

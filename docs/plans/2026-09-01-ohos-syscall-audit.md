@@ -223,3 +223,21 @@ Consequences:
   `Operation restricted by the organization` (MDM policy) and the on-device SDK ships no
   `app_packing_tool`/`es2abc`, so a test hap cannot be built/installed locally. Needs an
   unrestricted device or a host-side DevEco/full-SDK build.
+
+---
+
+## Addendum 6 (2026-12-22): close_range fallback implementation corrected; full guard pass
+
+The complete `TARGET_LINUX` source-file audit is in
+`docs/plans/2026-12-22-ohos-pal-syscall-contract-audit.md` (23 C/C++/H/S files + 18 build/config
+files). Two updates to this document:
+
+1. **`close_range` fallback (supersedes Addendum 3 wording):** current
+   `System.Native/pal_process.c` uses `SetCloexecForOpenFds()` with `/proc/self/fd` +
+   `getdents64` on Android and OpenHarmony, iterating only open descriptors. Addendum 3's
+   description of a bounded per-fd `fcntl` sweep is historical; the compile-time guard/
+   no-`close_range` rule and the SIGSYS rationale remain correct.
+2. **Audit conclusion unchanged:** all 23 `TARGET_LINUX` source files are reviewed in the
+   follow-up audit; no new generic code change was required. Remaining upstream-ready items are
+   CI/test coverage and a possible one-line `pal_signal.c` `<pthread.h>` include after checking
+   current upstream main.
