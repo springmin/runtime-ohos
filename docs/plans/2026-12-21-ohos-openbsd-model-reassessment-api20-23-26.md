@@ -1,7 +1,7 @@
 # OpenHarmony 再次对标 OpenBSD 模式：API 20/23/26 与本机现状可行性分析
 
 **日期:** 2026-12-21  
-**更新:** 2026-12-22（补充 API 22 真机、PlatformImage P1、r8 本地 bundle 状态；官方 12.0 资产与物理 API 20/23 仍待）
+**更新:** 2026-12-22（补充 API 22 真机、PlatformImage P1；r8/1.0.22 已发布、SDK workflow pin 已切至 r8 并重跑标准 full build；官方 12.0 资产与物理 API 20/23 仍待）
 **目标:** 以 OpenBSD 的 upstream 社区平台模式为参照，结合 API 20/23/26 证据、本机/HarmonyOS 设备环境和 2026-12-20/21 已落地的实现，重新划分“可补齐 / 可降级 / 不能支持”，并明确每项能力的归属层。  
 **性质:** 方案可行性分析与实施边界说明；不改变上游 PR、冻结分支或设备策略。
 
@@ -43,7 +43,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 | 物理 API 20 设备 | **无** | API 20 HAP/ArkUI/Ability/权限沙箱完整矩阵无法完成；需设备采购/借用 |
 | 物理 API 23 设备 | **无**（仅 API 23 HostApp build-only 与容器验证） | API 23 HAP/ArkUI/Ability 完整矩阵仍缺真机 |
 | API 21/24/25 | 无设备/无官方容器镜像；仅有 MSBuild band/配置级验证 | 不能宣称运行支持，只能标注 configuration-only；API 22 已有真机但仅证明 API 20–22 band 兼容 |
-| 12.0 SDK/资产 | `sdk12-minimal-test`、`ohos-aot-static-openssl-12.0.0-3.5.10-pic`；宿主 .NET 11.0.101 SDK；workload `1.0.22`（Sdk pack `1.0.9`）本地 bundle 已验证、待上传 `ci-openharmony-workload-12-r8` | 可做 SDK/CLI/静态 AOT/本地 HAP 实验；官方 12.0 资产/发布仍未完成，SDK 标准 workflow 仍 pin r7/1.0.21 |
+| 12.0 SDK/资产 | `sdk12-minimal-test`、`ohos-aot-static-openssl-12.0.0-3.5.10-pic`；宿主 .NET 11.0.101 SDK；workload `1.0.22`（Sdk pack `1.0.9`）已发布 `ci-openharmony-workload-12-r8`，SDK 标准 workflow 已切 pin 并重跑 full build（run `50960686167`） | 可做 SDK/CLI/静态 AOT/本地 HAP 实验；官方 12.0 资产/发布仍未完成 |
 | Kerberos 开发环境 | MIT krb5 1.22.2_2；Heimdal 7.8.0（brew，keg-only，含 `gssapi.h`/`libgssapi.so`/`libkrb5.so`） | 可做本地接口/编译原型；OHOS 目标交叉构建/随包分发未做 |
 | 上游与 CI | `#139493`（ICU loader）、`#139498`（ILCompiler native sources 通用路径）已合入；`#139497` closed/downstream-only；`#17948`（Arcade `NativeAotSupported` 移除）已开，CI 绿等待 review；`#139424`、`sdk#57618` 仍 open；`#1863` mirror 仍 404；self-hosted runner offline | 上游收口继续推进；本地先做不依赖 runner 的验证与实现 |
 | 冻结分支/版本 | 11.0.2 release 分支冻结，等待官方 packs（预期 2027-01-12）；不新增 `-ohos` tag | 未来新 tag 使用 `v<version>-openharmony`；不在本轮改动冻结分支 |
@@ -79,7 +79,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 | C8 | **tzdata bundle + `TZDIR`** | 全 API（API 无关机制） | **已完成 workload/host/shell + API26 真机 + API20/23/26 容器验证**；host 单测 29/29、12.0 selftest 38/38；bundle `1.0.21`/r7 升级 Sdk pack `1.0.8`，`ohos-standard-full-build` r7 run `50778582382` 通过 | workload/SDK/HAP host | 保持 bundle asset 可审计/版本化；11.0.2 官方 packs 后按 prep 清单回移（11.0.100 仍用 Sdk 1.0.3） |
 | C9 | API 26 HostApp/HAP 真机安装与运行路径（非共享 shell/bundle identity 或 API26 target） | API 26 / API 20–22 band | **已完成 API 26/API 22**：HostApp AOT 静态 OpenSSL HAP（bundle/shell `demo.example.com`/`mauidemo.dotnet.springmin.com`，Sdk 1.0.8/1.0.9，unsigned API26 SHA `fbbb0607…`）签名后在 API26/API22 真机安装并启动，AOT `openharmony_app_main`、MAUI `CoreNavigationPage` 与首帧绘制成功；API22 需 host dlsym 修复与 compileSdk override | MAUI fork + workload + device test | API20-target HostApp 仍需物理 API20 设备；保持外部设备签名材料与自建 shell abc |
 | C10 | MAUI 产品实现补齐：Maps / BlazorWebView / PlatformImage | API 26（API20 视设备） | **已完成产品 smoke**：BlazorWebView 真 handler 已编译进 package 并由 `AddMauiBlazorWebView()` 注册；Maps 为非抛错 OpenHarmony handlers；`PlatformImage` 已实现 ImageKit decode/downsize/resize/format 转换/EXIF/元数据保持与 large-image benchmark，16 项 host tests 通过并接入 `openharmony-platformimage.yml`（run `50934402137` success）；API26/API22 HostApp 产品 smoke `image/maps/blazor/draw` 通过 | maui-ohos 平台层 | 后续补 API20 HostApp 真机验证与“文档记录的产品限制/降级项”（API review、XML docs、UI 限制见 `docs/openharmony-slice-notes.md`） |
-| C11 | 12.0 社区/OpenBSD 式分发收口：发布资产、pin、release notes、workload feed/组织迁移 | 全 API | r5/1.0.19 已验证并发布；r7/1.0.21（Sdk 1.0.8）为当前已发布 pin；r8/1.0.22（Sdk 1.0.9，API 22 host dlsym 修复）本地 bundle `dist/openharmony-workload-1.0.22.tar.gz`（54,831,369 B, SHA-256 `0aa27cf2...7dd7221`）已构建并通过 API22/API26 回归，**待 GitHub 凭据上传** `ci-openharmony-workload-12-r8`；官方 12.0 资产/pin 未发布 | fork sdk/workload/OpenHarmony 分发层 | 上传 r8 后更新 sdk 标准 workflow pin 并重跑 full build；保持 r7/r8 历史资产不可变，后续发布正式社区资产、SHA/签名清单、切换 `versions.env` 产品 pin、发布 notes；不创建 `-ohos` 新 tag |
+| C11 | 12.0 社区/OpenBSD 式分发收口：发布资产、pin、release notes、workload feed/组织迁移 | 全 API | r5/1.0.19 已验证并发布；r7/1.0.21（Sdk 1.0.8）为历史不可变 prerelease；**r8/1.0.22（Sdk 1.0.9，API 22 host dlsym 修复）已发布为 `springmin/ohos-workload@ci-openharmony-workload-12-r8`**（`openharmony-workload-1.0.22.tar.gz` 54,831,369 B, SHA-256 `0aa27cf2...7dd7221` + `SHA256SUMS`），SDK 标准 workflow 已切 r8 pin 并重跑 full build（run `50960686167`）；官方 12.0 资产/pin 未发布 | fork sdk/workload/OpenHarmony 分发层 | 记录 r8 full-build 结果；保持 r7/r8 历史资产不可变，后续发布正式社区资产、SHA/签名清单、切换 `versions.env` 产品 pin、发布 notes；不创建 `-ohos` 新 tag |
 | C12 | API 20/23/26 DockerHarmony CI matrix 工作流（userland/ICU/CLI/TZDIR/trust） | API20/23/26 | **GitHub workflow 已新增并通过**：`50774968502`（ICU loader+CLI/TZDIR）、`50778460684`（r7 repack）、`50788219650`（增加 app/both trust chain matrix 全 API band） | fork CI/workload | 继续在 arm64 runner 跑 3-tag 容器；不能替代 HAP/物理设备 |
 | C13 | GSSAPI/Kerberos 可选移植 | 全 API | 本机 MIT/Heimdal dev 环境已具备；未做 OHOS 目标构建 | prereqs/community + upstream native libs | 若产品需要，在 prereqs 交叉编译 krb5/Heimdal 并随 runtime/应用提供 `System.Net.Security.Native`；否则保持 D5 降级 |
 | C14 | x64 用户态/CLI 验证 | API 26 容器（amd64 main image） | 未做；有 amd64 API26 DockerHarmony 镜像 | runtime/sdk CI + container | 增加 x64 runtime pack build/CI 与 CLI/ICU/loader 验证；x64 HAP/设备仍缺 |
@@ -144,7 +144,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
    - CA/trust bundle：`test/trust-probe` API26 真机 app/both 验证通过（自定义根/公共根/负向控制），API20/23/26 容器链矩阵 hosted run `50788219650` 通过。
 3. **CI/环境**：`API20/23/26 DockerHarmony CI matrix` 已在 arm64 runner 运行（ICU loader/CLI/TZDIR/trust）；本地 QEMU/Podman VM 仍可复现；x64 CLI/ICU 与 self-hosted runner 仍待补。
 4. **API26/API22 产品化**：HostApp AOT HAP、非共享 shell/bundle 已签名、安装并在 API26/API22 真机启动渲染；BlazorWebView/Maps/PlatformImage 产品 smoke、EXIF/benchmark 通过；PlatformImage host tests CI run `50934402137` success；后续补 API20 HostApp 设备验证与已记录 UI 降级项。
-5. **SDK/workload/Release**：r7/1.0.21（Sdk 1.0.8）是当前已发布/已 pin 的 12.0 dev 验证 bundle；r8/1.0.22（Sdk 1.0.9）本地包已构建/验证，待 GitHub 凭据上传并切 sdk workflow pin；正式 12.0 社区发布资产/pin/release notes/workload feed 收口继续；11.0.2 等官方 packs 后按 prep checklist 回移；清理旧 3.6.5 引用等 `#1863`。
+5. **SDK/workload/Release**：r8/1.0.22（Sdk 1.0.9）已发布为 `ci-openharmony-workload-12-r8`，SDK 标准 workflow 已切 r8 pin 并重跑 full build（run `50960686167`）；r7/1.0.21 保留为历史 prerelease；正式 12.0 社区发布资产/pin/release notes/workload feed 收口继续；11.0.2 等官方 packs 后按 prep checklist 回移；清理旧 3.6.5 引用等 `#1863`。
 
 ### Phase 1：需要设备/CI/上游平台资源
 
@@ -180,7 +180,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 - `runtime-ohos/scripts/ohos-cert-probe/README.md` 与 `run-matrix.sh`
 - `sdk-ohos/docs/plans/2026-12-11-ohos-12.0-readiness.md`
 - `sdk-ohos/docs/plans/2026-12-17-ohos-fork-only-ledger.md`
-- `ohos-workload/docs/12.0-openharmony-workload.md`（tzdata/TZDIR、PlatformImage P1、API22/API26 真机验证、workload 1.0.22/r8 本地状态）
+- `ohos-workload/docs/12.0-openharmony-workload.md`（tzdata/TZDIR、PlatformImage P1、API22/API26 真机验证、workload 1.0.22/r8 已发布与 SDK pin 切换状态）
 - `ohos-workload/docs/openharmony-hap-packaging.md`（CA trust、Host environment、TZDIR 章节）
 - `maui-ohos/.github/workflows/openharmony-platformimage.yml`（PlatformImage host tests CI，run `50934402137`）
 - `qemu-alpine-podman/matrix/RESULTS.md`（2026-12-21 QEMU/Podman 环境复验）
