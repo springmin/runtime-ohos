@@ -1,6 +1,7 @@
 # Upstream-first cleanup: local validation and PR gate
 
 **Date:** 2026-12-11
+**更新:** 2026-12-22（§1-5 为 2026-12-11 快照；#17723/#17907 后续、#17948、GSSAPI skip 与当前上游状态见 §6 与文末 2026-12-22 注记）
 **Scope:** #17723, GSSAPI (#135840/#136194), SignalR/Kestrel (#70527/#70737)
 **Rule:** prefer the merged upstream solution; keep only a documented, minimal
 local exception when the upstream change does not cover the 11.0.2 servicing
@@ -180,3 +181,24 @@ The earlier sections are the 2026-12-11 snapshot; the current state is:
   - `maui-ohos feature/openharmony`: `d44fb0f36d`
   These local copies can be replaced by the normal upstream flow once `#17907`
   merges.
+
+## 7. 2026-12-22 状态更新（取代上文过时项）
+
+- **#17723** 已同步到 12.0 活跃分支；**#17907** 已于 2026-12-18 关闭，
+  `jkotas` 确认应直接把 OpenHarmony 从 unsupported list 完全移除。
+- 替代 PR 为 **`dotnet/arcade#17948`**（单行删除 `'$(TargetOS)' != 'openharmony'`），当前 open、
+  CI 10/10 success、mergeable clean，等待 review；合并后同步 `eng/common` 并运行
+  `runtime-ohos/scripts/check-arcade-removal-rollout.sh`（当前 11 PASS）。
+- 活跃分支 `runtime/sdk/aspnetcore/maui feature/openharmony` 已无 OpenHarmony 专用
+  `NativeAotSupported=false` 覆盖，vendored props 已移除 deny 条目并各有 gate-guard；
+  冻结的 11.0.2 分支保留旧状态，等待官方 packs 后按 backport prep 最小回移。
+- **GSSAPI**：已采用合入的 `#136194` skip（11.0.2 与 12.0 均跳过
+  `System.Net.Security.Native`），§3 中“11.0.2 keep stub”建议已过时；目标系统无
+  krb5/gssapi，managed NTLM fallback，是否交叉构建 Kerberos 进入长期排期。
+- **SignalR/Kestrel**：临时 port 已由上游 codeflow 取代；保留的 diff 是 fork-only
+  `EnableChunkedExtensions`/auth-scheme guard 等，不需要新增 upstream PR。
+- **#1863** 仍 open：`openssl-3.5.10.tar.gz` mirror 仍 404，等维护者上传/rebuild/digest；
+  合并后再更新 runtime CI image digest、将 fork workflow 从旧 `openssl3.6.5` 镜像切到
+  3.5.10 并清理旧引用。10 月/11 月 `#132866` 状态更新仍未完成。
+- 11.0.2 runtime 验证仍等待官方 11.0.2 runtime/ref packs（预期 2027-01-12）；不得用
+  symlink/旧 packs 替代。

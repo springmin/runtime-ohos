@@ -1,7 +1,7 @@
 # OpenSSL long-term security roadmap: static, dynamic app-local, OH_Crypto
 
 **Date:** 2026-12-11
-**Status:** roadmap; no product change. The 11.0.x line stays static 3.5.10
+**Status:** roadmap; no product change. **2026-12-22 update:** API 26 sorted-chain X.509 opt-in and API20/23 X.509 fallback matrix are implemented/validated; OH Crypto provider remains optional/not started; static OpenSSL 3.5.10 LTS + PIC remains default; dynamic app-local remains frozen unless triggers are confirmed. See `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md` and `2026-12-22-ohos-longterm-platform-schedule.md`. The 11.0.x line stays static 3.5.10
 LTS with the CVE runbook until a trigger below is met.
 **Related:** `2026-12-10-ohos-openssl-security-decision.md`,
 `2026-11-30-ohos-dynamic-openssl-decision.md`,

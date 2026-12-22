@@ -83,6 +83,12 @@ HAP install, so the physical API 20 device remains required for the full HAP mat
     (SHA-256 `8bc7a23b63487ae11db649dbbbf0837253f15e111aa00352d31afe2e20ce9a2f`);
     published `1.0.3`/`1.0.12` remain historical, `1.0.8` is superseded.
   - Upstream ICU PR: **merged** — `dotnet/runtime#139493` merged 2026-12-18 (`926e92a13d`).
-  - Still outstanding: physical API 20 device for the full HAP/ArkUI/Ability matrix (API
-    21/22/24/25 also lack real device/container coverage), tzdata/sandbox follow-up noted
-    above, and official .NET 11.0.2 runtime/aspnetcore packs (expected 2027-01-12).
+  - Still outstanding: physical API 20/23 devices for the full HAP/ArkUI/Ability matrix
+    (API 21/24/25 lack real device/container coverage; API 22 completed API20–22 band
+    compatibility validation on 2026-12-22), and official .NET 11.0.2 runtime/aspnetcore
+    packs (expected 2027-01-12).
+  - **tzdata/TZDIR follow-up resolved (2026-12-21):** workload Sdk 1.0.8/1.0.9 stages
+    `tzdata.zip` -> `filesDir/tzdata` + `TZDIR`; API26 real device (first/second launch,
+    `Europe/Berlin`, 419 zones) and API20/23/26 containers pass (`2026-12-19-ohos-dockerharmony-api-matrix.md`,
+    `ohos-workload/docs/12.0-openharmony-workload.md`). API22 ICU 72.1 probe (`cultures=819`)
+    passed on 2026-12-22.

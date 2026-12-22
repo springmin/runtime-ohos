@@ -161,3 +161,18 @@ single-line removal. No force-push or unrelated changes were made.
     `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC=0` / static-lib-link configuration.
   - Both are verified by `scripts/check-arcade-removal-rollout.sh`; keep them
     through future upstream syncs.
+
+## 5. Upstream status check (2026-12-22)
+
+- `dotnet/arcade#17948`: open, mergeable clean, all 10 check-runs success, no comments/reviews
+  yet; awaiting maintainer review/merge. One-line diff unchanged. After merge, sync
+  `eng/common` and rerun `scripts/check-arcade-removal-rollout.sh`.
+- `dotnet/runtime#139424`: open; head includes full target OS list requested by `am11`; CI
+  red tests are unrelated `Wasm.Build.Tests`/Helix monitor failures; needs maintainer rerun.
+- `dotnet/sdk#57618`: open; build legs pass; failures are locale/timing/signal-sensitive CLI
+  tests + Helix monitor; needs maintainer rerun/triage.
+- `dotnet/dotnet-buildtools-prereqs-docker#1863`: open; mirror `openssl-3.5.10.tar.gz` still
+  404; graph legs red on pre-existing Alpine `apk-tools-static` 404/codeflow; wait for mirror
+  upload and image rebuild/digest.
+- `dotnet/runtime#139497` remains closed and downstream-only; do not reopen or create new
+  upstream PRs/branches/tags without explicit user confirmation.

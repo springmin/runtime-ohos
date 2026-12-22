@@ -1,6 +1,7 @@
 # OpenHarmony .NET 移植缺口对比分析（对照 macOS 与 OpenBSD）
 
 **日期:** 2026-12-20  
+**更新:** 2026-12-22（本文为 2026-12-20 调研快照；API 22 真机、tzdata/TZDIR、API26 sorted-chain、PlatformImage/Maps/Blazor 产品 smoke、r8/1.0.22 本地包等后续进展见文末“2026-12-22 状态修订”，与本文冲突处以修订为准）
 **范围:** runtime / NativeAOT / SDK / workload / MAUI 的平台移植完整性；与 macOS（官方支持平台）和 OpenBSD（上游社区 RID）对照。  
 **状态来源:** 仓库当前分支、`docs/plans/` 收口记录、GitHub 上游 PR/CI 状态。  
 **说明:** 本文区分“12.0 dev/CI 已跑通”与“平台级完整移植完成”；不把 macOS 专属的 Apple 框架、`.pkg`/notarization 等桌面能力当作必须照搬项，也不把 workload/MAUI 产品能力误记为 runtime 缺口。
@@ -199,3 +200,16 @@ OpenHarmony 的 **CoreCLR/NativeAOT 12.0 dev 构建、pack、标准产品链和 
 - Crypto/X.509：`docs/plans/2026-12-11-ohos-x509-api20-optin-plan.md`、`docs/plans/2026-12-17-ohos-openssl-boundary-decision.md`、`docs/plans/2026-12-18-ohos-nativeaot-unsupported-removal-plan.md`。
 - 12.0 收口：`docs/plans/2026-12-17-ohos-fork-only-ledger.md`、`docs/plans/2026-12-18-ohos-nativeaot-unsupported-removal-plan.md`、`docs/plans/2026-12-20-ohos-11.0.2-backport-prep.md`、`sdk-ohos/docs/plans/2026-12-11-ohos-12.0-readiness.md`、`sdk-ohos/docs/plans/2026-12-17-ohos-fork-only-ledger.md`。
 - 上游 PR 状态（2026-12-20）：`dotnet/arcade#17948`、`dotnet/runtime#139424`、`dotnet/sdk#57618`、`dotnet/dotnet-buildtools-prereqs-docker#1863`、已关闭的 `dotnet/runtime#139497`。
+
+## 7. 2026-12-22 状态修订
+
+以下事项已在 2026-12-21/22 完成或更新，本文第 1、3、4.3、4.4、4.8、4.9、6 节中对应的旧表述视为历史快照：
+
+- **tzdata/TimeZoneInfo**：workload Sdk 1.0.8/1.0.9 已实现 `OpenHarmonyTzDataDir` -> `tzdata.zip` -> `filesDir/tzdata` + `TZDIR`；API26 真机（首启/二次启动）与 API20/23/26 容器验证通过（646 files / 310,295 B；Europe/Berlin 419 zones）。
+- **API26 sorted-chain X.509**：fork 已实现 `OH_NetStack_CreateAndVerifySortedCertChain` opt-in 后端并完成本地 API26 矩阵与 API20/23/26 DockerHarmony fallback 自动化回归（`shim-ohos-check` run `50787662331`）；保持默认 OpenSSL，系统多根/CRL/OCSP/自定义时间仍回退。
+- **CA/trust**：`OpenHarmonyTrustMode=system|app|both` 等已实现；API26 与 API22 真机均完成 `app`/`both` 校验（自定义根/公共根/负向），API20/23/26 容器链矩阵 run `50788219650` 通过。
+- **API22 真机**：`DEL-AL20` / `OpenHarmony-6.0.2.130` / API22 完成 API20–22 band HostApp AOT smoke+12MP benchmark、ICU 72.1 `cultures=819`、trust `app`/`both`；需 dlsym host 修复（Sdk 1.0.9）与 API20-band compileSdk override；不替代物理 API20/API23 门槛。
+- **MAUI 产品层**：PlatformImage 已完成 ImageKit 实现、EXIF/metadata、resize/format 转换、benchmark，16 项 host tests + CI run `50934402137` success；Maps/BlazorWebView/PlatformImage HostApp 产品 smoke 与 AOT HAP 在 API26/API22 通过；API20 HostApp 仍待物理设备，已记录 UI 降级项仍见 `maui-ohos/docs/openharmony-slice-notes.md`。
+- **workload/r8**：r7/1.0.21（Sdk 1.0.8）仍是已发布及 SDK workflow pin；r8/1.0.22（Sdk 1.0.9）本地 bundle `dist/openharmony-workload-1.0.22.tar.gz`（54,831,369 B，SHA-256 `0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221`）已构建/验证，上传 `ci-openharmony-workload-12-r8` 待 GitHub 凭据；上传后再切 sdk workflow pin 并重跑标准 full build。
+- **上游状态（2026-12-22）**：`#139493`/`#139498` 已合入；`#139497` 已关闭下游化；`#17948` open，CI 10/10 success、mergeable clean，等 review；`#139424`、`sdk#57618` 仍 open（CI 红项为不相关 Wasm/locale/timing/signal/Helix 失败）；`#1863` 仍等 mirror 上传/rebuild。
+- **仍未完成项以 `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md` 与 `2026-12-22-ohos-longterm-platform-schedule.md` 为准**；物理 API20/API23、API21/24/25 覆盖、arm32、官方 12.0 资产/11.0.2 官方 packs 等限制未改变。

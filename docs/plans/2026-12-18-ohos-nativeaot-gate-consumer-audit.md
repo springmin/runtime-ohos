@@ -1,5 +1,7 @@
 # OpenHarmony `NativeAotSupported` consumer 审计与 `/p:NativeAotSupported=true` 标准构建探针
 
+> **Historical audit snapshot (2026-12-18).** The audit findings drove the fixes in `2026-12-18-ohos-nativeaot-unsupported-removal-plan.md`; final gate removal and current status are recorded there and in `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md`. Do not treat pending probe rows below as current TODOs.
+
 **Date:** 2026-12-18
 **Scope:** `runtime-ohos`, `sdk-ohos`, `aspnetcore-ohos`, `maui-ohos`, `ohos-workload`, `arcade` 当前 dev/feature 分支，并抽查 active service 分支
 **Status:** 只读审计 + 目标图探针完成；完整编译探针受本地 HarmonyOS host 环境阻塞（见 §3.3）
