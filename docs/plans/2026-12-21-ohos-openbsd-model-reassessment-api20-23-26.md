@@ -1,7 +1,7 @@
 # OpenHarmony 再次对标 OpenBSD 模式：API 20/23/26 与本机现状可行性分析
 
 **日期:** 2026-12-21  
-**更新:** 2026-12-22（补充 API 22 真机、PlatformImage P1；r8/1.0.22 已发布、SDK workflow pin 已切至 r8，标准 full build run `50960686167` success；官方 12.0 资产与物理 API 20/23 仍待）
+**更新:** 2026-12-22（补充 API 22 真机、PlatformImage P1；r8/1.0.22 已发布、SDK workflow pin 已切至 r8，标准 full build run `50960686167` success；官方 12.0 正式社区发布后移到上游 12.0 RTM/GA（预计 2027-10+），当前 12.0 dev 线用于上游化与验证，内部上游合并目标 2027-06-30；物理 API 20/23 与正式发布资产仍待；详见 `2026-12-22-ohos-longterm-platform-schedule.md`）
 **目标:** 以 OpenBSD 的 upstream 社区平台模式为参照，结合 API 20/23/26 证据、本机/HarmonyOS 设备环境和 2026-12-20/21 已落地的实现，重新划分“可补齐 / 可降级 / 不能支持”，并明确每项能力的归属层。  
 **性质:** 方案可行性分析与实施边界说明；不改变上游 PR、冻结分支或设备策略。
 

@@ -3,104 +3,150 @@
 **Date:** 2026-12-22
 **Status:** planning / scheduling record. No upstream PR, frozen branch, or release artifact is
 modified by this document.
-**Scope:** long-term platform items that are not part of the immediate 12.0 release/device gate
-(see `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md`): W^X/JIT, PAL/syscall
-contract, diagnostics, GSSAPI/Kerberos, OH Crypto primitives, raw TLS NDK, in-tree R2R,
-x64/upstream CI, and MAUI API board/upstream PR preparation.
+**Timeline assumption:** upstream .NET 12 is expected to release after **2027-10** (RTM/GA).
+The upstream feature/RC merge window is earlier than the release date; use **2027-06-30** as
+the internal target for high-value upstream changes to be merged or in final review, with
+2027-07/08 as buffer before upstream 12.0 branch cut/RC freeze.
+**Release strategy:** 11.0.x remains the shipped product line; 11.0.2 waits official 11.0.2
+packs (expected 2027-01-12). The fork's 12.0 dev/prerelease chain (`r8`/1.0.22 validated)
+is an upstreamization + validation platform. **Do not freeze official 12.0 community assets
+or flip product `versions.env` pins early**; align the formal 12.0 community release with
+upstream 12.0 RTM/GA (2027-10+) after upstreamed changes land.
+**Scope:** long-term platform items from
+`2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md`: W^X/JIT, PAL/syscall contract,
+diagnostics, GSSAPI/Kerberos, OH Crypto primitives, raw TLS NDK, in-tree R2R, x64/upstream CI,
+MAUI API board/upstream PR preparation, and release/docs hygiene.
 **Related:** `2026-12-17-ohos-fork-only-ledger.md`,
 `2026-12-20-ohos-os-porting-gap-vs-macos-openbsd.md`,
 `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md`,
 `sdk-ohos/docs/plans/2026-12-11-ohos-12.0-readiness.md`,
+`aspnetcore-ohos/docs/plans/2026-12-07-ohos-12.0-readiness.md`,
 `maui-ohos/docs/openharmony-api-review.md`.
 
 ## 1. Priority rules
 
-1. **Release gates first:** r8/1.0.22 upload/SDK pin, official 12.0 assets/pin/release notes,
-   physical API 20/23 device matrix, and 11.0.2 backport prep stay ahead of long-term work.
-2. **Fork-first where upstream is not ready:** do not add fork-only public ABI or platform
-   policy to upstream runtime/sdk. Keep generic platform enablement small and upstreamable;
-   keep distribution/HAP/OpenSSL policy in workload/SDK.
-3. **Decision before implementation:** platform-dependent items (W^X/JIT, diagnostics, raw
-   TLS NDK) start with a written decision packet / upstream proposal; implementation only
-   after a confirmed platform/API/signing contract or explicit product decision.
-4. **Preserve constraints:** static OpenSSL 3.5.10 LTS + PIC remains the default; `no-shared`
-   is forbidden; ICU bands 11–22 -> 72.1 and API >=23 -> 74.2; frozen 11.0.2/release branches
-   are not touched; no new `-ohos` tags; upstream PRs/branches are not opened/modified without
-   explicit confirmation.
+1. **Close current line first, keep it small:** finish 11.0.2 servicing after official packs;
+   keep the 12.0 dev validation lane green; do not start a formal 12.0 GA freeze now.
+2. **Use the 2027 upstream window:** prioritize work that upstream runtime/sdk/Arcade/MAUI can
+   accept as generic platform enablement before upstream 12.0 freeze (target 2027-06-30).
+3. **Fork-first where upstream is not ready:** do not add fork-only public ABI or platform
+   policy to upstream. Keep generic platform code small, single-topic, upstreamable; keep
+   distribution/HAP/OpenSSL policy in workload/SDK.
+4. **Decision before implementation:** platform-dependent items (W^X/JIT, diagnostics, raw TLS
+   NDK, Kerberos) start with a written decision packet/proposal; implementation only after a
+   confirmed platform/API/signing contract or product decision.
+5. **Preserve constraints:** static OpenSSL 3.5.10 LTS + PIC remains default; `no-shared`
+   forbidden; ICU bands 11–22 -> 72.1 and API >=23 -> 74.2; frozen 11.0.2/release branches are
+   not touched before official packs and user confirmation; no new `-ohos` tags; upstream PRs/
+   branches are not opened/modified without explicit user confirmation.
 
-## 2. Workstreams
+## 2. Workstreams and scheduling
 
-| ID | Workstream | Layer / owner | Current state | Dependencies / gates | First concrete step | Exit / decision gate | Target phase |
+Owner values are role owners for now; concrete personal assignments can be added without
+changing the workstream IDs.
+
+| ID | Workstream | Layer / role owner | Current state | Dependencies / gates | First concrete step | Exit / decision gate | Target window |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| L1 | W^X / JIT compliance path | OpenHarmony platform + runtime | Release/mobile default AOT-only; JIT relies on `DOTNET_EnableWriteXorExecute=0`, anonymous RWX, hidden JITFORT prctl / experimental ACL | Needs OpenHarmony official JIT ACL/API + release signing profile; otherwise accept AOT-only policy | Write one-page decision packet: options, risks, what would be required from OpenHarmony/Huawei; confirm with platform contact | Approved ACL/JIT API and release-profile matrix, **or** formally freeze release/mobile AOT-only and document debug/experimental-only JIT limits | Phase D (external dependency) |
-| L2 | PAL/syscall contract audit | runtime-ohos | Most behavior inherits Linux/musl; known gaps: `close_range` fallback, `get_mempolicy`/NUMA skip, `rseq` fallback, `clone3` musl fallback, `ptrace`/`process_vm_readv`/`perf_event_open` unavailable, `/etc/os-release` and parts of `/sys`/`/system` unreadable | None for audit; runtime tests/CI | Turn `2026-09-01-ohos-syscall-audit.md` + `2026-10-05-ohos-platform-limitations.md` into a per-path audit table (`TARGET_LINUX` vs `TARGET_OPENHARMONY`, tested/fallback/blocked) and add regression assertions where possible | Every audited path has owner, fallback/unsupported status, and test/evidence; no undocumented Linux/musl assumption | Phase A/B (start now) |
-| L3 | On-device diagnostics / createdump / EventPipe | runtime diagnostics + workload | Device sandbox policy limits ptrace/createdump/debugger dump; current fallback is external glibc x64 runner + hilog/host logs; aspnetcore doc has a historical 2026-12-08 createdump success record that conflicts with latest limitation notes | Needs revalidation on current device images/policy; platform support for ptrace/dump if full support desired | Re-run/reconcile createdump evidence; draft support matrix (createdump/SOS/dotnet-dump/profiler/EventPipe) and prototype EventPipe or crash-report fallback if useful | Documented support/unsupported matrix + external-runner procedure; or platform-supported dump path with device acceptance | Phase A/B (revalidation first) |
-| L4 | Native GSSAPI / Kerberos | runtime native + prereqs/community | `System.Net.Security.Native` skipped; managed NTLM fallback; local MIT krb5 1.22.2 + Heimdal 7.8.0 dev env available; no OHOS target cross-build/distribution | Product requirement decision; if yes, cross-compile krb5/Heimdal and package native lib | Ask product owners whether Negotiate/Kerberos is required; if no, close as documented unsupported; if yes, prototype cross-build in prereqs/community | Yes: target build + `System.Net.Security.Native` tests/device validation; No: formal unsupported entry in support matrix | Phase B (decision gate) |
-| L5 | OH Crypto primitives provider (optional) | runtime fork / optional future upstream | Not started; OH_Crypto/HUKS covers primitives but not X.509/TLS/ASN.1; static OpenSSL remains required | Needs 4–6 week spike; platform API/NDK/HUKS availability; no 12.0 release dependency | Write spike charter (SHA-2/HMAC/AES-GCM/RSA/ECDSA/RNG, API availability HAP vs shell, fail-closed fallback) and estimate; schedule only if CVE/size goals demand | Go/no-go with coverage matrix, error mapping, perf within 10%, `UseOpenSsl` fallback and maintenance estimate | Phase C (optional, after 12.0) |
-| L6 | Raw TLS NDK `OH_TlsClient_*` | OpenHarmony communication_netstack + upstream | Proposal only (`2026-12-11-ohos-raw-tls-ndk-proposal.md`); runtime `PalTls_*` seam exists but opaque-handle swap is only partial | Upstream API review/landing in platform; no fork-local `OH_*` ABI | Prepare issue/upstream proposal packet when user confirms; keep fork `PalTls_*` internal and OpenSSL default | NDK lands in OpenHarmony SDK; runtime Phase 4 backend + full TLS matrix; then Phases 5–6 cleanup after two green cycles | Phase D (platform-dependent) |
-| L7 | In-tree R2R / Crossgen2 default | runtime + sdk | OpenHarmony in-tree R2R disabled by default; stock-crossgen2 overlay/switch remains; `#139424`/`sdk#57618` open | Upstream target-OS list PRs merge; then validate on API26/22/container bands | Prepare cleanup patch after upstream merges: remove mirror/overlay, enable in-tree path, verify R2R header + device startup/regression | In-tree Crossgen2/R2R default on supported API bands; no stock overlay dependency; perf/startup no regression >5% | Phase B (after upstream PRs) |
-| L8 | x64 verification + arm64 native host toolchain | runtime/sdk/CI | arm64 is primary; amd64 API26 container available; x64 runtime pack build/CLI/ICU validation not done; arm64 native full build lacks arm64 NDK asset (SDK only `native-linux-x64`), host quirks recorded | CI/container access; no physics x64 device required for userland validation; product demand for x64 release | Run x64 runtime pack/CLI/ICU/TZDIR/trust container matrix; evaluate adding arm64 NDK asset or QEMU/x64 cross path for native host build | Documented x64 support level (build/container-only or release); arm64 host build recipe either works or is explicitly out-of-scope with qemu/x64 fallback | Phase B/C (x64 container first) |
-| L9 | Upstream runtime CI/test expansion | runtime upstream + CI/infra | Upstream community leg only runs `clr.runtime+libs.native` cross-build; no PAL/lib/JIT/GC/Helix/diagnostic matrix; self-hosted OHOS runner queued/offline issues | Runner availability; upstream maintainer agreement; avoid touching fork CI only | List smallest PR-ready test legs (PAL/smoke + x64/arm64 cross-build + ICU/native-libs tests); fix/restore runner scheduling | Accepted upstream CI legs with recorded green runs; downstream gates stay only for fork-only packaging/device contracts | Phase B/C (infra-dependent) |
-| L10 | MAUI API board decisions + upstream PR prep | maui-ohos + MAUI API board | Technical review done; board decisions pending; baselines current (Core 57 types / 3,689 lines, Controls 42 types / 8,678 lines as of 2026-12-22); XML docs for 7 handlers + accessibility node/enum added 2026-12-22; proposal count 4 resolved | API board review; baseline regeneration after decisions; `verify-slice.sh --tfm` after edits | Submit decision packet: (1) 48 Core feature APIs public/internal, (2) 29-handler set + view base all-or-nothing public/internal, (3) 322-member `OpenHarmonyView` surface trim, (4) media-surface lifecycle methods `Attach/Detach/AttachOverlay/DetachOverlay/Arrange/SetAspect/SetSource` internalize; verify baseline/analyzer gate after docs; then draft upstream PR (only with explicit confirmation) | Board-approved visibility/dispositions; regenerated `Core`/`Controls` `PublicAPI.Unshipped.txt`; `verify-slice.sh --tfm` pass; then upstream PR | Phase A/B (packet now; PR later) |
-| L11 | MAUI documented UI limits follow-up | maui-ohos / workload | Recorded limits in `docs/openharmony-slice-notes.md`: selector tap-to-select, keyboard accelerator public surface/consumed key, animated images only first frame, RTL bidi/horizontal scroll/swipe geometry, media single player + missing volume/speed/loop, map NavigationMode/TryOpen semantics, flyout icons/FlyoutHeaderBehavior/animations, TableView `Cell.ForceUpdateSize` | Prioritize by product impact; some need upstream MAUI API additions | Triage limits into fixable-in-fork vs upstream-MAUI dependency vs accepted degradation; tackle small fork fixes first and update notes | Each limit has status (fixed with test / upstream issue / accepted degradation); no silent gaps | Phase C/D (prioritized) |
-| L12 | Release/service and docs hygiene | all repos | r8/1.0.22 local awaiting GitHub credentials; 12.0 official assets/pin pending; physical API20/23 gate; 11.0.2 waits official packs 2027-01-12; stale docs reconciled 2026-12-22 | GitHub credentials, device access, official upstream packs | Finish r8 upload/pin/full-build rerun; then official 12.0 community release; update docs as evidence changes | Release checklist and ledger current; no stale unchecked boxes or contradictory statements | Phase A/P0 (continuing) |
+| L1 | W^X / JIT compliance path | OpenHarmony platform + runtime | Release/mobile default AOT-only; JIT relies on `DOTNET_EnableWriteXorExecute=0`, anonymous RWX, hidden JITFORT prctl / experimental ACL | Needs OpenHarmony official JIT ACL/API + release signing profile; otherwise accept AOT-only policy | Write one-page decision packet and confirm with platform contact; no upstream code before platform contract | Approved ACL/JIT API and release-profile matrix, **or** formally freeze release/mobile AOT-only and document debug-only limits | Decision packet 2027-01–03; implementation platform-dependent (Phase D) |
+| L2 | PAL/syscall contract audit | runtime-upstream + runtime-fork | Most behavior inherits Linux/musl; known gaps: `close_range` fallback, `get_mempolicy`/NUMA skip, `rseq` fallback, `clone3` musl fallback, `ptrace`/`process_vm_readv`/`perf_event_open` unavailable, `/etc/os-release` and parts of `/sys`/`/system` unreadable | None for audit; generic fixes need runtime tests/upstream review | Build per-path audit table (`TARGET_LINUX` vs `TARGET_OPENHARMONY`, tested/fallback/blocked) from `2026-09-01-ohos-syscall-audit.md` + `2026-10-05-ohos-platform-limitations.md`; split generic fixes into small PRs | Every audited path has owner/status/evidence; generic fixes/tests merged upstream where accepted | Audit 2026-12–2027-01; generic fix PRs 2027-02–05 |
+| L3 | On-device diagnostics / createdump / EventPipe | runtime diagnostics + device-lab | Device sandbox policy limits ptrace/createdump/debugger dump; external glibc runner + hilog/host logs used; aspnetcore historical 2026-12-08 createdump success conflicts with latest limitation notes | Needs revalidation on current device images/policy; platform support for ptrace/dump if full support desired | Re-run/reconcile createdump evidence; draft support matrix (createdump/SOS/dotnet-dump/profiler/EventPipe) and prototype EventPipe/crash-report fallback if useful | Documented support/unsupported matrix + external-runner procedure; or platform-supported dump path with device acceptance | Revalidation 2026-12–2027-01; optional generic work 2027-03–06 |
+| L4 | Native GSSAPI / Kerberos | runtime native + prereqs/community + product | `System.Net.Security.Native` skipped (`#136194` upstream); managed NTLM fallback; local MIT/Heimdal dev env available; no OHOS target build | Product requirement decision; no upstream reopen of skip unless platform supplies krb5/gssapi | Ask product owners whether Negotiate/Kerberos is required; if no, close as documented unsupported; if yes, prereqs/community cross-build + fork libs | Yes: target build + tests/device validation; No: formal unsupported entry in support matrix | Product decision 2027-01–02; if yes cross-build 2027-02–04 |
+| L5 | OH Crypto primitives provider (optional) | runtime-fork / optional future upstream | Not started; OH_Crypto/HUKS covers primitives but not X.509/TLS/ASN.1; static OpenSSL remains required | Needs 4–6 week spike; platform API/NDK/HUKS availability; no 12.0 blocker | Write spike charter and estimate only if CVE/size goals demand; otherwise keep deferred | Go/no-go with coverage matrix, error mapping, perf within 10%, `UseOpenSsl` fallback | Optional 2027-03–06; do not block 12.0 |
+| L6 | Raw TLS NDK `OH_TlsClient_*` | OpenHarmony communication_netstack + upstream | Proposal only (`2026-12-11-ohos-raw-tls-ndk-proposal.md`); runtime `PalTls_*` seam exists, opaque-handle swap partial | Upstream API review/landing in platform; no fork-local `OH_*` ABI | Prepare/submit platform proposal through OpenHarmony/communication_netstack (requires confirmation); keep fork `PalTls_*` internal and OpenSSL default | NDK lands in OpenHarmony SDK; runtime Phase 4 backend + full TLS matrix; then cleanup after green cycles | Proposal 2027-01–03; implementation platform-dependent (likely after 12) |
+| L7 | In-tree R2R / Crossgen2 default | runtime-upstream + sdk-upstream | OpenHarmony in-tree R2R disabled by default; stock-crossgen2 overlay/switch remains; `#139424`/`sdk#57618` open | Upstream target-OS list PRs merge; validate on API26/22/container bands | After merges: prepare cleanup patch removing RID graph mirror/overlay, enable in-tree path, verify R2R header + device startup/regression | In-tree Crossgen2/R2R default on supported API bands; no stock overlay dependency; perf/startup no regression >5% | PRs 2027-02–04 (after #139424/sdk#57618) |
+| L8 | x64 verification + arm64 native host toolchain | runtime/sdk + CI/infra | arm64 primary; amd64 API26 container available; x64 runtime pack build/CLI/ICU validation not done; arm64 native host build lacks arm64 NDK asset, host quirks recorded | CI/container access; no physical x64 device needed for userland; product demand for x64 release | Run x64 runtime pack/CLI/ICU/TZDIR/trust container validation; assess arm64 NDK asset or document qemu/x64 cross path | Documented x64 support level (build/container-only or release); arm64 host build recipe works or explicitly out-of-scope | x64 container 2027-02–04; arm64 path 2027-03–05 |
+| L9 | Upstream runtime CI/test expansion | runtime-upstream + CI/infra | Upstream community leg only runs `clr.runtime+libs.native` cross-build; no PAL/lib/JIT/GC/Helix/diagnostic matrix; self-hosted runner queued/offline | Runner availability; upstream maintainer agreement | Draft smallest PR-ready test legs (PAL/smoke, x64/arm64 cross-build, ICU/native-libs tests); restore runner scheduling | Accepted upstream CI legs with recorded green runs; downstream gates stay only for fork-only packaging/device contracts | Proposal 2027-01–02; PRs 2027-02–05 |
+| L10 | MAUI API board decisions + upstream PR prep | maui-upstream + MAUI API board | Technical review done; baselines current (Core 57 types / 3,689 lines, Controls 42 types / 8,678 lines as of 2026-12-22); XML docs for 7 handlers + accessibility node/enum added; proposal count 4 resolved | API board review; baseline regeneration after decisions | Submit decision packet: (1) 48 Core feature APIs public/internal, (2) 29-handler set + view base all-or-nothing, (3) 322-member `OpenHarmonyView` trim, (4) media-surface lifecycle methods internalize | Board-approved dispositions; regenerated baselines; `verify-slice.sh --tfm` pass; upstream PR draft (opening requires explicit confirmation) | Decision packet 2027-01–02; board/PR 2027-03–06 (before API freeze) |
+| L11 | MAUI documented UI limits follow-up | maui-fork / workload + device-lab | Recorded limits in `docs/openharmony-slice-notes.md`: selector tap-to-select, keyboard accelerator public surface/consumed key, animated images first frame, RTL bidi/horizontal scroll/swipe geometry, media single player/volume/speed/loop, map NavigationMode/TryOpen semantics, flyout icons/FlyoutHeaderBehavior/animation, TableView `Cell.ForceUpdateSize` | Prioritize by product impact; some need upstream MAUI API additions | Triage limits into fixable-in-fork vs upstream-MAUI dependency vs accepted degradation; fix small fork items and update notes | Each limit has status (fixed/test / upstream issue / accepted degradation); no silent gaps | Triage 2027-01–02; fixes/upstream issues 2027-02–06 |
+| L12 | Release/service and docs hygiene | workload/release + all repos | r8/1.0.22 published; standard full build `50960686167` success (SDK `ce5187...03e370b6`); 11.0.2 waits official packs 2027-01-12; 12.0 dev is rolling validation, formal 12.0 release deferred to upstream 12 RTM (2027-10+) | GitHub credentials, device access, official upstream packs/RTM | Finish 11.0.2 backport after official packs; keep 12 dev evidence current; prepare final 12.0 release assets/pin flip only after upstream 12.0 RTM | Release checklist/ledger current; no stale unchecked boxes; formal 12.0 release follows upstream RTM | 11.0.2 2027-01/02; 12 dev ongoing; 12 release 2027-10+ |
 
-## 3. Phased schedule
+## 3. Upstream PR / proposal tracker (role owners and target 2-month windows)
 
-Dates are target windows, not commitments; stop/go gates above take precedence.
+| Upstream item | Owner (role) | Current state | Target window | Next action / exit |
+| --- | --- | --- | --- | --- |
+| `dotnet/arcade#17948` (`NativeAotSupported` removal) | arcade-upstream + fork maintainer | open, CI 10/10 green, mergeable clean, awaiting review | 2026-12 – 2027-01 | Obtain review/merge; sync `eng/common`; run `scripts/check-arcade-removal-rollout.sh` (11 PASS); update ledger |
+| `dotnet/runtime#139424` (Crossgen2Tasks target OS list) | runtime-upstream | open; CI red = unrelated Wasm/Helix; head has full target OS list | 2026-12 – 2027-02 | Maintainer rerun/triage/review; merge; then proceed L7 cleanup |
+| `dotnet/sdk#57618` (ReadyToRun target OS list) | sdk-upstream | open; build legs pass; failures = locale/timing/signal CLI tests + Helix | 2026-12 – 2027-02 | Maintainer rerun/review; merge; then proceed L7 cleanup |
+| `dotnet/dotnet-buildtools-prereqs-docker#1863` (OpenSSL 3.5.10/PIC mirror) | prereqs/infra + fork maintainer | open; `openssl-3.5.10.tar.gz` mirror 404; graph legs red on Alpine `apk-tools-static`/codeflow | Wait 2026-12 – 2027-02; cleanup after image digest | Wait external mirror upload/rebuild/digest; then update runtime CI digest and clean fork 3.6.5 image/assertions |
+| New: in-tree R2R/Crossgen2 default/overlay cleanup (runtime/sdk) | runtime-upstream + sdk-upstream | Not yet submitted; depends #139424/sdk#57618 | 2027-02 – 2027-04 | PR(s) after upstream merges: remove RID graph mirror/stock-crossgen2 overlay; validate API26/22/containers + startup/perf |
+| New: `dotnet-aot` SDK layout support for OpenHarmony | sdk-upstream | Not started; `_DotnetAotTargetOSSupported` excludes openharmony | 2027-02 – 2027-04 | Small SDK layout PR (`src/Layout/Directory.Build.props`) + publish validation; optional/non-blocking |
+| New: PAL/syscall generic fixes + tests | runtime-upstream | Audit not finished; known gaps in L2 | 2027-01 audit; PRs 2027-02 – 2027-05 | Create audit table; open smallest single-topic fix PRs with tests/evidence; keep platform-only fallback in fork |
+| New: upstream CI/test legs (PAL/smoke/x64/arm64/native-libs) | runtime-upstream + ci/infra | Only `clr.runtime+libs.native` community leg today | Proposal 2027-01 – 2027-02; PRs 2027-02 – 2027-05 | Draft PR-ready checks using available arm64/x64 runners; record green runs |
+| New: generic X.509 hook / `PalTls_*` internal seam (optional) | runtime-upstream | `PalTls_*` partial; X.509 opt-in policy fork-only | Discuss 2027-03 – 2027-05 only if maintainers want | Generic hook only; do not upstream OpenHarmony X.509 trust policy or static OpenSSL packaging; otherwise keep fork-only |
+| New: generic EventPipe/crash-report fallback (optional, if diagnostics decision asks) | runtime-upstream + diagnostics | On-device ptrace/dump unsupported by sandbox; external glibc runner exists | 2027-03 – 2027-06, only if L3 shows a generic need | Prototype on API26 device; upstream only generic capability; platform dump remains external |
+| MAUI API review + platform slice upstream PR | maui-upstream + MAUI API board | Decision packet pending; XML docs done; baseline current | Packet 2027-01 – 2027-02; PR draft 2027-03 – 2027-06 | Submit packet; after board disposition apply visibility changes, regenerate baselines, `verify-slice.sh --tfm`; upstream PR only with explicit confirmation |
+| `dotnet/runtime#132866` status/triage + multi-cert SIGSEGV report | runtime-upstream + platform/community | `#132866` status pending; crash report not filed | 2027-01 – 2027-02 (requires user confirmation) | Update issue status/triage; file communication_netstack crash report; no code change |
+| Raw TLS NDK `OH_TlsClient_*` proposal | platform/community | Proposal doc only; no upstream PR/NDK | 2027-01 – 2027-03 (proposal; implementation external) | Submit platform proposal through OpenHarmony/communication_netstack after confirmation; runtime integration only after NDK lands |
+| W^X/JIT ACL decision packet | platform + runtime-fork | No official ACL/API; AOT-only release policy | Packet 2027-01 – 2027-03 | Confirm with OpenHarmony/Huawei; if no ACL, freeze AOT-only and document; no upstream PR before platform contract |
 
-### Phase A — next 2 weeks (no external platform dependency)
+**Not upstream PR candidates before 12.0:** static OpenSSL 3.5.10/PIC packaging and direct-archive
+reuse hook (`#139497` closed downstream-only), HAP/ArkTS shell/signing/workload/ICU/CA/tzdata
+assets, native X.509 trust policy/API26 sorted-chain policy, Microsoft official packs
+(`dotnet/runtime#137243` not planned), arm32/API21-25 device support. Keep these in the
+fork/platform layer unless upstream policy changes explicitly.
 
-- Complete **L12** immediate release work: upload r8/1.0.22 (needs GitHub credentials), switch
-  SDK workflow pin, rerun `ohos-standard-full-build`, update release notes/ledger; then start
-  official 12.0 asset/pin closure.
-- Start **L2** PAL/syscall audit table and evidence inventory.
-- Start **L3** createdump evidence reconciliation and diagnostics support matrix draft.
-- Advance **L10**: XML docs for the 7 handlers + accessibility node/enum and proposal counts
-  are done as of 2026-12-22; prepare/submit the API-board decision packet (no visibility change
-  until approved), then regenerate baselines and run `verify-slice.sh --tfm`.
-- Keep **L12** docs hygiene current after each release/validation change; keep frozen branches
-  untouched.
+## 4. Current parallelizable work (can start now / independently)
 
-### Phase B — next 4–8 weeks (decision + upstream-dependent)
+| Parallel stream | Can do now without waiting | Inputs / dependency | Deliverable |
+| --- | --- | --- | --- |
+| A. Upstream PR follow-up | Weekly read-only status check; prepare post-merge cleanup patches/scripts for `#17948`, `#139424`, `#57618`; draft review/triage notes | User confirmation before any upstream comment/PR action | Status log; post-merge sync/cleanup checklist ready to run on merge |
+| B. 11.0.2 servicing | Run watcher/preflight checks; prepare candidate branch plan and validation script dry-runs; keep frozen branches untouched | Official 11.0.2 packs expected 2027-01-12 | Ready-to-run 11.0.2 backport/validation plan; actual backport after packs |
+| C. OpenSSL CVE rehearsal | Dry-run/rN rehearsal on a disposable test branch with `upload_release=false`, record timings and runbook checkoff | No frozen branch change; follow static 3.5.10/PIC policy | CVE dry-run evidence and runbook gaps; update sdk ledger |
+| D. PAL/syscall audit (L2) | Build audit matrix and split candidate generic fixes/tests now | Runtime source + existing audit docs | Audit table; list of upstream-ready single-topic fix PRs |
+| E. Diagnostics revalidation (L3) | Reconcile aspnetcore createdump claim with current sandbox limitation docs; draft support matrix and EventPipe/crash fallback options | API26 device when needed; docs now | Diagnostics support matrix/decision note; clear supported/unsupported boundary |
+| F. x64/CI (L8/L9) | Run x64 container CLI/ICU/TZDIR validation and draft upstream CI leg proposal; check self-hosted runner/queued runs | Existing amd64 API26 container; runner recovery | x64 container evidence; upstream CI proposal; runner status/queue cleanup |
+| G. MAUI API board (L10/L11) | Finalize API decision packet; triage documented UI limits; add `PlatformImage host tests` required branch protection if desired | API board reviewer; product priority decisions | Packet ready to submit; limit triage table; PR draft after board disposition |
+| H. Device gate prep (API20/23) | Prepare device procurement/borrow checklist, HostApp/test-kit build-only assets, API20/23 acceptance matrix and procedure | Physical API20/API23 devices (procurement) | Device test runbook/kit ready; execute immediately when hardware arrives |
+| I. Rolling 12.0 dev validation | Run clean-machine/device/container regression on current r8/1.0.22 + new SDK (`ce5187...03e370b6`) and record evidence; no product pin flip | Existing workflow/tooling and API26/API22 devices/containers | Current dev baseline evidence; keep 12.0 branch green while upstream work proceeds |
+| J. Long-term decisions (L1/L4/L5/L6) | Send decision packets/asks for W^X/JIT, GSSAPI/Kerberos need, raw TLS NDK proposal, OH Crypto spike charter | Platform/product stakeholders; explicit confirmation for external communication | Decision outcomes documented; no implementation before go/no-go |
 
-- After `#139424`/`sdk#57618` merge: execute **L7** in-tree R2R/Crossgen2 cleanup and validation.
-- Run **L8** x64 runtime pack/CLI/ICU container validation; assess arm64 host toolchain path.
-- Hold **L4** GSSAPI/Kerberos go/no-go decision with product owners; if yes, start
-  prereqs/community cross-build spike.
-- Hold **L1** W^X/JIT decision packet review with platform owners; freeze AOT-only policy if
-  no ACL/API is available.
-- Submit **L10** decision packet to MAUI API board; after disposition, implement visibility
-  changes, regenerate baselines, run `verify-slice.sh --tfm`, and prepare upstream PR draft
-  (opening it requires explicit confirmation).
-- Propose **L9** smallest upstream CI/test legs and restore self-hosted runner reliability.
+## 5. Phased timeline
 
-### Phase C — 8–16 weeks / optional
+### Phase 0 — 2026-12 to 2027-01: close current line and prepare the upstream window
 
-- **L2** implement fixes/explicit fallbacks found by the audit and add regression tests.
-- **L3** implement chosen diagnostics/EventPipe/crash-report approach if justified.
-- **L5** OH Crypto provider spike only if product/CVE/size goals justify the 4–6 week effort.
-- **L8** x64 release-level support decision if emulator/2in1 demand is confirmed.
-- **L11** fix prioritized fork-local MAUI limits; file upstream MAUI requests for
-  API-dependent ones.
-- **L6** follow up raw TLS NDK proposal only after platform/upstream acceptance and explicit
-  confirmation; keep forks free of public `OH_TlsClient_*`.
+- Complete/record 11.0.2 backport after official packs (expected 2027-01-12); finish CVE
+  rehearsal and docs/ledger updates; keep 12.0 dev validation green (r8/full build evidence
+  recorded; do **not** cut official 12.0 or flip product pins).
+- Drive existing upstream PRs (`#17948`, `#139424`, `sdk#57618`) and monitor `#1863`.
+- Start L2 audit, L3 revalidation, MAUI API packet, device procurement, decision packets.
 
-### Phase D — external/platform-dependent (no fixed date)
+### Phase 1 — 2027-02 to 2027-04: main upstreamization window
 
-- **L1** JIT ACL/API if OpenHarmony releases a supported contract.
-- **L3** on-device dump if sandbox policy/APIs change.
-- **L6** `OH_TlsClient_*` NDK implementation/integration after platform API exists.
-- API 21/24/25 images/devices, arm32 toolchain/device, full native MediaKit/DRM/a11y/services
-  only if product investment is approved; otherwise keep documented as unsupported.
+- Land `#17948`/`#139424`/`sdk#57618`; merge and validate **L7** in-tree R2R/Crossgen2 cleanup.
+- Submit `dotnet-aot` layout PR, PAL/syscall generic fixes/tests, upstream CI/test leg proposals.
+- Submit MAUI API packet/board decisions; start PR prep after dispositions.
+- Keep 12.0 dev rolling sync with upstream main; run API26/22/container regression; evaluate
+  x64 container validation and arm64 host toolchain path.
+- Begin 11.0.2 servicing if packs are out; complete backport validation before end of quarter.
 
-## 4. Review cadence and evidence
+### Phase 2 — 2027-05 to 2027-07: upstream freeze runway
+
+- Finish remaining accepted upstream items (L2 fixes, L9 CI, L10 MAUI PR draft/logic, optional
+  generic X.509/EventPipe work only if accepted); stop adding high-risk platform features.
+- Sync upstream 12.0 main into fork; converge fork-only patch list; update ledgers.
+- Prepare final 12.0 validation matrix and 12.0 RC community validation; execute API20/23 device
+  gate as soon as hardware is available; finalize decision records for non-upstreamed items.
+
+### Phase 3 — 2027-08 to 2027-09: upstream 12 RC/freeze
+
+- Only approved small fixes; no new feature start. Follow upstream release branch/RC.
+- Run final clean-machine NativeAOT, X.509/TLS, ICU/tzdata, trust, MAUI/HostApp, x64/containers
+  and physical device matrices; record SHAs/signatures and remaining risks.
+
+### Phase 4 — 2027-10 onward: upstream 12 RTM/GA and fork 12.0 community release
+
+- After upstream 12.0 RTM/GA: sync fork release base, publish official fork community 12.0
+  assets (`v<version>-openharmony` naming; no `-ohos` tags), flip `versions.env` product pins,
+  run `audit-release-assets.sh`, release notes, and final device/artifact validation.
+- Then move to 12.0 servicing/13 dev planning; carry forward only unblocked upstream items.
+
+## 6. Review cadence and evidence
 
 - Re-check upstream PR/CI status and device/container evidence before each release or weekly
   during active work; record results in the relevant plan doc with date-stamped addenda.
 - Every long-term item moving from plan to code must have: existing evidence/decision record,
   minimal patch scope, gate/test command, rollback/fallback story, and owner.
-- Keep release-blocking evidence (official assets, API20/23 device matrices, 11.0.2 official
-  packs, upstream #17948/#139424/#57618/#1863) separate from opportunistic long-term work.
+- Keep release-blocking evidence (11.0.2 official packs, physical API20/23 devices, upstream
+  PRs #17948/#139424/#57618/#1863, upstream 12 RTM) separate from opportunistic long-term work.
 - Do not create new `-ohos` tags, rewrite frozen/history branches, or alter upstream PRs or
   branches without explicit user confirmation.
