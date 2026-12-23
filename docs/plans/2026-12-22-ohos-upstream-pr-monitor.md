@@ -37,3 +37,25 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
      overlay/switch only after startup/R2R/regression evidence.
 - No upstream comment/review/ping was posted in this pass; ask the user before any upstream
   interaction or branch update. Preserve history: no force-push/rebase/rewrite of PR branches.
+
+## 2026-12-23 read-only recheck (no upstream changes)
+
+- `dotnet/arcade#17948`: still open/mergeable/`merge_state=blocked`, 10/10 check-runs green,
+  0 reviews/comments, updated 2026-12-20; unchanged awaiting maintainer review.
+- `dotnet/runtime#139424`: still open/mergeable/blocked, 91/100 success with the same 3
+  unrelated failures (`Build Insights`, `runtime`, Helix monitor), head `04b1b8a19a23` unchanged;
+  7 reviews/6 review comments/5 issue comments, updated 2026-12-17.
+- `dotnet/sdk#57618`: still open/mergeable/blocked, 15/18 success with 2 CLI/Helix failures,
+  head unchanged; 0 reviews/1 issue comment, updated 2026-12-16.
+- `dotnet/dotnet-buildtools-prereqs-docker#1863`: still open/mergeable/blocked, 88/100 success
+  with 12 graph failures; `openssl-3.5.10.tar.gz` mirror still HTTP 404; updated 2026-12-19.
+- `dotnet/runtime#132866`: open, 15 comments, `area-Infrastructure`/`untriaged`, updated
+  2026-12-16 (unchanged).
+- Official .NET 11.0.2 watcher: still `latest-release=11.0.1`, tag/ref-pack absent,
+  `sdk-source=11.0.1xx(patch=1)`; expected 2027-01-12. OpenSSL 3.5 series latest remains
+  `3.5.10` (current pin).
+- Fork CI/runner recovery: self-hosted runners `ohos-arm64-02` (sdk-ohos) and
+  `ohos-arm64-aspnet-01` (aspnetcore-ohos) are online/idle; the three stale queued scheduled
+  runs (`51197353432`, `51189707052`, `50931201639`) were cancelled and the queue is empty.
+  `ohos-clean-machine-nativeaot.yml` no longer has an invalid `schedule` trigger.
+- No upstream PR/comment/branch/tag was modified.
