@@ -3,7 +3,10 @@ name: maui Core/Controls (OpenHarmony TFM)
 # Builds the maui-ohos repository's own projects for net11.0-openharmony20.0,
 # not just the slice sources through the verify harness. This is the M1
 # whole-repo compile gate: it catches csproj/Directory.Build/MultiTargeting
-# regressions that the slice-only verify build cannot see.
+# regressions that the slice-only verify build cannot see. The public .NET 11
+# SDK is used with the net11 workload bundle (1.0.15) and the
+# _MauiDotNetVersionMajor=11 override so branches whose default host TFM is
+# net12 can still be compiled on the supported net11 OpenHarmony band.
 on:
   workflow_dispatch:
     inputs:
@@ -39,8 +42,8 @@ jobs:
         run: |
           set -eu
           curl -fsSL -o wl.tar.gz \
-            https://github.com/springmin/ohos-workload/releases/download/ci-openharmony-workload-12-r8/openharmony-workload-1.0.22.tar.gz
-          echo "0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221  wl.tar.gz" | sha256sum -c -
+            https://github.com/springmin/ohos-workload/releases/download/workload-1.0.15/openharmony-workload-1.0.15.tar.gz
+          echo "dffe64364074f5c8e65226e7052b8d634bbd995e698e4be87f4a782c61ecb113  wl.tar.gz" | sha256sum -c -
           mkdir -p wl && tar -xzf wl.tar.gz -C wl
           D=$(find wl -mindepth 1 -maxdepth 1 -type d | head -1)
           sh "$D/install-ohos-workload.sh" --dotnet "$(command -v dotnet)" "$D"
@@ -60,7 +63,7 @@ jobs:
           CFG="<configuration><packageSources><clear /><add key='workload' value='$GITHUB_WORKSPACE/offline-feed' /><add key='maui' value='$GITHUB_WORKSPACE/maui-feed' /><add key='nuget.org' value='https://api.nuget.org/v3/index.json' /><add key='dotnet-public' value='https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json' /></packageSources></configuration>"
           printf '<?xml version="1.0" encoding="utf-8"?>\n%s\n' "$CFG" > maui-ohos/NuGet.config
           cd maui-ohos
-          props="-p:IncludeIosTargetFrameworks=false -p:IncludeMacCatalystTargetFrameworks=false -p:IncludeAndroidTargetFrameworks=false -p:IncludeWindowsTargetFrameworks=false -p:IncludeMacOSTargetFrameworks=false -p:IncludeTizenTargetFrameworks=false -p:IncludeOpenHarmonyTargetFrameworks=true -p:OpenHarmonyTargetFrameworkVersion=20.0 -p:IncludePreviousTfms=false -p:RunAnalyzers=false -p:TreatWarningsAsErrors=false -p:ArcadeSdkDir=$arc -p:RestoreUseStaticGraphEvaluation=false"
+          props="-p:IncludeIosTargetFrameworks=false -p:IncludeMacCatalystTargetFrameworks=false -p:IncludeAndroidTargetFrameworks=false -p:IncludeWindowsTargetFrameworks=false -p:IncludeMacOSTargetFrameworks=false -p:IncludeTizenTargetFrameworks=false -p:IncludeOpenHarmonyTargetFrameworks=true -p:OpenHarmonyTargetFrameworkVersion=20.0 -p:_MauiDotNetVersionMajor=11 -p:_MauiDotNetVersionMinor=0 -p:IncludePreviousTfms=false -p:RunAnalyzers=false -p:TreatWarningsAsErrors=false -p:ArcadeSdkDir=$arc -p:RestoreUseStaticGraphEvaluation=false"
           dotnet restore src/Core/src/Core.csproj $props /p:NuGetAudit=false
           dotnet build src/Core/src/Core.csproj --no-restore -m:1 -v:m \
             -f net11.0-openharmony20.0 $props
