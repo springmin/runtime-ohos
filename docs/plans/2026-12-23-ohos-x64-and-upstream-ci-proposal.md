@@ -117,3 +117,14 @@ x64 userland validation on arm64 host tooling.
   @ `421cb81763`; `maui-core-build.yml` run `51347537039` **success** for the whole-repo
   `Microsoft.Maui.Core` + `Microsoft.Maui.Controls` net11 OpenHarmony TFM build (using the
   net11 workload bundle 1.0.15 with the `_MauiDotNetVersionMajor=11` override).
+- Managed x64 automation entry (`ohos-workload` `eb39544`): added
+  `scripts/dockerharmony/x64-managed-probe.sh` and wired it into the x64 job of
+  `ohos-dockerharmony-matrix.yml`. The job downloads the pinned workload bundle, auto-detects
+  `Microsoft.NETCore.App.Runtime.openharmony-x64` +
+  `Microsoft.OpenHarmony.Runtime.*.openharmony-x64` runtime packs, and when present runs the
+  loader, globalization CLI, TZDIR and trust probes inside DockerHarmony amd64 (the optional
+  `x64_minimal_sdk_url` / `x64_minimal_sdk_sha256` inputs supply the x64 muxer+hostfxr). While
+  the packs are absent the step reports `X64_MANAGED_PENDING runtime_pack=absent
+  reason=no_openharmony_x64_runtime_packs_in_workload_bundle` and stays green. Push validation
+  run `51351927334` on `eb39544` **success** (environment job passed; managed leg reported the
+  pending status). Workload bundle defaults were refreshed to 1.0.22/r8 in the same workflow.
