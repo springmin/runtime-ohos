@@ -49,7 +49,7 @@ changing the workstream IDs.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | L1 | W^X / JIT compliance path | OpenHarmony platform + runtime | Release/mobile default AOT-only; JIT relies on `DOTNET_EnableWriteXorExecute=0`, anonymous RWX, hidden JITFORT prctl / experimental ACL | Needs OpenHarmony official JIT ACL/API + release signing profile; otherwise accept AOT-only policy | Write one-page decision packet and confirm with platform contact; no upstream code before platform contract | Approved ACL/JIT API and release-profile matrix, **or** formally freeze release/mobile AOT-only and document debug-only limits | Decision packet 2027-01–03; implementation platform-dependent (Phase D) |
 | L2 | PAL/syscall contract audit | runtime-upstream + runtime-fork | Most behavior inherits Linux/musl; known gaps: `close_range` fallback, `get_mempolicy`/NUMA skip, `rseq` fallback, `clone3` musl fallback, `ptrace`/`process_vm_readv`/`perf_event_open` unavailable, `/etc/os-release` and parts of `/sys`/`/system` unreadable; audit completed 2026-12-22, `<pthread.h>` candidate withdrawn 2026-12-23 (redundant on main; fork includes removed `11ecd9874c2`) | None for audit; generic fixes need runtime tests/upstream review | Audit table recorded in `2026-12-22-ohos-pal-syscall-contract-audit.md`; split remaining generic tests/CI into small PRs | Every audited path has owner/status/evidence; generic fixes/tests merged upstream where accepted | Audit 2026-12–2027-01; generic fix PRs 2027-02–05 |
-| L3 | On-device diagnostics / createdump / EventPipe | runtime diagnostics + device-lab | Device sandbox policy limits ptrace/createdump/debugger dump; external glibc runner + hilog/host logs used; aspnetcore historical 2026-12-08 createdump success conflicts with latest limitation notes; reconciliation doc `2026-12-23-ohos-diagnostics-revalidation.md` added (device probe blocked by existing demo.example.com bundle/version, no app removed) | Needs revalidation on current device images/policy; platform support for ptrace/dump if full support desired | Re-run/reconcile createdump evidence; draft support matrix (createdump/SOS/dotnet-dump/profiler/EventPipe) and prototype EventPipe/crash-report fallback if useful | Documented support/unsupported matrix + external-runner procedure; or platform-supported dump path with device acceptance | Revalidation 2026-12–2027-01; optional generic work 2027-03–06 |
+| L3 | On-device diagnostics / createdump / EventPipe | runtime diagnostics + device-lab | JIT app-internal `createdump -f` verified scoped on API 26 (CI run `51343797080`, 2,049,306,624-byte dump, `DUMP` header, `hello-web jit device round PASS`); support matrix in `2026-12-23-ohos-diagnostics-revalidation.md`; external attach/SOS/ptrace, crash-time minidump and EventPipe remain unsupported/unverified; external glibc runner + hilog/host logs are the attach fallback | External attach requires platform ptrace/dump policy; remaining diagnostics probes optional | Keep scoped createdump wording in aspnetcore/runtime docs; optionally probe crash-time minidump/EventPipe on API26 | Documented support/unsupported matrix + external-runner procedure (done for JIT app-internal createdump); optional generic work 2027-03–06 | Revalidation done 2026-12-23; optional generic work 2027-03–06 |
 | L4 | Native GSSAPI / Kerberos | runtime native + prereqs/community + product | `System.Net.Security.Native` skipped (`#136194` upstream); managed NTLM fallback; local MIT/Heimdal dev env available; no OHOS target build | Product requirement decision; no upstream reopen of skip unless platform supplies krb5/gssapi | Ask product owners whether Negotiate/Kerberos is required; if no, close as documented unsupported; if yes, prereqs/community cross-build + fork libs | Yes: target build + tests/device validation; No: formal unsupported entry in support matrix | Product decision 2027-01–02; if yes cross-build 2027-02–04 |
 | L5 | OH Crypto primitives provider (optional) | runtime-fork / optional future upstream | Not started; OH_Crypto/HUKS covers primitives but not X.509/TLS/ASN.1; static OpenSSL remains required | Needs 4–6 week spike; platform API/NDK/HUKS availability; no 12.0 blocker | Write spike charter and estimate only if CVE/size goals demand; otherwise keep deferred | Go/no-go with coverage matrix, error mapping, perf within 10%, `UseOpenSsl` fallback | Optional 2027-03–06; do not block 12.0 |
 | L6 | Raw TLS NDK `OH_TlsClient_*` | OpenHarmony communication_netstack + upstream | Proposal only (`2026-12-11-ohos-raw-tls-ndk-proposal.md`); runtime `PalTls_*` seam exists, opaque-handle swap partial | Upstream API review/landing in platform; no fork-local `OH_*` ABI | Prepare/submit platform proposal through OpenHarmony/communication_netstack (requires confirmation); keep fork `PalTls_*` internal and OpenSSL default | NDK lands in OpenHarmony SDK; runtime Phase 4 backend + full TLS matrix; then cleanup after green cycles | Proposal 2027-01–03; implementation platform-dependent (likely after 12) |
@@ -164,6 +164,30 @@ fork/platform layer unless upstream policy changes explicitly.
   `prep/11.0.102` (`712c28f`, from frozen `prep/11.0.2`) updates the 11.0.2 checklist and
   records offline selftests 7/7 + 25/25; MAUI decision packet corrected; runners restored;
   upstream monitor recheck appended to `2026-12-22-ohos-upstream-pr-monitor.md`.
+
+## 5c. 2026-12-23 CI validation evidence
+
+- `springmin/aspnetcore-ohos` device workflow run `51343797080` **success** on API 26 HAD-W32
+  (`mode=jit`, `dump=true`, bundle `demo.example.com`): Kestrel/HTTP3/MVC/Razor/Blazor/SignalR
+  and `createdump` passed (`2049306624`-byte dump, `DUMP` header, exit=0); this is the scoped
+  JIT app-internal createdump evidence recorded in the diagnostics/reassessment docs and
+  aspnetcore docs.
+- `springmin/ohos-workload` `ohos-dockerharmony-matrix.yml` run `51344032217` **success** with
+  the new x64 DockerHarmony environment job plus the arm64 API 20/23/26 matrix (see
+  `2026-12-23-ohos-x64-and-upstream-ci-proposal.md`); `host-export-contract` run
+  `51343825625` **success**.
+- `springmin/ohos-workload` `interaction-regression.yml` run `51347283098` and
+  `pixel-regression.yml` run `51347294961` both **success** on `maui-ohos`
+  `feature/openharmony` @ `421cb81763` after the memory-safety slice-vehicle fix (`1840c899fb`),
+  headless pixel settings (`155feb7`), and the explicit image desired-size fix
+  (`421cb81763`, which made `WidthRequest`/`HeightRequest` override the image constraints).
+- `springmin/runtime-ohos` `maui-core-build.yml` run `51347537039` **success** on the same
+  MAUI commit: whole-repo `Microsoft.Maui.Core` + `Microsoft.Maui.Controls` build for
+  `net11.0-openharmony20.0` using the net11 workload bundle 1.0.15 and the
+  `_MauiDotNetVersionMajor=11` override (public .NET 11 SDK; `.NET 12` SDK is not public yet).
+- `springmin/ohos-workload` `ohos-workload-selftest.yml` run `51348207536` **success** on
+  `feature/openharmony-12` @ `8fe098f` after fixing the host-environment tzdata fixture to use
+  the harness temp dir instead of the sandbox temp path that the policy test sets.
 
 ## 6. Review cadence and evidence
 

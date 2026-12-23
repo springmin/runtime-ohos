@@ -1,7 +1,7 @@
 # OpenHarmony diagnostics revalidation (createdump / EventPipe / attach)
 
 **Date:** 2026-12-23
-**Status:** document reconciliation + revalidation checklist; no new device run in this pass.
+**Status:** reconciliation + support matrix; CI device run `51343797080` revalidated step 1 (scoped JIT app-internal `createdump -f`) on the current API 26 image.
 **Related:** `2026-12-22-ohos-longterm-platform-schedule.md` (L3, stream E),
 `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md` (D7/N2),
 `aspnetcore-ohos/docs/plans/2026-12-07-ohos-aspnetcore-completion.md` (createdump),
@@ -31,7 +31,7 @@ hypothesis until re-tested on the current API 26 image and signing/domain condit
 
 | Capability | Mechanism | Current status | Evidence | Revalidation / fallback |
 | --- | --- | --- | --- | --- |
-| JIT app-internal `createdump -f` | app/DiagClient starts `createdump`; parent dump | **Unverified / conflicting** (2026-12-08 pass, later limitation note) | aspnetcore completion §createdump; runtime D7/N2 | Re-run on API 26 current image, record signing domain, env, dump size/validation; if pass, scope claim to JIT app-internal only |
+| JIT app-internal `createdump -f` | app/DiagClient starts `createdump`; parent dump | **Verified (scoped)** on current API 26 image (2026-12-23 CI run `51343797080`: 2,049,306,624-byte dump, `DUMP` header, exit=0, `hello-web jit device round PASS`) | aspnetcore completion §createdump; runtime D7/N2; CI run `51343797080` | Keep scope to app-internal JIT; external attach/SOS/ptrace remains unsupported |
 | JIT crash-time minidump (`DOTNET_DbgEnableMiniDump=1`) | runtime signal/abort handler calls createdump | **Unverified** | same createdump path; no current device result | Test crash/abort with output under `TMPDIR`/filesDir; if fail, keep external runner only |
 | AOT dumps | NativeAOT has no CoreCLR/DAC; HAP does not stage `createdump` | **Unsupported** | aspnetcore completion §createdump; reassessment D7 | Keep unsupported; use external runner/native crash logs |
 | `dotnet-dump collect -p` external attach | diagnostics IPC / ptrace | **Unsupported on current sandbox** | runtime N2/D7; platform limitations | Do not claim; external glibc runner per `docs/ohos-glibc-runner-setup.md` |
@@ -74,10 +74,10 @@ file is readable from app `filesDir`/host export.
 
 ## 4. Decision rules
 
-- If step 1 passes on the current image: update support matrix wording to **"JIT app-internal
-  `createdump -f` verified (scoped); external attach/SOS/ptrace unsupported"**, and update
-  `aspnetcore-ohos/docs/ohos-runtime-pack.md` + runtime D7/N2 with the dated evidence.
-- If step 1 fails: mark the 2026-12-08 result as **obsolete/environment-specific** and remove
+- Step 1 passed on the current image (2026-12-23, see §6): support matrix wording is **"JIT
+  app-internal `createdump -f` verified (scoped); external attach/SOS/ptrace unsupported"**,
+  and `aspnetcore-ohos/docs/ohos-runtime-pack.md` + runtime D7/N2 carry the dated evidence.
+- If a later image fails step 1 again: mark the pass **obsolete/environment-specific** and remove
   any promise of on-device dumps; keep external glibc runner + hilog/host logs as the only
   supported procedure.
 - EventPipe/crash-report fallback remains optional generic work (2027-03–06) only if the
@@ -98,5 +98,24 @@ file is readable from app `filesDir`/host export.
   1. a fresh JIT hello-web HAP is built/signed with a distinct bundle name (or the existing
      bundle's install is approved for replacement), then steps 1-6 above are run; or
   2. a device/OS image is chosen that already has the test HAP available.
-- This does not change the documented resolution rule: keep external glibc runner + hilog as
-  the safe default until the scoped JIT createdump path is revalidated.
+- This local probe was superseded by the CI device run `51343797080` on the same API 26 device
+  (§6), which verified the scoped JIT app-internal `createdump -f` path; external attach/SOS/
+  ptrace and the remaining diagnostics paths still use the external glibc runner + hilog fallback.
+
+## 6. 2026-12-23 CI revalidation result (step 1 passed, scoped)
+
+- **Run:** `springmin/aspnetcore-ohos` `ohos-aspnetcore-device` workflow run `51343797080`
+  succeeded on device `127.0.0.1:44041` (UDID `8CC049C5...18054`, HAD-W32, current API 26
+  image), `mode=jit`, `dump=true`, bundle `demo.example.com`, Huawei-signed `hello-web-jit.hap`.
+- **Observed:** health OK; `/`, h2c HTTP/2, TLS+HTTP/2, HTTP/3 (`http_version=3`), `/sha1`,
+  `/exec`, MVC `/api/ping`, Razor `/razor`, Blazor `/blazor/render` and `/blazor` negotiate,
+  SignalR `/hub` WebSocket, `/ws` echo and `/diagnostics` all passed. `createdump` reported
+  `Dump successfully written` with `exit=0`; the dump downloaded byte-exact
+  (`2049306624 of 2049306624`) with header `DUMP`; the job ended
+  `hello-web jit device round PASS`.
+- **Scope:** this resolves the 2026-12-08 vs current-limitation conflict as a **JIT app-internal
+  `createdump -f`** path (parent dump via the app's DiagClient), not external attach/SOS/ptrace
+  and not AOT (NativeAOT has no CoreCLR/DAC and does not stage `createdump`).
+- **Still pending:** crash-time minidump (`DOTNET_DbgEnableMiniDump`), external attach
+  expectations, EventPipe/`dotnet-trace`, AOT negative control, and fallback smoke (§3 steps
+  2-6). Keep the external glibc runner + hilog procedure as the documented default for those.

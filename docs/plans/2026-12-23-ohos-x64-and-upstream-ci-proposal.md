@@ -98,3 +98,22 @@ x64 userland validation on arm64 host tooling.
   - optional `ohos-rootfs-smoke`: containerized loader/CLI smoke on hosted arm64/x64.
 - Target window: proposal 2027-01–02, PRs 2027-02–05; requires user confirmation before any
   upstream PR/issue/comment action.
+
+## 3. CI execution (2026-12-23)
+
+- Extended `ohos-workload/.github/workflows/ohos-dockerharmony-matrix.yml` on
+  `feature/openharmony-12` (`92098ec`) with an `x64-environment` job on GitHub-hosted
+  `ubuntu-latest` (x64): builds a static musl x86_64 probe, pulls
+  `ghcr.io/hqzing/dockerharmony:main` for `linux/amd64`, checks the container architecture and
+  runs the probe inside the OpenHarmony x64 userland.
+- Dispatched the workflow on `feature/openharmony-12` with workload `1.0.22`/r8:
+  run `51344032217` completed **success** — both the existing arm64 API 20/23/26 matrix and the
+  new x64 DockerHarmony environment job passed.
+- Scope limit remains explicit: an `openharmony-x64` runtime pack/CLI is not yet published, so
+  full x64 managed CLI/ICU/TZDIR/trust probes remain pending that pack; the GitHub-hosted x64
+  runner/container path itself is now proven green and ready for the full matrix.
+- Follow-up CI validation on 2026-12-23: `interaction-regression` run `51347283098` and
+  `pixel-regression` run `51347294961` both **success** on `maui-ohos` `feature/openharmony`
+  @ `421cb81763`; `maui-core-build.yml` run `51347537039` **success** for the whole-repo
+  `Microsoft.Maui.Core` + `Microsoft.Maui.Controls` net11 OpenHarmony TFM build (using the
+  net11 workload bundle 1.0.15 with the `_MauiDotNetVersionMajor=11` override).

@@ -1,7 +1,7 @@
 # OpenHarmony 再次对标 OpenBSD 模式：API 20/23/26 与本机现状可行性分析
 
 **日期:** 2026-12-21  
-**更新:** 2026-12-22（补充 API 22 真机、PlatformImage P1；r8/1.0.22 已发布、SDK workflow pin 已切至 r8，标准 full build run `50960686167` success；官方 12.0 正式社区发布后移到上游 12.0 RTM/GA（预计 2027-10+），当前 12.0 dev 线用于上游化与验证，内部上游合并目标 2027-06-30；物理 API 20/23 与正式发布资产仍待；详见 `2026-12-22-ohos-longterm-platform-schedule.md`）
+**更新:** 2026-12-23（补充 API 26 CI 设备复核：JIT app-internal `createdump -f` 已按 scoped 口径验证通过，外部 attach/SOS/ptrace 与 AOT dump 仍不支持；官方 12.0 正式社区发布后移到上游 12.0 RTM/GA（预计 2027-10+），当前 12.0 dev 线用于上游化与验证，内部上游合并目标 2027-06-30；物理 API 20/23 与正式发布资产仍待；详见 `2026-12-22-ohos-longterm-platform-schedule.md`、`2026-12-23-ohos-diagnostics-revalidation.md`）
 **目标:** 以 OpenBSD 的 upstream 社区平台模式为参照，结合 API 20/23/26 证据、本机/HarmonyOS 设备环境和 2026-12-20/21 已落地的实现，重新划分“可补齐 / 可降级 / 不能支持”，并明确每项能力的归属层。  
 **性质:** 方案可行性分析与实施边界说明；不改变上游 PR、冻结分支或设备策略。
 
@@ -16,7 +16,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
   1. **tzdata bundle + `TZDIR`**：workload 1.0.7（12.0 开发分支）已实现 HAP `OpenHarmonyTzDataDir` -> `resources/rawfile/tzdata.zip` -> ArkTS shell 解压到 `filesDir/tzdata` + marker -> native host 导出 `TZDIR`；API 26 真机首启/二次启动、`Europe/Berlin`（偏移 02:00、DST=True、419 zones）验证通过。
   2. **API 26 sorted-chain X.509 opt-in**：fork runtime 已实现 `OH_NetStack_CreateAndVerifySortedCertChain` 动态加载、自定义单根 + 中间证书多级链、签名锚点匹配；本地 API 26 矩阵与 OpenSSL 对照通过；API 20/23 保持 fallback。
   3. **本机容器环境恢复**：QEMU 11.1.4 -> Alpine VM -> Podman 6.2.1 已复跑验证；Heimdal 7.8.0（keg-only）与 MIT krb5 1.22.2 已可用于本地 Kerberos 编译/接口原型（尚未目标交叉构建/分发）。
-- **仍不可宣称的能力**：Microsoft 官方 OpenHarmony binary packs/SDK、设备沙箱内 ptrace/createdump/debugger dump、无平台 ACL 的 release JIT、API 20 原生公链 X.509，以及 API 21/24/25 的实机/容器运行验证、物理 API20/API23 完整 HAP 矩阵和 arm32 交付（API22 仅完成 API20–22 band 兼容真机验证）。
+- **仍不可宣称的能力**：Microsoft 官方 OpenHarmony binary packs/SDK、设备沙箱内外部 attach ptrace/SOS/debugger dump 与 AOT dump（JIT app-internal `createdump -f` 已于 2026-12-23 CI run `51343797080` 按 scoped 口径复核通过）、无平台 ACL 的 release JIT、API 20 原生公链 X.509，以及 API 21/24/25 的实机/容器运行验证、物理 API20/API23 完整 HAP 矩阵和 arm32 交付（API22 仅完成 API20–22 band 兼容真机验证）。
 
 ## 2. OpenBSD 模式对照定义
 
@@ -61,7 +61,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 | GSSAPI/Kerberos/System.Net.Security.Native | 目标系统无 krb5/gssapi，跳过 native；managed NTLM fallback；本机 dev 有 MIT/Heimdal | 同左 | 同左；API 版本不改变目标依赖缺失；本地 dev 头文件/库已具备 |
 | NativeAOT/静态 OpenSSL 3.5.10 LTS | 通用构建/clean-machine/fork feed+SDK 组合可用；静态 OpenSSL PIC 默认，`no-shared` 禁止 | 同左；无独立 API23 设备证据 | API26 真机 clean-machine/CLI/HAP probe 验证已存在；API22 HostApp static AOT smoke 通过；默认 runtime-pack direct archive 复用 hook 在 fork 保留 |
 | W^X/JIT | 发布默认 AOT；debug/ACL/JITFORT 受限；匿名 RWX/隐藏 prctl | 同左 | 同左；release/手机域无合规 JIT 契约，AOT-only |
-| createdump/ptrace/debug | 设备沙箱 ptrace 不可用；无 on-device dump 闭环 | 同左 | 同左；外部 glibc runner/日志为当前替代 |
+| createdump/ptrace/debug | 设备沙箱外部 attach ptrace 不可用；未做独立 dump 复核 | 同左 | JIT app-internal `createdump -f` 已复核通过（2026-12-23 CI run `51343797080`，2,049,306,624 B、`DUMP` header、exit=0）；外部 attach/SOS/ptrace、crash-time minidump、EventPipe 未验证/不支持，AOT 无 CoreCLR/DAC；外部 glibc runner/日志为外部 attach 路径替代 |
 | `dotnet-aot` SDK helper | SDK `_DotnetAotTargetOSSupported` 不含 openharmony；managed muxer fallback | 同左 | 同左；可选能力，不阻塞 OpenBSD 模式 |
 | 容器验证范围 | 仅 userland/loader/CLI/ICU/MSBuild band | 容器只能 userland；无 HAP/系统服务/kernel | 容器不能验证 kernel/seccomp/HAP/ArkUI/Ability；真机可做 API26 HAP |
 
@@ -94,7 +94,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 | D4 | 系统 zoneinfo 不可读 | HAP/SDK bundle `OpenHarmonyTzDataDir` -> `tzdata.zip` -> `filesDir/tzdata` + host `TZDIR`；无 bundle 时保持系统/UTC fallback | workload/SDK/HAP host | 全 API；本轮已实现，API26 真机通过 |
 | D5 | 无系统 krb5/gssapi/`System.Net.Security.Native` | managed NTLM/无原生 GSS 路径；有需求时用 C13 可选移植；本机可先用 MIT/Heimdal 原型 | runtime native + prereqs/community（可选） | 全 API；OpenBSD 有 Heimdal、macOS 有 GSS 框架，OpenHarmony 目标系统没有 |
 | D6 | W^X/JIT 无合规公开路径 | 发布 AOT-only；debug/ACL/JITFORT 仅实验；`DOTNET_EnableWriteXorExecute=0`；不宣称合规 JIT | OpenHarmony 平台/ACL + runtime fork | 全 API；release/手机域受限 |
-| D7 | on-device ptrace/createdump/debugger dump 不可用 | 外部 glibc x64 runner + hilog/宿主日志；可选 in-process crash report/EventPipe 探索；不宣称完整 dump | external runner + diagnostics | 全 API |
+| D7 | 外部 attach/SOS/ptrace/debugger dump 设备沙箱不支持；JIT app-internal `createdump -f` 已验证（scoped，2026-12-23） | 外部 glibc x64 runner + hilog/宿主日志；可选 in-process crash report/EventPipe 探索；不宣称完整 dump | external runner + diagnostics | 全 API |
 | D8 | R2R in-tree 未默认化 | IL-only/out-of-tree stock-crossgen2 overlay；先保证功能与签名 | fork runtime/sdk + upstream 对齐 | 全 API；影响启动性能/发布形态 |
 | D9 | `dotnet-aot` SDK helper 未启用 | SDK managed muxer/`dotnet.dll` fallback（与 OpenBSD 同类） | sdk fork/upstream SDK | 全 API |
 | D10 | API 21/24/25 缺设备/官方镜像；API 22 有真机但仅覆盖 20–22 band | 用 API20/23/26 容器 + API22 真机 band 兼容 + MSBuild band 边界做配置/userland 代理；不宣称 API21/24/25 实机验证 | CI/workload docs | 仅 configuration-only（API22 额外有 band 兼容实证） |
@@ -109,7 +109,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 | # | 项 | 原因 | 何时可能改变 | 对外口径 |
 | --- | --- | --- | --- | --- |
 | N1 | Microsoft 官方发布 OpenHarmony runtime/aspnetcore/SDK/workload packs/installers | `dotnet/runtime#137243` 明确 no plans；`#132866` 未定案 | 生态策略改变另议 | 社区/OpenBSD 模式：`IsOfficial=false`，fork/workload/社区提供 |
-| N2 | 当前设备沙箱下 on-device ptrace/createdump/debugger/SOS core dump | OpenHarmony seccomp 限制 ptrace/process_vm_readv 等；设备策略不可 runtime 绕过 | 平台放宽或提供调试接口/专用签名域 | 明确不支持；使用外部 glibc runner/日志/受限 crash 模式 |
+| N2 | 当前设备沙箱下外部 attach ptrace/SOS/debugger core dump；AOT dump | OpenHarmony seccomp 限制 ptrace/process_vm_readv 等；设备策略不可 runtime 绕过；JIT app-internal `createdump -f` 是父进程内调用，已 scoped 验证通过（2026-12-23） | 平台放宽或提供调试接口/专用签名域 | 外部 attach 明确不支持；使用外部 glibc runner/日志/受限 crash 模式；JIT app-internal dump 仅按 scoped 口径记录 |
 | N3 | 无 ACL/公开 API 的 release/mobile 合规 JIT | 平台拒绝匿名/文件 RX；JITFORT 是隐藏 prctl 非调用者隔离；release/手机域 ACL 未批准 | 需 OpenHarmony 官方 ACL/API/发布 Profile | release/手机默认 AOT-only；不承诺通用 JIT |
 | N4 | API20 原生公有多级链、CRL/OCSP、自定义验证时间/多信任锚；API26 sorted-chain 也不覆盖全部策略 | `OH_NetStack_CertVerification` 仅单证书/直接根，多证书 blob 会 SIGSEGV；API26 API 只覆盖其语义子集 | API26 可扩展 opt-in 子集；API20 不能依赖该 API | API20 公链/策略必须 OpenSSL fallback；API26 opt-in 范围明确 |
 | N5 | 在 API26 真机安装/运行 API20-target HAP | 系统拒绝旧 API SDK：`code:9568297` | 需物理 API20 设备或改 API26 target HAP | API20 HAP 矩阵需物理 API20 设备；API26 设备只验证 API26 target |
@@ -150,7 +150,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 
 6. 获取物理 API 20、API 23 设备，完成 API20/23 HAP/ArkUI/Ability/权限/签名/hdc 矩阵并验证 ICU 72.1/74.2 band（API 22 已覆盖 API20–22 band 兼容，API 26 已覆盖 74.2，不替代物理 API20/23）。
 7. 扩展 CI：self-hosted runner 上线/清理 queued `50542508474`（2026-12-22 又有新的 clean-machine runs 排队）；可选 arm64 GitHub Actions DockerHarmony 3-tag matrix；x64 验证；扩展上游 runtime community CI/PAL tests。
-8. 诊断方案定案：API26/外部 runner 验证 EventPipe/dotnet-trace/崩溃报告；正式记录 createdump/ptrace 不支持范围与外部 glibc runner 方案。
+8. 诊断方案定案：API26/外部 runner 验证 EventPipe/dotnet-trace/崩溃报告；正式记录外部 attach ptrace/SOS 不支持范围、JIT app-internal `createdump -f` scoped 验证（2026-12-23 CI run `51343797080`）与外部 glibc runner 方案。
 9. `#1863` OpenSSL 3.5.10 mirror/rebuild/digest 与 fork workflow digest 更新。
 
 ### Phase 2：需要 OpenHarmony 平台/产品/商业决策
@@ -166,7 +166,7 @@ OpenHarmony 适合采用 **OpenBSD 式 upstream 社区平台 + downstream 产品
 - **可按 OpenBSD 模式成立**：上游 runtime/sdk/Arcade 继续接收通用平台代码、测试与 CI；`IsOfficial=false`，由 fork/workload/SDK/社区分发 runtime/SDK/HAP/workload 资产。Microsoft 官方 OpenHarmony 二进制路线不存在，不应成为方案前提。
 - **已经补齐并验证的关键缺口**：tzdata/`TZDIR`（API26 真机闭环）、API26 sorted-chain X.509 opt-in 后端（本地矩阵）、CA bundle/trust 策略文档、QEMU/Podman 容器环境恢复、Heimdal/MIT Kerberos 本地开发环境。
 - **仍以降级/外部支持为主**：API20/23 X.509 公链走 OpenSSL；无 GSSAPI 走 managed NTLM；无合规 JIT 时 release AOT-only；无 ptrace 用外部 glibc runner；API20/23 HAP 待物理设备；API21/24/25 只做配置级（API22 有 band 兼容真机实证）；HostApp/MAUI 产品 smoke 已覆盖 API22/26，剩余 UI 限制与 API20 HostApp 按阶段补。
-- **不能支持的红线**：Microsoft 官方 OpenHarmony binary packs、设备沙箱内 ptrace dump、无 ACL 的合规 JIT、API20 原生多级 X.509/CRL/OCSP、API21/24/25 在当前资产下的真实设备验证、arm32 当前交付、DockerHarmony 对 HAP/ArkUI/kernel 的覆盖。
+- **不能支持的红线**：Microsoft 官方 OpenHarmony binary packs、设备沙箱内外部 attach ptrace/SOS dump 与 AOT dump、无 ACL 的合规 JIT、API20 原生多级 X.509/CRL/OCSP、API21/24/25 在当前资产下的真实设备验证、arm32 当前交付、DockerHarmony 对 HAP/ArkUI/kernel 的覆盖。
 
 ## 11. 相关证据索引
 
