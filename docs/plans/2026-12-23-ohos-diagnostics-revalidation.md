@@ -83,3 +83,20 @@ file is readable from app `filesDir`/host export.
 - EventPipe/crash-report fallback remains optional generic work (2027-03–06) only if the
   support/product need is confirmed; do not add fork-only public ABI.
 - No runtime code changes are proposed by this pass.
+
+## 5. 2026-12-23 local device probe (blocked before app run)
+
+- Local `hdc` target `127.0.0.1:44041` is reachable and reports `const.ohos.apiversion=26`,
+  device model `HAD-W32`, `HarmonyOS localhost` / kernel `HongMeng Kernel 1.13.0` (UDID
+  `8CC049C5...18054`).
+- The existing `demo.example.com` installation on the device is the HostApp-style build
+  (installed 2026-12-22); installing the archived `ohos-workload/test/hello-web/out/hello-web-jit.hap`
+  fails with `code:9568263 error: install version downgrade`. The archived HAP's `DiagClient`
+  did not connect when starting the installed `demo.example.com` package.
+- To avoid removing an existing installed app without confirmation, this pass did **not**
+  uninstall `demo.example.com`. Revalidation remains pending until either:
+  1. a fresh JIT hello-web HAP is built/signed with a distinct bundle name (or the existing
+     bundle's install is approved for replacement), then steps 1-6 above are run; or
+  2. a device/OS image is chosen that already has the test HAP available.
+- This does not change the documented resolution rule: keep external glibc runner + hilog as
+  the safe default until the scoped JIT createdump path is revalidated.
