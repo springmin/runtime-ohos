@@ -72,8 +72,9 @@ x64 userland validation on arm64 host tooling.
      runtime/rootfs.
 2. **PAL/header hygiene gate:**
    - Add a native-libs compile check that exercises `System.Native` and
-     `System.Security.Cryptography.Native` with self-contained headers (the local
-     `pal_signal.c`/`pal_err.c` `<pthread.h>` candidate is a first-step example).
+     `System.Security.Cryptography.Native` with self-contained headers (note: the earlier
+     `pal_signal.c`/`pal_err.c` `<pthread.h>` candidate was withdrawn as redundant on current
+     main; pick real compile-hygiene gaps with evidence).
    - Include a lightweight compile-only check for PAL sources on a minimal sysroot.
 3. **Optional runtime smoke leg (coordinate with maintainers):**
    - Run an existing native/PAL smoke subset in a public OpenHarmony rootfs/container on an

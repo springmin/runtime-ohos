@@ -20,19 +20,17 @@ workarounds stay minimal and documented. No blanket `TARGET_LINUX` removal.
   implements `SetCloexecForOpenFds()` using `/proc/self/fd` + `getdents64` (shared with Android)
   and iterates only open descriptors. Addendum 6 records the correction.
 - **Current fork delta in the scanned native areas** (vs `upstream/main` merge base) is tiny:
-  `pal_signal.c` adds `#include <pthread.h>` (generic build fix candidate; the same fork commit
-  `a2477ccb0e4` also adds `<pthread.h>` to `pal_err.c`/`pal_hmac.c` in
-  `System.Security.Cryptography.Native` because the OHOS NDK sysroot does not provide the
-  transitive include), and `ds-portable-rid.c` adds a comment. The OpenHarmony guards (including
-  `pal_process.c`, `pal_interfaceaddresses.c`, `numasupport.cpp`) are present in the current
-  tree; keep them minimal and upstreamable rather than adding platform-wide `TARGET_LINUX`
-  replacements.
-- **Upstream-ready follow-ups from this audit are tests/CI and header hygiene fixes**, not new
-  platform behavior: add runtime community CI coverage for the existing PAL/native paths (L9),
-  add/adjust PAL or Process handle-inheritance tests if maintainers accept them, and upstream
-  the `<pthread.h>` self-contained include change (fork commit `a2477ccb0e4`, three files:
-  `pal_signal.c`, `pal_err.c`, `pal_hmac.c`) if it is still absent from `main` at PR time.
-  That is a generic one-topic make-headers-self-contained change suitable for upstream review.
+  after commit `11ecd9874c2` the three `<pthread.h>` files match upstream `main` exactly (see
+  §5 item 2); the `ds-portable-rid.c` comment remains the only fork delta in the scanned native
+  areas. The OpenHarmony guards (including `pal_process.c`, `pal_interfaceaddresses.c`,
+  `numasupport.cpp`) are present in the current tree; keep them minimal and upstreamable rather
+  than adding platform-wide `TARGET_LINUX` replacements.
+- **Upstream-ready follow-ups from this audit are tests/CI**, not new platform behavior or
+  header includes: add runtime community CI coverage for the existing PAL/native paths (L9),
+  add/adjust PAL or Process handle-inheritance tests if maintainers accept them. The earlier
+  `<pthread.h>` header-include candidate was withdrawn on 2026-12-23 after verifying current
+  upstream `main` already gets `<pthread.h>` via `pal_err.h`, `minipal/thread.h`, and merged
+  `dotnet/runtime#134058` (pal_hmac.c).
 
 ## 2. `TARGET_LINUX` source-file audit (23 C/C++/H/S files)
 
@@ -91,7 +89,7 @@ changes remain small and upstreamable per component.
 | `numasupport.cpp` | Excludes NUMA `get_mempolicy`/`mbind` paths on OpenHarmony | Verified SIGSYS prior audit; runtime boots with GC on device. |
 | `pal_process.c` / `pal_io.c` | `inotify_init1` guard removed; FileSystemWatcher uses inotify normally | Device acceptance 2026-09-13 (ASP.NET reload); no whitelist request needed. |
 | `pal_interfaceaddresses.c` | Inline `ethtool_cmd_speed` composition for OHOS/Android UAPI headers (no inline helper) | Present in current tree and `upstream/main` ref; compile/device network enumeration works. No extra fork patch needed. |
-| `pal_signal.c` | Adds `#include <pthread.h>` | Current fork diff vs `upstream/main` merge base is one generic include; candidate one-line upstream cleanup if still needed on current `main` (verify before PR). |
+| `pal_signal.c` | No change | Fork include removed in `11ecd9874c2`; `minipal/thread.h` already includes `<pthread.h>` on non-Windows and the file matches upstream `main`. |
 | `threadstatics.cpp` | Excludes ARM64 musl TLS workaround on OpenHarmony | Already upstream-shaped guard; ARM64 runtime works on device. |
 | `pal_time.c` / `Threading` / `Process` path | `/proc`/`/sys` critical paths, futex, timer fds, inotify, memfd verified usable | Prior device probes + standard runtime/Web/MAUI validation. |
 
@@ -101,12 +99,13 @@ changes remain small and upstreamable per component.
    smoke and x64/arm64 cross-build coverage; include `System.Native` handle-inheritance/Process
    tests and `System.Globalization.Native` loader tests in downstream first, then upstream if
    maintainers accept runner requirements.
-2. **Generic header include candidate:** fork commit `a2477ccb0e4` ("Include <pthread.h> where
-   pthread APIs are used without it") adds self-contained `<pthread.h>` includes to
-   `System.Native/pal_signal.c`, `System.Security.Cryptography.Native/pal_err.c`, and
-   `System.Security.Cryptography.Native/pal_hmac.c` (OHOS NDK lacks the transitive include).
-   Verify against current `upstream/main`; if still absent, submit as a single-topic upstream PR
-   (owner: runtime-upstream; target window 2027-02–2027-04 under long-term schedule L2/L9).
+2. **Generic header include candidate — withdrawn (2026-12-23):** current upstream `main`
+   (`9ab2f025191d...`) already provides the declarations: `pal_signal.c` gets `<pthread.h>` via
+   `minipal/thread.h` (`#ifndef HOST_WINDOWS`), `pal_err.c` via `pal_err.h` (includes
+   `<pthread.h>` since 2022), and `pal_hmac.c` via merged PR `dotnet/runtime#134058`
+   (2026-10-01). Fork commit `a2477ccb0e4`'s redundant includes in `pal_signal.c`/`pal_err.c`
+   were removed in `11ecd9874c2`; do not open an upstream PR for this item. See
+   `2026-12-23-ohos-pal-header-include-pr-draft.md`.
 3. **Generic test candidate:** add/confirm a runtime test for fd inheritance fallback behavior
    where it can run without seccomp (e.g., force the `/proc/self/fd` path in a test build), so
    the `/proc/self/fd` + `getdents64` logic has portable CI coverage. Keep platform seccomp
@@ -122,8 +121,10 @@ changes remain small and upstreamable per component.
   inotify correction/acceptance, close_range notes, shell vs app seccomp policy).
 - Current source scan: 23 C/C++/H/S files and 18 build/config files with `TARGET_LINUX`; active
   `TARGET_OPENHARMONY` guards listed in §4.
-- Current fork delta in scanned native areas vs `upstream/main` merge base: `pal_signal.c`
-  (+`<pthread.h>`) and `ds-portable-rid.c` (comment) plus broader files outside this audit
-  (OpenSSL/X.509/CMake/workload policy); keep D work focused on generic PAL/syscall behavior.
+- Current fork delta in scanned native areas vs `upstream/main` merge base: after
+  `11ecd9874c2` the three `<pthread.h>` files (`pal_signal.c`, `pal_err.c`, `pal_hmac.c`) match
+  upstream exactly; `ds-portable-rid.c` (comment) plus broader files outside this audit
+  (OpenSSL/X.509/CMake/workload policy) remain; keep D work focused on generic PAL/syscall
+  behavior.
 - No code changes were made in this pass because no new generic bug was found; the only doc
   correction is `2026-09-01-ohos-syscall-audit.md` Addendum 6.

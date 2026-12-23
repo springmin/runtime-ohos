@@ -1,62 +1,50 @@
-# PAL `<pthread.h>` self-contained include — upstream PR draft (local prep)
+# PAL `<pthread.h>` upstream candidate — withdrawn (2026-12-23)
 
-**Date:** 2026-12-23
-**Status:** local candidate branch prepared; **no upstream PR/comment/branch/tag was created or
-modified**. Upstream submission requires explicit user confirmation.
-**Related:** `2026-12-22-ohos-pal-syscall-contract-audit.md` §5 item 2,
-`2026-12-22-ohos-longterm-platform-schedule.md` (L2).
+**Status:** **withdrawn; no upstream PR was opened.** The local candidate branch
+`prep/upstream-pal-pthread-includes` (commit `43c995ec554`, based on local `upstream/main`)
+was deleted after read-only verification against current upstream `main`.
+**Related:** `2026-12-22-ohos-pal-syscall-contract-audit.md`,
+`2026-10-14` scan report `docs/plans/scans/2026-10-14/report-na-native-libs.md` item 11.
 
-## 1. Scope and upstream verification
+## Why it was prepared
 
-The PAL audit identified fork commit `a2477ccb0e4` ("Include `<pthread.h>` where pthread APIs are
-used without it") as a generic, upstream-shaped header hygiene change. Read-only verification
-against upstream `dotnet/runtime` `main` on 2026-12-23 (`9ab2f025191d4acbd4be4b390ee2054933a535a0`)
-found:
+The PAL audit originally carried forward fork commit `a2477ccb0e4` ("Include `<pthread.h>`
+where pthread APIs are used without it") as a possible generic upstream header-hygiene PR for
+`pal_signal.c` and `pal_err.c` (the fork commit also touched `pal_hmac.c`).
 
-| File | Current upstream `main` | Action |
+## Why it was withdrawn
+
+Read-only verification of `dotnet/runtime@main` `9ab2f025191d4acbd4be4b390ee2054933a535a0`
+on 2026-12-23 showed both proposed includes are redundant:
+
+| File | Current upstream `main` include chain | Result |
 | --- | --- | --- |
-| `src/native/libs/System.Native/pal_signal.c` | no direct `<pthread.h>` include; uses `pthread_mutex_t`, `pthread_self`, `pthread_create`, `pthread_attr_*` | add `#include <pthread.h>` |
-| `src/native/libs/System.Security.Cryptography.Native/pal_err.c` | no direct `<pthread.h>` include; uses `pthread_mutex_lock`/`pthread_mutex_unlock` in the error-string table path | add `#include <pthread.h>` |
-| `src/native/libs/System.Security.Cryptography.Native/pal_hmac.c` | already includes `<pthread.h>` (line 9) | no change needed |
+| `src/native/libs/System.Native/pal_signal.c` | includes `<minipal/thread.h>`; `minipal/thread.h` includes `<pthread.h>` under `#ifndef HOST_WINDOWS` | direct include redundant |
+| `src/native/libs/System.Security.Cryptography.Native/pal_err.c` | includes `pal_err.h`; `pal_err.h` line 8 includes `<pthread.h>` (since `45a9548644f`, 2022) | direct include redundant |
+| `src/native/libs/System.Security.Cryptography.Native/pal_hmac.c` | already includes `<pthread.h>` on main from merged PR `dotnet/runtime#134058` (2026-10-01) | already fixed upstream |
 
-So the upstream candidate is **two files** (not the three-file fork commit): `pal_hmac.c` is
-already fixed on current `main`.
+The 2026-10-14 scan report had already flagged `pal_signal.c` as a redundant include; the
+current check extends that to `pal_err.c`. Opening the PR would fix no current upstream build
+failure and would likely receive an "unnecessary code" objection under the prior OpenHarmony
+PR review practice (`#136194`).
 
-## 2. Local candidate branch
+## Interaction with prior and open PRs (read-only check)
 
-- Branch: `runtime-ohos:prep/upstream-pal-pthread-includes` (local only)
-- Base: local `upstream/main` @ `426a7e17bb8` (2026-12-19); rebase onto current upstream
-  `main` (`9ab2f025...`) before opening a PR.
-- Commit: `43c995ec554` — `Include <pthread.h> in PAL sources using pthread APIs`
-- Diff:
-  - `pal_signal.c`: add `#include <pthread.h>` in the system header block after `<errno.h>`;
-  - `pal_err.c`: add `#include <pthread.h>` after the local includes.
-- No platform `#ifdef`, no behavior change, no fork-only implementation detail.
+- `dotnet/runtime#134058` (merged 2026-10-01, approved by `jkotas`/`vcsjones`) fixed
+  `pal_hmac.c` only; no file conflict, and it is the reason `pal_hmac.c` is already covered.
+- `dotnet/runtime#139424` (open) touches `CommandLineHelpers.cs` and
+  `ResolveReadyToRunCompilers.cs`; no overlap.
+- `dotnet/runtime#137763` (open, `Decode OpenSSL errors with the loaded layout`) modifies
+  `pal_err.c` near the same include block; the withdrawn candidate avoids any overlap.
+- Other open PRs (`dotnet/sdk#57618`, `dotnet/arcade#17948`,
+  `dotnet/dotnet-buildtools-prereqs-docker#1863`) are in other repositories.
 
-## 3. Local validation
+## Fork cleanup
 
-- `git diff --check` passed.
-- Header-use inspection: `pal_signal.c` references pthread mutex/thread APIs; `pal_err.c`
-  references pthread mutex APIs; both includes are directly required for self-contained C
-  compilation on libc sysroots that do not provide them transitively.
-- No runtime native build/test was run locally yet; before submission run the Linux/OpenHarmony
-  native-libs build or rely on upstream CI once a PR is permitted.
+Commit `11ecd9874c2` (`native: drop redundant pthread.h includes from PAL sources`) removes the
+two redundant includes from `feature/openharmony`. `pal_hmac.c` keeps its upstream-present
+`<pthread.h>` include. The three scanned files now match upstream `main` exactly; the
+`ds-portable-rid.c` comment remains the only fork delta in the audited native areas.
 
-## 4. Suggested upstream PR text (generic)
-
-Title: `Include <pthread.h> in PAL sources that use pthread APIs`
-
-Body:
-
-> `pal_signal.c` and `pal_err.c` use pthread mutex/thread APIs without directly including
-> `<pthread.h>`, relying on transitive headers that not every libc sysroot provides. Add the
-> direct includes to make these PAL sources self-contained. `pal_hmac.c` already includes
-> `<pthread.h>` on main. No behavior change.
-
-## 5. Schedule / guardrails
-
-- Target window: 2027-02–2027-04 (L2 generic fix PR window) after user confirmation.
-- No upstream action was taken; do not push to `dotnet/runtime` or comment on an existing PR
-  without confirmation.
-- Keep the branch local until submission; the fork `feature/openharmony` history is untouched
-  by this local-only branch.
+No upstream PR/comment/branch/tag was created, and no further `<pthread.h>` upstream candidate
+should be opened from this item.

@@ -241,3 +241,16 @@ files). Two updates to this document:
    follow-up audit; no new generic code change was required. Remaining upstream-ready items are
    CI/test coverage and a possible one-line `pal_signal.c` `<pthread.h>` include after checking
    current upstream main.
+
+---
+
+## Addendum 7 (2026-12-23): `<pthread.h>` upstream candidate withdrawn; fork redundant includes removed
+
+Current upstream `main` (`9ab2f025191d...`) already provides `<pthread.h>` for the audited
+sources: `pal_signal.c` includes `<minipal/thread.h>` (which includes `<pthread.h>` on
+non-Windows), `pal_err.c` includes `pal_err.h` (which includes `<pthread.h>` since 2022), and
+`pal_hmac.c` got the direct include via merged `dotnet/runtime#134058` (2026-10-01). The
+proposed upstream header-include PR is therefore withdrawn; fork commit `11ecd9874c2` removed
+the two redundant includes from `pal_signal.c`/`pal_err.c` so the files match upstream main.
+See `docs/plans/2026-12-23-ohos-pal-header-include-pr-draft.md` for details. Remaining
+upstream-ready PAL follow-ups are tests/CI only.
