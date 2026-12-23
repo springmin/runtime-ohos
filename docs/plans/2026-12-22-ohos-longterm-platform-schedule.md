@@ -157,9 +157,11 @@ fork/platform layer unless upstream policy changes explicitly.
   validation plan and smallest upstream native-libs/PAL compile + optional smoke CI legs.
 - `2026-12-23-ohos-api20-api23-device-validation-plan.md` — API20/API23 procurement and
   acceptance runbook (hardware still required; API21/24/25 remain configuration-only).
-- Fork-side local progress: sdk candidate `prep/11.0.102` carries the CVE-rehearsal fixes
-  and dispatch-default fix; MAUI decision packet corrected; runners restored; upstream
-  monitor recheck appended to `2026-12-22-ohos-upstream-pr-monitor.md`.
+- Fork-side local progress: sdk candidate `prep/11.0.102` carries the CVE-rehearsal fixes,
+  dispatch-default fix, and RID-graph injection test coverage; workload candidate
+  `prep/11.0.102` (`712c28f`, from frozen `prep/11.0.2`) updates the 11.0.2 checklist and
+  records offline selftests 7/7 + 25/25; MAUI decision packet corrected; runners restored;
+  upstream monitor recheck appended to `2026-12-22-ohos-upstream-pr-monitor.md`.
 
 ## 6. Review cadence and evidence
 
