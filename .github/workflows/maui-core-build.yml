@@ -39,7 +39,8 @@ jobs:
         run: |
           set -eu
           curl -fsSL -o wl.tar.gz \
-            https://github.com/springmin/sdk-ohos/releases/download/workload-1.0.0/openharmony-workload-1.0.0.tar.gz
+            https://github.com/springmin/ohos-workload/releases/download/ci-openharmony-workload-12-r8/openharmony-workload-1.0.22.tar.gz
+          echo "0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221  wl.tar.gz" | sha256sum -c -
           mkdir -p wl && tar -xzf wl.tar.gz -C wl
           D=$(find wl -mindepth 1 -maxdepth 1 -type d | head -1)
           sh "$D/install-ohos-workload.sh" --dotnet "$(command -v dotnet)" "$D"
