@@ -59,3 +59,32 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   runs (`51197353432`, `51189707052`, `50931201639`) were cancelled and the queue is empty.
   `ohos-clean-machine-nativeaot.yml` no longer has an invalid `schedule` trigger.
 - No upstream PR/comment/branch/tag was modified.
+
+
+## 2026-12-24 read-only recheck (no upstream changes)
+
+- `dotnet/arcade#17948`: still open, mergeable, `merge_state=blocked`/`REVIEW_REQUIRED`,
+  10/10 check-runs green, 0 reviews / 0 comments, head `42f4020043f5`, updated 2026-12-20
+  (unchanged; awaiting maintainer review).
+- `dotnet/runtime#139424`: still open/mergeable/blocked, head `04b1b8a19a23` unchanged
+  (updated 2026-12-17); current check rollup 106/109 success with the same 3 unrelated failures
+  (`Build Insights`, `runtime`, `runtime (Build Monitor Helix Jobs)`); 7 reviews / 5 issue
+  comments, latest maintainer exchange is am11's 2026-12-16 agreement to keep the full OS list
+  and the 2026-12-17 link to that comment. No new maintainer action since the prior snapshot.
+- `dotnet/sdk#57618`: still open/mergeable/blocked, head `3a1458a41e98` unchanged
+  (updated 2026-12-16); 16/18 checks success with the same 2 CLI/Helix failures; 0 reviews,
+  1 bot comment (unchanged).
+- `dotnet/dotnet-buildtools-prereqs-docker#1863`: still open/mergeable/blocked, head
+  `967934320b22` unchanged (updated 2026-12-19); current check rollup 155/167 success with the
+  same 12 crossdeps/android graph failures; 0 reviews, 3 comments (last author check-in
+  2026-12-16). `openssl-3.5.10.tar.gz` under the `netcorenativeassets` external path still
+  returns HTTP 404 from this host.
+- `dotnet/runtime#132866`: open, 15 comments, `area-Infrastructure`/`untriaged`, last updated
+  2026-12-16 (unchanged). `dotnet/runtime#137243` remains closed (no plans to publish
+  OpenHarmony packs).
+- Official .NET 11.0.2 watcher: `dotnet/core` latest release is `v11.0.1` (2026-12-09);
+  `dotnet/runtime` tag `v11.0.2` absent, `dotnet/sdk` tag `v11.0.102` absent, SDK
+  `release/11.0.1xx` still has `VersionSDKMinorPatch=1`; builds tarball for 11.0.102 returns
+  404. Still waiting for official 11.0.2 (expected 2027-01-12).
+- OpenSSL: latest 3.5-series release remains `openssl-3.5.10` (2026-12-01); no `3.5.11` tag.
+- No upstream PR, branch, tag, comment, review or check was modified by this pass.
