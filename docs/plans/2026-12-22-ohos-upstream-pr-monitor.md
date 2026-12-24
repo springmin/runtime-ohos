@@ -87,4 +87,8 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   `release/11.0.1xx` still has `VersionSDKMinorPatch=1`; builds tarball for 11.0.102 returns
   404. Still waiting for official 11.0.2 (expected 2027-01-12).
 - OpenSSL: latest 3.5-series release remains `openssl-3.5.10` (2026-12-01); no `3.5.11` tag.
+- `dotnet/maui#42384` (OpenHarmony platform slice public API disposition request D1–D4, opened
+  2026-12-24): still open, 0 comments, labels not applied yet (external reporter), awaiting API
+  board/maintainer triage. Later same-day recheck (2026-12-24 20:57 UTC) shows the four PRs above
+  unchanged (same heads, reviews/comments and failures); no new upstream action was taken.
 - No upstream PR, branch, tag, comment, review or check was modified by this pass.
