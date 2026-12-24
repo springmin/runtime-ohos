@@ -128,3 +128,16 @@ x64 userland validation on arm64 host tooling.
   reason=no_openharmony_x64_runtime_packs_in_workload_bundle` and stays green. Push validation
   run `51351927334` on `eb39544` **success** (environment job passed; managed leg reported the
   pending status). Workload bundle defaults were refreshed to 1.0.22/r8 in the same workflow.
+
+
+## 4. 2026-12-24 KaihongOS / x86 reassessment
+
+KaihongOS desktop x86 6.1 (V6.1.2.00, released 2026-12-24) is based on OpenHarmony 6.1 LTS /
+API 23 and runs as an `x86_64_system` target; independent verification installed a standard
+OpenHarmony-signed Stage HAP on KaihongOS 6.1.1.11 x86_64. The full API/support assessment and
+staged recommendation are in
+`2026-12-24-ohos-x64-kaihongos-api-support-assessment.md`: start a bounded x86_64/KaihongOS
+feasibility track (build/validate the `openharmony-x64` runtime pack/CLI in the existing amd64
+DockerHarmony container, then validate API 23 x86_64 on a KaihongOS 6.1 VM/physical target),
+while keeping arm64 API 20/23/26 as the primary release gate and making no x64 release claim yet.
+The L9 upstream x64 compile-leg draft is in `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`.
