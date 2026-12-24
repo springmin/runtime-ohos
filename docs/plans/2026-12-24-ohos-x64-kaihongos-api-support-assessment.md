@@ -2,7 +2,11 @@
 
 **Date:** 2026-12-24  
 **Status:** research / assessment only; no x64 runtime pack, SDK, workload or release change was
-made and no support/GA claim is made.  
+made and no support/GA claim is made. Stage 0/1 local groundwork has started on the
+`feasibility/openharmony-x64-20261224` branch (`8646a0ad4c7`): x64 OpenSSL 3.5.10 PIC/ICU 75.1
+static assets, direct NativeAOT crypto archive and x64 System.Native/System.Globalization.Native/
+System.Security.Cryptography.Native.OpenSsl.so built locally; see
+`2026-12-24-ohos-x64-stage1-local-progress.md`.
 **Related:** `2026-12-23-ohos-x64-and-upstream-ci-proposal.md` (L8),
 `2026-12-22-ohos-longterm-platform-schedule.md` (L8), `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`
 (L9), `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md`.
