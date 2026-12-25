@@ -1,0 +1,151 @@
+name: ohos-x64-feasibility
+
+# Feasibility probe for the openharmony-x64 runtime build.
+# Runs inside the existing amd64 OpenHarmony cross-build prereqs image,
+# builds x64 OpenSSL 3.5.10 PIC + ICU 75.1 static assets from source, then
+# invokes the runtime build/packs pipeline for -arch x64 -cross -os openharmony.
+# Artifacts are diagnostic feasibility outputs only; no release/support claim.
+
+on:
+  workflow_dispatch:
+    inputs:
+      subset:
+        description: "Build subset passed to build.sh"
+        required: false
+        default: "clr+libs+packs"
+      extra_props:
+        description: "Additional MSBuild properties"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build-x64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    container:
+      image: ghcr.io/springmin/dotnet-buildtools-prereqs:openharmony-6.0-openssl3.6.5@sha256:59ce05e400250f6072efb6cdff06b1cea39395a1ed10052ef0253a28484e43cb
+      options: --platform linux/amd64
+    env:
+      SUBSET: ${{ github.event.inputs.subset || 'clr+libs+packs' }}
+      EXTRA_PROPS: ${{ github.event.inputs.extra_props || '' }}
+      OHOS_ASSETS: /opt/ohos-x64-assets
+      PATH: /opt/ohos-toolchain/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    steps:
+      - name: Check out feasibility branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Show environment and check x64 NDK sysroot
+        run: |
+          set -euxo pipefail
+          uname -a
+          cat /etc/os-release | head -2 || true
+          df -h /
+          command -v cmake clang ninja dotnet || true
+          echo "OHOS_NDK_HOME=${OHOS_NDK_HOME:-unset}"
+          NDK="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}"
+          test -f "$NDK/native/build/cmake/ohos.toolchain.cmake"
+          test -d "$NDK/native/sysroot/usr/lib/x86_64-linux-ohos"
+          test -x "$NDK/native/llvm/bin/x86_64-unknown-linux-ohos-clang"
+          test -x "$NDK/native/llvm/bin/x86_64-unknown-linux-ohos-clang++"
+          ls "$NDK/native/llvm/bin" | grep 'x86_64-unknown-linux-ohos' | head -5
+
+      - name: Build x64 OpenSSL 3.5.10 LTS static PIC
+        run: |
+          set -euxo pipefail
+          NDK="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}"
+          OHOS_SDK_ROOT="$NDK" OHOS_NDK_HOME="$NDK" \
+            bash scripts/build-ohos-openssl-static.sh \
+              --arch x64 --version 3.5.10 \
+              --out-dir "$OHOS_ASSETS/openssl" --ndk "$NDK" --jobs "$(nproc)"
+          test -f "$OHOS_ASSETS/openssl/lib/libssl.a"
+          test -f "$OHOS_ASSETS/openssl/lib/libcrypto.a"
+          cat "$OHOS_ASSETS/openssl/build-info.txt"
+
+      - name: Build x64 ICU 75.1 static
+        run: |
+          set -euxo pipefail
+          NDK="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}"
+          OHOS_SDK_ROOT="$NDK" OHOS_NDK_HOME="$NDK" \
+            bash scripts/build-ohos-icu-static.sh \
+              --arch x64 --version 75.1 \
+              --out-dir "$OHOS_ASSETS/icu" --ndk "$NDK" --jobs "$(nproc)"
+          test -f "$OHOS_ASSETS/icu/lib/libicuuc.a"
+          test -f "$OHOS_ASSETS/icu/lib/libicui18n.a"
+          test -f "$OHOS_ASSETS/icu/lib/libicudata.a"
+          cat "$OHOS_ASSETS/icu/build-info.txt"
+
+      - name: Stage x64 native assets into sysroot
+        run: |
+          set -euxo pipefail
+          NDK="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}"
+          SYSROOT="$NDK/native/sysroot"
+          mkdir -p "$SYSROOT/usr/include" "$SYSROOT/usr/lib"
+          cp -a "$OHOS_ASSETS/icu/include/unicode" "$SYSROOT/usr/include/"
+          cp -a "$OHOS_ASSETS/icu/lib/"*.a "$SYSROOT/usr/lib/"
+          cp -a "$OHOS_ASSETS/openssl/include/openssl" "$SYSROOT/usr/include/"
+          cp -a "$OHOS_ASSETS/openssl/lib/"*.a "$SYSROOT/usr/lib/"
+          ls "$SYSROOT/usr/include/unicode/ucurr.h" "$SYSROOT/usr/lib/libcrypto.a" | head -5
+
+      - name: Build x64 runtime with bootstrap flow
+        run: |
+          set -euo pipefail
+          props="/p:DotNetBuildAllRuntimePacks=true /p:BuildHostTools=true"
+          if [ -n "${EXTRA_PROPS:-}" ]; then props="$props $EXTRA_PROPS"; fi
+          echo "subset=$SUBSET props=$props"
+          ./build.sh "$SUBSET" \
+            -c Release -arch x64 -cross -os openharmony \
+            -bootstrap \
+            -cmakeargs "-DCMAKE_INCLUDE_PATH=$OHOS_ASSETS/icu/include" \
+            -cmakeargs "-DCMAKE_LIBRARY_PATH=$OHOS_ASSETS/icu/lib" \
+            -cmakeargs "-DOPENSSL_ROOT_DIR=$OHOS_ASSETS/openssl" \
+            -cmakeargs "-DOPENSSL_INCLUDE_DIR=$OHOS_ASSETS/openssl/include" \
+            -cmakeargs "-DOPENSSL_CRYPTO_LIBRARY=$OHOS_ASSETS/openssl/lib/libcrypto.a" \
+            -cmakeargs "-DOPENSSL_SSL_LIBRARY=$OHOS_ASSETS/openssl/lib/libssl.a" \
+            -cmakeargs "-DICU_ROOT=$OHOS_ASSETS/icu" \
+            -cmakeargs "-DICU_INCLUDE_DIR=$OHOS_ASSETS/icu/include" \
+            -cmakeargs "-DICU_UC_LIBRARY=$OHOS_ASSETS/icu/lib/libicuuc.a" \
+            -cmakeargs "-DICU_I18N_LIBRARY=$OHOS_ASSETS/icu/lib/libicui18n.a" \
+            $props
+
+      - name: Collect x64 feasibility outputs
+        if: always()
+        run: |
+          set -u
+          mkdir -p x64-probe-out
+          {
+            echo "subset=${SUBSET:-}"
+            echo "uname=$(uname -a || true)"
+            echo "OHOS_NDK_HOME=${OHOS_NDK_HOME:-}"
+          } > x64-probe-out/info.txt
+          find artifacts/packages -name '*.nupkg' -printf '%p %s\n' 2>/dev/null | sort > x64-probe-out/packages.txt || true
+          ls -lh artifacts/packages/Release/Shipping 2>/dev/null > x64-probe-out/shipping.txt || true
+          find artifacts/bin -maxdepth 5 -type f \( -name 'dotnet' -o -name 'libhostfxr.so' -o -name 'libcoreclr.so' \) -printf '%p %s\n' 2>/dev/null | sort > x64-probe-out/host-files.txt || true
+
+      - name: Upload x64 shipping packs
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-x64-feasibility-packs
+          path: |
+            artifacts/packages/Release/Shipping/*openharmony-x64*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Ref.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Host.openharmony-x64.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Crossgen2.*.nupkg
+            artifacts/packages/Release/Shipping/Microsoft.NET.ILLink.Tasks.*.nupkg
+            !artifacts/packages/Release/Shipping/*.symbols.nupkg
+          if-no-files-found: warn
+
+      - name: Upload x64 logs and inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-x64-feasibility-out
+          path: |
+            x64-probe-out/**
+            artifacts/log/**
+          if-no-files-found: warn
