@@ -92,3 +92,29 @@ host and verified as ELF x86-64.
   because `StaticOpenSslLinking=true` was not set for the runtime-pack probe build. Workflow fix
   adds `/p:StaticOpenSslLinking=true`; next run should be checked before treating any x64
   runtime pack/CLI as available.
+
+
+## 2026-12-25 x64 runtime pack success
+
+- CI run **`51711864182`** (feasibility head `6e54b2e0ddb`, workflow with
+  `/p:StaticOpenSslLinking=true`) completed **success** after 17m; all steps passed and
+  `ohos-x64-feasibility-packs` artifact was uploaded.
+- Downloaded artifacts (local: `/storage/Users/currentUser/ohos-x64-feasibility-51711864182`):
+  - `Microsoft.NETCore.App.Runtime.openharmony-x64.12.0.0-dev.nupkg` (18M, sha256
+    `15dec18e...8e523d`): x64 ELF `libcoreclr.so`, `libclrjit.so`, `libclrgc.so`,
+    `libhostfxr.so`, `libhostpolicy.so`, `libmscordaccore/bi.so`,
+    `libSystem.Native.so`, `libSystem.Globalization.Native.so`,
+    `libSystem.Security.Cryptography.Native.OpenSsl.so` (contains OpenSSL 3.5.10).
+  - `Microsoft.NETCore.App.Runtime.NativeAOT.openharmony-x64.12.0.0-dev.nupkg` (33M, sha256
+    `0c013d0b...62b796`): `data/RuntimeList.xml`; direct crypto archive
+    `libSystem.Security.Cryptography.Native.OpenSsl.a` (1,048,376 B; no `opensslshim.c.o`,
+    direct `SSL_*`/`OPENSSL_*` symbols) and x64 native libs.
+  - `Microsoft.NETCore.App.Host.openharmony-x64.12.0.0-dev.nupkg` (4M) with x64 `apphost` /
+    `singlefilehost`; `Microsoft.NETCore.App.Ref.12.0.0-dev.nupkg` (5.7M);
+    `Microsoft.NETCore.App.Crossgen2.openharmony-x64` (9.1M), `runtime.openharmony-x64.Microsoft.DotNet.ILCompiler`
+    (11M), and `Microsoft.NETCore.App.Crossgen2.linux-x64` (41M) x64 tools.
+- Remaining to run managed probes: package a minimal x64 SDK tarball from
+  `artifacts/bin/openharmony-x64.Release/corehost/dotnet` + `libhostfxr.so` (not included in
+  the current uploaded packs), build/provide `Microsoft.OpenHarmony.Runtime.*.openharmony-x64`
+  managed runtime pack (or x64 sdk-ohos pack), then run `x64-managed-probe.sh` in
+  DockerHarmony amd64.
