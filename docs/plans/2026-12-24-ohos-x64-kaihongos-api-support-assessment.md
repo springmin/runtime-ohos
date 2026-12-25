@@ -1,12 +1,14 @@
 # KaihongOS x86 / OpenHarmony x64 API and support assessment
 
 **Date:** 2026-12-24  
-**Status:** research / assessment only; no x64 runtime pack, SDK, workload or release change was
-made and no support/GA claim is made. Stage 0/1 local groundwork has started on the
-`feasibility/openharmony-x64-20261224` branch (`8646a0ad4c7`): x64 OpenSSL 3.5.10 PIC/ICU 75.1
-static assets, direct NativeAOT crypto archive and x64 System.Native/System.Globalization.Native/
-System.Security.Cryptography.Native.OpenSsl.so built locally; see
-`2026-12-24-ohos-x64-stage1-local-progress.md`.
+**Status:** research / feasibility assessment only; no x64 release/GA support claim is made.
+Stage 0/1 progress on `feasibility/openharmony-x64-20261224` and `ohos-workload`
+`feature/openharmony-12` (`ba6e9fa`): x64 runtime packs built in CI run `51731667021`, x64
+native host and x64 workload packs added to the 12.0.100 feasibility layout, and a real
+`net12.0-openharmony23.0` x64 HAP packaged/signed and `hap-sign-tool verify-app` verified
+locally (2026-12-25). KaihongOS 6.1 x86 VM/physical install/launch is still unvalidated (no
+KVM x86 host or hardware), so no device-support claim is made. See
+`2026-12-24-ohos-x64-stage1-local-progress.md` (feasibility branch) for the detailed log.
 **Related:** `2026-12-23-ohos-x64-and-upstream-ci-proposal.md` (L8),
 `2026-12-22-ohos-longterm-platform-schedule.md` (L8), `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`
 (L9), `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md`.
@@ -144,12 +146,53 @@ and workload packaging are proven.
     `selftest-p1-contracts.sh` 132/132 including x86_64 staging/API/ABI checks, and
     `pack-local-workload.sh` SDK 1.0.9 nupkg contains all x86_64 ICU assets; CI
     `ohos-workload-selftest` run `51772204349` **success**.
-  Remaining for actual device/HAP: x64 native host/runtime workload packs (the x64 HAP
-  packaging host input is not built yet) and KaihongOS VM/physical Stage 2 install/run.
+  Remaining after this step was the x64 native host/runtime workload packs and KaihongOS
+  VM/physical Stage 2 install/run; the host/workload/HAP packaging part was completed next
+  (see 2.5).
 - Local test host is arm64 with TCG only (no KVM), so QEMU installation/boot of this x86_64
   image was not attempted; a KVM-capable x86_64 VM/physical target is still required for
   Stage 2. The official QEMU helper and guide are included in the package; UEFI firmware can
   use QEMU's `edk2-x86_64-code.fd`.
+
+### 2.5 2026-12-25 x64 host, workload packs and HAP packaging/signing (Stage 1 packaging)
+
+- Implemented in `ohos-workload` commit **`ba6e9fa`** on `feature/openharmony-12`:
+  - `scripts/build-host.sh --arch x64 --version 1.0.9` builds/signs
+    `hosts/x86_64/libopenharmonyhost.so` (ELF64 x86-64 DYN, 404,304 B, sha256
+    `09ec8639...25bd0`, `.codesign`, allowed NEEDED list only); binary remains git-ignored.
+  - `manifests/12.0.100/.../WorkloadManifest.json` lists
+    `Microsoft.OpenHarmony.Runtime.26.0.openharmony-x64` `1.0.2`,
+    `Microsoft.NETCore.App.Runtime.openharmony-x64` `12.0.0-dev` and
+    `Microsoft.AspNetCore.App.Runtime.openharmony-x64` `12.0.0-dev` and adds the
+    `openharmony-x64` workload platform; `OpenHarmony.PlatformItems.targets` widens the
+    CoreCLR/NativeAOT/net12 AspNetCore runtime-pack RID lists to `openharmony-x64`.
+  - Tracked metadata for the three x64 packs; `prepare-packs.sh` mirrors the net12 managed
+    OpenHarmony assemblies, extracts the feasibility x64 BCL nupkg
+    (`OPENHARMONY_X64_RUNTIME_NUPKG`, sha256 `15dec18e...8e523d`) and derives the managed-only
+    x64 ASP.NET Core pack via `scripts/mirror-aspnetcore-pack-x64.py`;
+    `prepare-servicing-packs.sh` carries x64 host/packs (`X64_HOST_SO`,
+    `RUNTIME_X64_NUPKG`); `pack-local-workload.sh` / `pack-workload-bundle.sh` fail closed on
+    incomplete x64 payloads or missing x64 ICU assets. `selftest-12-workload.sh` 45/45,
+    `selftest-icu-assets.sh` 12/12 (both bands), `selftest-p1-contracts.sh` 132/132,
+    `selftest-host-icu.sh` 9/9, `selftest-hap-targets.sh` 138/138, `lint-packs.sh`,
+    `selftest-repo-hygiene.sh` 25/25 and `selftest-tasks.sh` pass locally.
+- Local feasibility bundle `openharmony-workload-1.0.22.tar.gz` (92,937,978 B, sha256
+  `c19853b3...656cc`) was installed into a fresh minimal 12.0 SDK copy (workload
+  `1.0.22/12.0.100`): installed Sdk `1.0.9` with `hosts/x86_64/libopenharmonyhost.so` + x64
+  ICU 74.2 assets and all three x64 runtime packs. This is a **local feasibility artifact**,
+  not the published r8 bundle (`0aa27cf2...7dd7221`) and not published to any release.
+- Published a real x64 test HAP with `net12.0-openharmony23.0`, `-r openharmony-x64`,
+  `-p:OpenHarmonyAbi=x86_64`, `OpenHarmonyHapPackage=true`, `OpenHarmonyHapSigning=true`:
+  signed HAP 99,306,320 B sha256 `d1aa0df0...32837f`, 221 entries, 208 files in
+  `libs/x86_64/`, 18 x86-64 ELF files (ELFDATA/class 2, machine 62) all with `.codesign`,
+  bundled x64 ICU 74.2 libs + `icudt74l.dat` in rawfile/icu, `runtime-mode.txt=jit`,
+  `module.json` minAPIVersion `60000020` (unchanged API 20 floor) / targetAPIVersion
+  `60101024` (API 23); `hap-sign-tool verify-app` **success** (debug profile/test keystore).
+- Still not done: install/launch the HAP on a booted KaihongOS 6.1 x86 VM or physical target
+  (blocked on KVM x86 host/hardware); publish/pin the x64 host and BCL feasibility assets for
+  clean-checkout bundle CI (currently explicit local/env inputs); MAUI/x64 graphics/ArkUI
+  validation; any x64 release/feed/GA decision. Arm64 API 20/23/26 remains the primary
+  release gate; 11.0.2 stays frozen.
 
 ## 3. What "start support" should mean (staged plan)
 
