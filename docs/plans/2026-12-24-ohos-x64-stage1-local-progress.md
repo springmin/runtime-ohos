@@ -2,8 +2,10 @@
 
 **Branch:** `feasibility/openharmony-x64-20261224` (based on `feature/openharmony` `3831f51025c`)  
 **Status:** x64 runtime packs + minimal SDK built and DockerHarmony amd64 container userland
-probe green (run `51731667021`); **no real x64 SDK/workload pack or KaihongOS 6.1 x86
-VM/physical validation yet**; no release/support claim changes.  
+probe green (run `51731667021`); x64 native host, x64 workload packs and a real API 23 x64 HAP
+packaged/signed/verified locally (2026-12-25, `ohos-workload` `ba6e9fa`); **KaihongOS 6.1 x86
+VM/physical install/launch validation still pending (no KVM x86 host/hardware)**; no
+release/support claim changes.  
 **Related:** `2026-12-24-ohos-x64-kaihongos-api-support-assessment.md`,
 `2026-12-23-ohos-x64-and-upstream-ci-proposal.md`,
 `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`.
@@ -242,6 +244,64 @@ host and verified as ELF x86-64.
     **success**.
 - This bypasses the missing 17 KaihongOS system ICU APIs by carrying the complete
   OpenHarmony-style ICU 74.2 libraries in the signed `libs/x86_64/` payload (host preloads
-  them before loader search). Remaining for full x64/KaihongOS HAP validation: x64 native host
-  and x64 runtime workload packs, HAP packaging/signing, and KaihongOS VM/physical Stage 2
-  install/run; no release claim.
+  them before loader search). Remaining after this step was x64 native host/runtime workload
+  packs, HAP packaging/signing, and KaihongOS VM/physical Stage 2 install/run; the host,
+  workload pack and HAP packaging part was completed next.
+
+## 2026-12-25 x64 native host, workload packs and real HAP packaging/signing
+
+- `ohos-workload` commit **`ba6e9fa`** on `feature/openharmony-12` (also pushed to
+  `feat/x64-icu-bundle`) completes the x64 workload/packaging inputs:
+  - `scripts/build-host.sh` accepts `--arch arm64|x64` / `--version <sdk-pack>`; for SDK pack
+    `1.0.9` it built/signed `hosts/x86_64/libopenharmonyhost.so` (ELF64 x86-64 DYN, 404,304 B,
+    sha256 `09ec86391c0207acf80445a22c116a29dbabe3f715cf431ddfc765d209d25bd0`, `.codesign`;
+    NEEDED only `libace_napi.z.so`, `libace_ndk.z.so`, `libnative_drawing.so`,
+    `libc++_shared.so`, `libc.so`). The binary stays git-ignored.
+  - `manifests/12.0.100/.../WorkloadManifest.json` now lists
+    `Microsoft.OpenHarmony.Runtime.26.0.openharmony-x64` `1.0.2`,
+    `Microsoft.NETCore.App.Runtime.openharmony-x64` `12.0.0-dev`,
+    `Microsoft.AspNetCore.App.Runtime.openharmony-x64` `12.0.0-dev` and adds `openharmony-x64`
+    to workload platforms; `OpenHarmony.PlatformItems.targets` adds `openharmony-x64` to the
+    CoreCLR/NativeAOT/net12 AspNetCore runtime-pack RID lists.
+  - Tracked metadata for all three x64 packs. `prepare-packs.sh` mirrors the freshly built
+    net12 managed assemblies into the managed runtime pack, extracts the feasibility x64 BCL
+    nupkg via `OPENHARMONY_X64_RUNTIME_NUPKG` (optional `OPENHARMONY_X64_RUNTIME_SHA256`;
+    local nupkg 18,170,577 B, sha256
+    `15dec18e79048858c1d0e6f65185b012a848b846ae931ab754caaabb8c8e523d`) and derives the
+    managed-only x64 ASP.NET Core pack with `scripts/mirror-aspnetcore-pack-x64.py`.
+    `prepare-servicing-packs.sh` carries x64 host/packs (`X64_HOST_SO`, `RUNTIME_X64_NUPKG`).
+    `pack-local-workload.sh` and `pack-workload-bundle.sh` now fail closed on incomplete x64
+    payloads or missing x86_64 ICU assets.
+  - Validation locally: `selftest-12-workload.sh` 45/45, `selftest-icu-assets.sh` 12/12 both
+    bands, `selftest-p1-contracts.sh` 132/132, `selftest-host-icu.sh` 9/9,
+    `selftest-hap-targets.sh` 138/138, `lint-packs.sh`, `selftest-repo-hygiene.sh` 25/25,
+    `selftest-tasks.sh` 9/9 (with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` for the host
+    dotnet) and `check-no-absolute-paths.sh` pass.
+- Built local feasibility bundle `openharmony-workload-1.0.22.tar.gz` (92,937,978 B, sha256
+  `c19853b3d4bcd43598507bc4ab84493814f2b22207144bbc73171b4abc8656cc`; not published; not the
+  r8 release asset `0aa27cf2...7dd7221`). Installed into a fresh copy of the minimal 12.0 SDK
+  (`sdk12-x64-test2`): workload `1.0.22/12.0.100`, Sdk pack `1.0.9` carrying
+  `hosts/x86_64/libopenharmonyhost.so` + x64 ICU 74.2 assets, and all three x64 runtime packs
+  installed cleanly.
+- Built/signed a real x64 HAP from a plain console project with
+  `net12.0-openharmony23.0`, `-r openharmony-x64`, `-p:OpenHarmonyAbi=x86_64`,
+  `-p:OpenHarmonyHapPackage=true`, `-p:OpenHarmonyHapSigning=true`,
+  `-p:OpenHarmonyRuntimeMode=jit`, `OpenHarmonySdkRoot=<OpenHarmony SDK 26.0.0.38>`:
+  - signed `x64hap-test.hap` 99,306,320 B sha256
+    `d1aa0df07728fb8c4d482f06e05f341a5d9d2b09195d7aa4be927827fd32837f`; unsigned
+    `x64hap-test-unsigned.hap` 97,452,186 B sha256
+    `72fc64b32735572211c37108beba98131e38f1e219841a35da7236fb33a3537a`;
+  - 221 entries; 208 files under `libs/x86_64/`; 18 x86-64 ELF files (ELFCLASS64, machine 62) all
+    carrying a `.codesign` section; payload-in-libs marker `entries=207`, `payloadEntries=189`,
+    `payloadBytes=24050372`, `zipEntries=189`; `resources/rawfile/dotnet.zip` 9,238,929 B with
+    189 entries; runtime natives excluded from the zip and staged in `libs/x86_64/`;
+  - x64 ICU 74.2 bundled: `libhmicuuc.z.so`, `libhmicui18n.z.so`, `libicudata.so.74` in
+    `libs/x86_64/`, `icudt74l.dat` 31,981,568 B sha256 `479aa495...ddb759` in
+    `resources/rawfile/icu/`; `runtime-mode.txt`=`jit`; `module.json` minAPIVersion `60000020`
+    (API 20 floor unchanged) and targetAPIVersion `60101024` (API 23);
+  - `hap-sign-tool verify-app` **success** (OpenHarmony debug profile/test keystore).
+  The HAP was not installed/launched: no KaihongOS 6.1 x86 VM/physical target is attached and
+  the local arm64 host has no KVM. The x64 host .so and BCL nupkg are also not yet backed by a
+  published release/asset for clean-checkout bundle CI (currently explicit local inputs);
+  arm64 API 20/23/26 remains the primary release gate and 11.0.2 stays frozen. No release
+  claim.
