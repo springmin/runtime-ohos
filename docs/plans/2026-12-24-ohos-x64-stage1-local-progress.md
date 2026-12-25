@@ -215,3 +215,33 @@ host and verified as ELF x86-64.
 - `/vendor`, `/sys_prod`, `/chip_prod` are empty mountpoints in `system.img`; vendor/signing/
   permission and HAP validation still require a booted VM/physical target. Host is arm64/no
   KVM, so QEMU installation was not attempted.
+
+
+## 2026-12-25 x64 ICU 74.2 bundling implemented (option 1)
+
+- Selected option 1 for the KaihongOS ICU export gap and implemented it in `ohos-workload`
+  commit **`c088fc5`** (fast-forwarded to `feature/openharmony-12`, branch
+  `feat/x64-icu-bundle`):
+  - `OpenHarmony.Icu.targets` across SDK packs 1.0.3/1.0.6/1.0.7/1.0.8/1.0.9 selects
+    `icu/<release>/x86_64/` when `OpenHarmonyAbi=x86_64`, rejects x86_64 API < 23, and
+    validates the manifest's ELF machine against the ABI (62 x86_64, 183 arm64-v8a)
+    before staging.
+  - `scripts/sync-icu-assets.sh` adds the x86_64 layout
+    (`ICU_X64_ASSET_ROOT`, `ICU_REQUIRE_X64=1`) with
+    `libhmicuuc.z.so`, `libhmicui18n.z.so`, `libicudata.so.74` and `icudt74l.dat`;
+    tracked x86_64 manifests were added for SDK packs 1.0.3 and 1.0.9
+    (`ec116131...dd239`, `59dcc183...15bed4`, `61669d40...86712`, data
+    `479aa495...dd759`).
+  - Published pinned asset tarball `ohos-icu-assets-x64-1.tar.gz` (15,409,687 B, sha256
+    `f5dd2cbe5785511f94c431b88be0526905f8035c07691452128d56fbeab2de5b`) on
+    `runtime-ohos` prerelease `ci-x64-icu74-shared`, and wired both arm64/x64 tarballs into
+    `.github/workflows/ohos-workload-bundle.yml` (with `ICU_REQUIRE_X64=1`).
+  - Validation: `selftest-icu-assets.sh` 12/12 on both bands; `selftest-p1-contracts.sh`
+    132/132 including M1c x86_64 staging/API/ABI checks; `pack-local-workload.sh` SDK 1.0.9
+    nupkg contains all x86_64 ICU assets; CI `ohos-workload-selftest` run **`51772204349`**
+    **success**.
+- This bypasses the missing 17 KaihongOS system ICU APIs by carrying the complete
+  OpenHarmony-style ICU 74.2 libraries in the signed `libs/x86_64/` payload (host preloads
+  them before loader search). Remaining for full x64/KaihongOS HAP validation: x64 native host
+  and x64 runtime workload packs, HAP packaging/signing, and KaihongOS VM/physical Stage 2
+  install/run; no release claim.
