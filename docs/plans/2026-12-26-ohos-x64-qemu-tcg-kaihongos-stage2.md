@@ -79,6 +79,10 @@ product changes and must not be carried into release images or treated as upstre
    error while still exiting 0, so scripts must parse its output. App-sandbox writes to
    `/data/local/tmp` may be denied; the probe writes its result under its private `temp`
    directory.
+6. **System trust positive fixture**: for the trust chain probe only, the disposable system
+   image added the test fixture `system-root.pem` as
+   `/system/etc/security/certificates/b2284457.0` (sha256 `e4375146...4b51b`). This is a
+   test-image-only fixture; no system store change is part of the product.
 
 ## Results (boot14, reused data image with the HAP already installed)
 
@@ -112,14 +116,72 @@ Boot14 QEMU serial log (`/tmp/opencode/kaihong-qemu-boot14.log`) and guest data 
   - Ability transition completed with EntryAbility in foreground; no `THREAD_BLOCK_*` or
     `LIFECYCLE_TIMEOUT` kills for the app in this run.
 
+## Extended probes (boot15/boot16, clean uninstall/install with 300 s timeout)
+
+Two additional signed x64 HAPs were built, installed from a clean uninstalled state
+(`uninstall_rc=0`, `bm install` timeout 300 s, `*_install_rc=0`, `bm dump` rc 0, `aa start`
+`start ability successfully.` on attempt 1), and launched on the same QEMU TCG VM. Both
+wrote private-temp result files and host status files:
+
+- **NativeAOT JIT-compiler-free HAP** (`x64hap-aot-release.hap`, 51,125,655 B, sha256
+  `15ffcf4f1faa90318379e8d28bc67ef3fcaf1974ab864f02f9c88545e25ee7e5`; the unsigned HAP
+  was 50,896,538 B, sha256 `1a555348...3f1`; `libx64hap-aot.so` 7,724,224 B exporting
+  `openharmony_app_main`, `runtime-mode.txt=aot`; `hap-sign-tool verify-app` success):
+  - result: `X64_HAP_AOT_RESULT ok culture=zh-Hans-CN cultures=860 framework=.NET
+    12.0.0-dev os=Linux 6.6.101 #1 SMP PREEMPT_DYNAMIC Thu Dec 17 12:03:06 UTC 2026
+    dynamicCode=False`
+  - status: `OHOS_HOST mode ... runtime-mode=aot`; `OHOS_DOTNET jitfort: skipped
+    runtime-mode=aot`; `OHOS_DOTNET globalization: invariant=0 icu=1 data=app
+    icu_data=/data/storage/el2/base/haps/entry/files/icu/ ...`; `OHOS_HOST start_app aot
+    dlopen now=ok .../libx64hap-aot.so`; `aot=1`; `OHOS_HOST start_app aot entry invoking`;
+    `OHOS_HOST start_app aot entry rc=0`; `run_app exited: 0`; ArkUI frame drawn
+    `857x499`; copied `icudt74l.dat` 31,981,568 B.
+  - local cross-build note (arm64 host): the SDK's cached arm64 host ILCompiler
+    `runtime.openharmony-arm64.Microsoft.DotNet.ILCompiler/12.0.0-dev` (repo commit
+    `36d2e38`) failed scanning the x64 NativeAOT runtime pack from commit `6e54b2e0` with
+    `RuntimeImportMethodNode` null-name errors. Running the matching x64 package
+    `runtime.openharmony-x64.Microsoft.DotNet.ILCompiler/12.0.0-dev` `tools/ilc` under
+    `qemu-x86_64` (`-L /tmp/opencode/hkroot`), with the runtime pack's `libclrjit.so`
+    staged as `libclrjit_unix_x64_x64.so`, `-p:IlcToolsPath=<wrapper>/`,
+    `OHOS_NDK_HOME=<OpenHarmony SDK>`, `StripSymbols=false` produced the AOT library/HAP.
+    A matching host ILCompiler package from the same build should remove this local
+    workaround; no workload/product change was made.
+- **TZDIR + CA trust probe HAP** (`x64hap-tz-release2.hap`, 99,639,289 B, sha256
+  `9e1e5c26e0c72dbe704255511ec05324105e9ddc97428d46413b627e7abcb484`;
+  `hap-sign-tool verify-app` success; built with
+  `OpenHarmonyTzDataDir=<tzdata 2026.6 zoneinfo>`, `OpenHarmonyTrustMode=both`,
+  `OpenHarmonyCaBundle=custom-root.pem`; `resources/rawfile/tzdata.zip` 310,278 B /
+  646 files; staged `trust.json` and `trust-ca.pem`):
+  - result:
+    `X64_HAP_TZ_TRUST_RESULT ok culture=zh-Hans-CN cultures=860 framework=.NET 12.0.0-dev
+    os=Linux 6.6.101 ...`;
+    `TRUSTPROBE env cert_file=/data/storage/el1/bundle/entry/libs/x86_64/trust-ca.pem
+    cert_dir=/system/etc/security/certificates`;
+    `TRUSTPROBE chain custom ok=True status=[]`;
+    `TRUSTPROBE chain system ok=True status=[]`;
+    `TRUSTPROBE chain self ok=False status=[UntrustedRoot]`;
+    `TRUSTPROBE chain expired ok=False status=[NotTimeValid]`;
+    `TZPROBE tzdir=/data/storage/el2/base/haps/entry/files/tzdata
+    tzid=Europe/Berlin tzoffset=jan=01:00:00,jul=02:00:00 zones=419`.
+  - status: `TZDIR=/data/storage/el2/base/haps/entry/files/tzdata`; extracted `tzdata`
+    directory + `tzdata.marker` (18 B) present; `trust: mode=both
+    ca=/data/storage/el1/bundle/entry/libs/x86_64/trust-ca.pem
+    dir=/system/etc/security/certificates app=1 system=1`; `runtime-mode=jit`;
+    `globalization: invariant=0 icu=1 data=app`; `run_app exited: 0`.
+  - The trust probe used local X.509 chain fixtures only (no network/TLS socket and no
+    external communication); an expired `tzoffset` formatting bug in the first probe build
+    was fixed in release2 (boot16 result shown above).
+
 ## Remaining limits
 
 - Emulated QEMU TCG only; no KVM x86 host and no physical x86_64 machine. Repeated/stock
   behavior without the test-image timing patches (ability timeout ratio, app-freeze
-  watchdog) still needs a KVM VM or physical KaihongOS x86_64 target.
-- Only the signed JIT HAP's install/launch and managed globalization/host/trust-status probe
-  ran. x64 NativeAOT HAP, ASP.NET Core app, TLS/trust handshake, TZDIR data, MAUI/x64
-  graphics/ArkUI rendering, diagnostics/`createdump`, and long-running behavior remain
-  unvalidated.
+  watchdog, test root CA injection) still needs a KVM VM or physical KaihongOS x86_64
+  target.
+- Validated so far: signed JIT HAP and signed NativeAOT HAP install/launch; bundled ICU
+  74.2 globalization; TZDIR bundle/timezone lookup/DST; local X.509 chain custom/system
+  positive + self/expired negative with trust mode `both`. Still unvalidated: ASP.NET Core
+  app, real TLS/SslStream handshake/public network trust, MAUI/x64 graphics/ArkUI rendering,
+  diagnostics/`createdump`, long-running/stress behavior, and stock-image timing.
 - No x64 release/feed/GA decision, no release tags, no change to frozen `11.0.2`; arm64
   API 20/23/26 remains the primary release gate.

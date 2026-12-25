@@ -356,7 +356,30 @@ host and verified as ELF x86-64.
     icu_data=.../files/icu/`, `trust: mode=both ... app=0 system=1`, `runtime-mode=jit`,
     `OHOS_DOTNET probe: 1=OK 2=OK 3=OK 4=OK`, ArkUI surface frame drawn `857x499`,
     `run_app exited: 0`; no `THREAD_BLOCK_*`/`LIFECYCLE_TIMEOUT` kill for the app in that run.
+- Extended clean-install probes (boot15/16): uninstall `rc=0`, `bm install` timeout 300 s
+  `rc=0`, `bm dump` ok, `aa start` success on attempt 1; both apps wrote results/status and
+  `run_app exited: 0`:
+  - NativeAOT HAP `x64hap-aot-release.hap` (51,125,655 B, sha256
+    `15ffcf4f...ee7e5`; `libx64hap-aot.so` 7,724,224 B, `runtime-mode=aot`):
+    `X64_HAP_AOT_RESULT ok culture=zh-Hans-CN cultures=860 framework=.NET 12.0.0-dev ... dynamicCode=False`;
+    status shows `runtime-mode=aot`, `OHOS_DOTNET jitfort: skipped runtime-mode=aot`,
+    `aot dlopen now=ok`, `aot=1`, `aot entry rc=0`, `run_app exited: 0`. On the arm64 host,
+    x64 NativeAOT HAP cross-build succeeded by invoking the matching x64 `tools/ilc` package
+    under `qemu-x86_64` with runtime-pack `libclrjit.so` staged as
+    `libclrjit_unix_x64_x64.so` (`IlcToolsPath` override; local feasibility workaround, no
+    product change; matching host ILCompiler package should remove it).
+  - TZDIR/trust probe HAP `x64hap-tz-release2.hap` (99,639,289 B, sha256
+    `9e1e5c26...cb484`; tzdata 2026.6 646-file zip; custom root CA bundle, `trust mode=both`):
+    `X64_HAP_TZ_TRUST_RESULT ok ... cultures=860`,
+    `TRUSTPROBE env cert_file=.../trust-ca.pem cert_dir=/system/etc/security/certificates`,
+    `chain custom ok=True`, `chain system ok=True`, `chain self ok=False [UntrustedRoot]`,
+    `chain expired ok=False [NotTimeValid]`,
+    `TZPROBE tzdir=.../files/tzdata tzid=Europe/Berlin tzoffset=jan=01:00:00,jul=02:00:00 zones=419`;
+    host status `TZDIR=.../files/tzdata`, `trust: mode=both ca=.../trust-ca.pem ... app=1 system=1`,
+    `run_app exited: 0`. Trust chain was offline/local only (no network/TLS socket or external
+    communication); system-root positive fixture was injected only into the disposable system
+    image.
 - Remaining limits: QEMU TCG emulation with harness timing patches; physical/KVM stock-image
-  validation, x64 NativeAOT/ASP.NET Core/TLS/trust handshake/TZDIR/diagnostics, MAUI/x64
-  graphics/ArkUI, and long-running behavior are still pending. No x64 release/feed/GA claim;
-  arm64 API 20/23/26 remains the primary release gate and 11.0.2 stays frozen.
+  validation, x64 ASP.NET Core/live TLS handshake/diagnostics, MAUI/x64 graphics/ArkUI, and
+  long-running behavior are still pending. No x64 release/feed/GA claim; arm64 API 20/23/26
+  remains the primary release gate and 11.0.2 stays frozen.

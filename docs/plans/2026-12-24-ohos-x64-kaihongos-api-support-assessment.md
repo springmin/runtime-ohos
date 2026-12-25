@@ -6,10 +6,11 @@ Stage 0/1 progress on `feasibility/openharmony-x64-20261224` and `ohos-workload`
 `feature/openharmony-12` (`ba6e9fa`): x64 runtime packs built in CI run `51731667021`, x64
 native host and x64 workload packs added to the 12.0.100 feasibility layout, and a real
 `net12.0-openharmony23.0` x64 HAP packaged/signed and `hap-sign-tool verify-app` verified
-locally (2026-12-25). On 2026-12-26 the signed HAP was installed/launched on the official
-KaihongOS 6.1.2.00 x86 image in a QEMU TCG VM and the managed probe passed
-(`X64_HAP_RESULT ok ... cultures=860`), with test-image-only timing accommodations; physical
-x86_64/KVM validation and release gates remain pending. See
+locally (2026-12-25). On 2026-12-26 signed JIT and NativeAOT x64 HAPs were installed/launched
+on the official KaihongOS 6.1.2.00 x86 image in a QEMU TCG VM; clean uninstall/install
+(`rc=0`), managed globalization (`cultures=860`), TZDIR (`zones=419`, Europe/Berlin offsets),
+and local X.509 chain trust (`both` mode custom+system) probes passed, with test-image-only
+accommodations; physical x86_64/KVM validation and release gates remain pending. See
 `2026-12-24-ohos-x64-stage1-local-progress.md` and
 `2026-12-26-ohos-x64-qemu-tcg-kaihongos-stage2.md` for details.
 **Related:** `2026-12-23-ohos-x64-and-upstream-ci-proposal.md` (L8),
@@ -210,11 +211,11 @@ and workload packaging are proven.
   bundled x64 ICU 74.2 libs + `icudt74l.dat` in rawfile/icu, `runtime-mode.txt=jit`,
   `module.json` minAPIVersion `60000020` (unchanged API 20 floor) / targetAPIVersion
   `60101024` (API 23); `hap-sign-tool verify-app` **success** (debug profile/test keystore).
-- VM install/launch was then completed under QEMU TCG on 2026-12-26 (2.6). Still not done:
-  unmodified stock-image/KVM VM or physical x86_64 validation; x64 NativeAOT/ASP.NET Core/TLS/
-  TZDIR/diagnostics live validation; MAUI/x64 graphics/ArkUI validation; any x64
-  release/feed/GA decision. Arm64 API 20/23/26 remains the primary release gate; 11.0.2 stays
-  frozen.
+- VM install/launch was then completed under QEMU TCG on 2026-12-26 (2.6), including
+  NativeAOT and TZDIR/trust-status/chain clean-install probes. Still not done: unmodified
+  stock-image/KVM VM or physical x86_64 validation; x64 ASP.NET Core/TLS-handshake/diagnostics
+  live validation; MAUI/x64 graphics/ArkUI validation; any x64 release/feed/GA decision. Arm64
+  API 20/23/26 remains the primary release gate; 11.0.2 stays frozen.
 
 ### 2.6 2026-12-26 QEMU TCG KaihongOS 6.1 x86 VM install/launch (emulated Stage 2)
 
@@ -233,8 +234,20 @@ and workload packaging are proven.
   window surface frame drawn and `run_app exited: 0`. The probe wrote
   `X64_HAP_RESULT ok culture=zh-Hans-CN cultures=860 framework=.NET 12.0.0-dev os=Linux 6.6.101 ...`
   under the app private temp dir. This closes the emulated VM install/launch portion of
-  Stage 2; physical/KVM stock-image validation and the rest of Stage 2 (NativeAOT, ASP.NET
-  Core, TLS/trust, TZDIR, diagnostics) remain open, with no release claim.
+  Stage 2; physical/KVM stock-image validation and the rest of Stage 2 (ASP.NET Core, live
+  TLS handshake, diagnostics) remain open, with no release claim.
+- Extended clean-install probes (boot15/16, uninstall `rc=0`, 300 s `bm install` `rc=0`,
+  `aa start` success) validated:
+  - signed NativeAOT HAP (51,125,655 B, sha256 `15ffcf4f...ee7e5`) with
+    `runtime-mode=aot`, `aot=1`, `aot entry rc=0`, `run_app exited: 0`,
+    `X64_HAP_AOT_RESULT ok culture=zh-Hans-CN cultures=860 ... dynamicCode=False`;
+  - signed TZDIR/trust probe HAP (99,639,289 B, sha256 `9e1e5c26...cb484`) with extracted
+    `tzdata`/`TZDIR`, `zones=419`, `Europe/Berlin` offsets `jan=01:00:00,jul=02:00:00`,
+    trust chain custom=True/system=True/self=False(`UntrustedRoot`)/expired=False(`NotTimeValid`),
+    host `trust: mode=both ca=.../trust-ca.pem app=1 system=1`. This trust test used the
+    local test certificate fixtures injected only into the disposable VM image (no
+    network/TLS socket or external communication); the x64 NativeAOT local cross-build needed
+    a test-only ILCompiler/libclrjit staging workaround described in the stage-2 note.
 
 ## 3. What "start support" should mean (staged plan)
 
