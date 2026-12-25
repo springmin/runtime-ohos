@@ -190,9 +190,64 @@ jobs:
           path: x64-minimal-sdk.tar.gz
           if-no-files-found: error
 
+  build-x64-icu74-shared:
+    name: x64 ICU 74.2 shared (probe assets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out feasibility branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Install ICU build tools
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends patchelf unzip tar curl
+
+      - name: Install OpenHarmony 6.1 Public SDK
+        run: |
+          set -euxo pipefail
+          base="$RUNNER_TEMP/ohos-sdk"
+          if [ ! -f "$base/linux/native/build/cmake/ohos.toolchain.cmake" ]; then
+            url=https://repo.huaweicloud.com/openharmony/os/6.1-Release/ohos-sdk-windows_linux-public.tar.gz
+            curl -fL --retry 5 --connect-timeout 30 --max-time 1800 -o "$RUNNER_TEMP/ohos-sdk.tar.gz" "$url"
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/ohos-sdk.sha256" "$url.sha256"
+            expected="$(awk '{print $1}' "$RUNNER_TEMP/ohos-sdk.sha256")"
+            echo "$expected  $RUNNER_TEMP/ohos-sdk.tar.gz" | sha256sum -c -
+            mkdir -p "$base"
+            tar -xzf "$RUNNER_TEMP/ohos-sdk.tar.gz" -C "$base"
+            rm -rf "$base/windows" "$RUNNER_TEMP/ohos-sdk.tar.gz" "$RUNNER_TEMP/ohos-sdk.sha256"
+            (cd "$base/linux" && unzip -q native-linux-x64-*.zip && rm -f native-linux-x64-*.zip)
+          fi
+          NDK="$base/linux"
+          test -x "$NDK/native/llvm/bin/x86_64-unknown-linux-ohos-clang"
+          find "$NDK/native/llvm/lib" -name libc++_shared.so | head -3
+
+      - name: Build x64 ICU 74.2 shared library
+        run: |
+          set -euxo pipefail
+          NDK="$RUNNER_TEMP/ohos-sdk/linux"
+          bash scripts/build-ohos-icu-shared.sh \
+            --arch x64 --version 74.2 \
+            --out-dir "$PWD/x64-icu-shared" --ndk "$NDK" --jobs "$(nproc)"
+          cat x64-icu-shared/build-info.txt
+          ls -lh x64-icu-shared/openharmony
+          readelf -d x64-icu-shared/openharmony/libhmicuuc.z.so | grep -E 'SONAME|NEEDED'
+          readelf -d x64-icu-shared/openharmony/libhmicui18n.z.so | grep -E 'SONAME|NEEDED'
+          nm -D x64-icu-shared/openharmony/libhmicui18n.z.so | grep -E ' (ucol_clone_74|ucol_open_74)$'
+
+      - name: Upload x64 ICU 74.2 shared probe assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-x64-icu74-shared
+          path: x64-icu-shared/**
+          if-no-files-found: error
+
   managed-probe:
     name: x64 DockerHarmony managed probe
-    needs: build-x64
+    needs: [build-x64, build-x64-icu74-shared]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -200,7 +255,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: springmin/ohos-workload
-          ref: feature/openharmony-12
+          ref: feasibility/x64-managed-probe
           path: ohos-workload
           persist-credentials: false
 
@@ -215,6 +270,12 @@ jobs:
         with:
           name: ohos-x64-minimal-sdk
           path: x64-sdk
+
+      - name: Download x64 ICU 74.2 shared assets
+        uses: actions/download-artifact@v4
+        with:
+          name: ohos-x64-icu74-shared
+          path: x64-icu
 
       - name: Set up .NET 11 SDK for probe assembly
         uses: actions/setup-dotnet@v4
@@ -265,5 +326,6 @@ jobs:
           sh ohos-workload/scripts/dockerharmony/x64-managed-probe.sh \
             --base "$PWD/x64-probe" \
             --workload-dir "$X64_WORKLOAD_DIR" \
+            --icu-dir "$PWD/x64-icu/openharmony" \
             --minimal-sdk-url "file://$X64_MINIMAL_SDK" \
             --minimal-sdk-sha256 "$(sha256sum "$X64_MINIMAL_SDK" | cut -d' ' -f1)"
