@@ -85,5 +85,10 @@ host and verified as ELF x86-64.
 - Follow-up run `51707462223` (head `9ca1fce6bc9`): all asset stages passed, then CoreCLR native
   compilation failed in `createdump` because `PAGE_SIZE` is not defined by the OpenHarmony x64
   musl headers and `memoryregion.h` only had the runtime-page-size fallback for non-x86 arches.
-  Fix adds `defined(__x86_64__)` to the `CREATEDUMP_NEEDS_RUNTIME_PAGE_SIZE` fallback; next run
-  should be checked before treating any x64 runtime pack/CLI as available.
+  Fix adds `defined(__x86_64__)` to the `CREATEDUMP_NEEDS_RUNTIME_PAGE_SIZE` fallback.
+- Run `51709422335` (head `79fc87a8238`): asset stages and CoreCLR native compilation passed
+  (including `createdump`); then `ILCompiler_publish` native link failed with undefined OpenSSL
+  symbols from the direct crypto archive (`libSystem.Security.Cryptography.Native.OpenSsl.a`)
+  because `StaticOpenSslLinking=true` was not set for the runtime-pack probe build. Workflow fix
+  adds `/p:StaticOpenSslLinking=true`; next run should be checked before treating any x64
+  runtime pack/CLI as available.
