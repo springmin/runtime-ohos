@@ -113,7 +113,7 @@ jobs:
       - name: Build x64 runtime with bootstrap flow
         run: |
           set -euo pipefail
-          props="/p:DotNetBuildAllRuntimePacks=true /p:BuildHostTools=true"
+          props="/p:DotNetBuildAllRuntimePacks=true /p:BuildHostTools=true /p:StaticOpenSslLinking=true"
           if [ -n "${EXTRA_PROPS:-}" ]; then props="$props $EXTRA_PROPS"; fi
           echo "subset=$SUBSET props=$props"
           ./build.sh "$SUBSET" \
