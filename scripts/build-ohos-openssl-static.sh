@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# Build static OpenSSL libraries for openharmony-arm64.
+# Build static OpenSSL libraries for openharmony-{arm64,x64}.
 #
 # The OpenHarmony runtime/NativeAOT crypto path needs libssl.a and libcrypto.a
-# built for aarch64-linux-ohos with -fPIC. Feed the resulting directory to
-# scripts/build-ohos-aot-static-openssl.sh --openssl-dir <dir>.
+# built for aarch64-linux-ohos or x86_64-linux-ohos with -fPIC. Feed the
+# resulting directory to scripts/build-ohos-aot-static-openssl.sh --openssl-dir
+# <dir>.
 #
 # Usage:
 #   build-ohos-openssl-static.sh \
 #     --version 3.5.10 \
 #     --out-dir /path/to/openssl-static \
+#     [--arch arm64|x64] \
 #     [--source-tarball openssl-3.5.10.tar.gz] \
 #     [--ndk /path/to/ohos-sdk] [--jobs N]
 #
 # The source is downloaded from the upstream OpenSSL release when
 # --source-tarball is omitted. --ndk defaults to OHOS_NDK_HOME / OHOS_SDK_ROOT.
+# --arch defaults to arm64 for existing callers.
 set -euo pipefail
 
 VERSION=3.5.10
@@ -21,15 +24,17 @@ OUT_DIR=""
 SOURCE_TARBALL=""
 NDK="${OHOS_NDK_HOME:-${OHOS_SDK_ROOT:-}}"
 JOBS=""
+ARCH=arm64
 
 usage() {
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --version) VERSION="$2"; shift 2 ;;
         --out-dir) OUT_DIR="$2"; shift 2 ;;
+        --arch) ARCH="$2"; shift 2 ;;
         --source-tarball) SOURCE_TARBALL="$2"; shift 2 ;;
         --ndk) NDK="$2"; shift 2 ;;
         --jobs) JOBS="$2"; shift 2 ;;
@@ -45,7 +50,20 @@ done
     exit 2
 }
 
-TRIP=aarch64-unknown-linux-ohos
+case "$ARCH" in
+    arm64)
+        TRIP=aarch64-unknown-linux-ohos
+        OPENSSL_TARGET=linux-aarch64
+        ;;
+    x64)
+        TRIP=x86_64-unknown-linux-ohos
+        OPENSSL_TARGET=linux-x86_64
+        ;;
+    *)
+        echo "error: --arch must be arm64 or x64 (got '$ARCH')" >&2
+        exit 2
+        ;;
+esac
 LLVM="$NDK/native/llvm/bin"
 for tool in "$LLVM/$TRIP-clang" "$LLVM/$TRIP-clang++" "$LLVM/llvm-ar" "$LLVM/llvm-ranlib" "$LLVM/llvm-nm"; do
     [ -x "$tool" ] || { echo "error: missing $tool" >&2; exit 2; }
@@ -102,9 +120,9 @@ echo "== configuring OpenSSL $VERSION for $TRIP"
     # OpenSSL only defines OPENSSL_PIC for a shared build. Without it the
     # static libcrypto linked into the shim corrupts the heap under parallel
     # RSA keygen/export; build shared and install the static archives.
-    PATH="$WORK/wrap:$LLVM:$PATH" perl Configure linux-aarch64 \
+    PATH="$WORK/wrap:$LLVM:$PATH" perl Configure "$OPENSSL_TARGET" \
         shared no-tests -fPIC \
-        --prefix="$OUT_DIR" --cross-compile-prefix="$TRIP-"
+        --prefix="$OUT_DIR" --libdir=lib --cross-compile-prefix="$TRIP-"
     echo "== building with $JOBS jobs"
     PATH="$WORK/wrap:$LLVM:$PATH" make -j"$JOBS"
     PATH="$WORK/wrap:$LLVM:$PATH" make install_sw
@@ -117,6 +135,7 @@ echo "== configuring OpenSSL $VERSION for $TRIP"
 
 {
     echo "OpenSSL $VERSION"
+    echo "arch: $ARCH"
     echo "target: $TRIP"
     echo "ndk: $NDK"
     echo "built: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
