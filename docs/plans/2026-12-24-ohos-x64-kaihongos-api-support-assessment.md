@@ -6,9 +6,12 @@ Stage 0/1 progress on `feasibility/openharmony-x64-20261224` and `ohos-workload`
 `feature/openharmony-12` (`ba6e9fa`): x64 runtime packs built in CI run `51731667021`, x64
 native host and x64 workload packs added to the 12.0.100 feasibility layout, and a real
 `net12.0-openharmony23.0` x64 HAP packaged/signed and `hap-sign-tool verify-app` verified
-locally (2026-12-25). KaihongOS 6.1 x86 VM/physical install/launch is still unvalidated (no
-KVM x86 host or hardware), so no device-support claim is made. See
-`2026-12-24-ohos-x64-stage1-local-progress.md` (feasibility branch) for the detailed log.
+locally (2026-12-25). On 2026-12-26 the signed HAP was installed/launched on the official
+KaihongOS 6.1.2.00 x86 image in a QEMU TCG VM and the managed probe passed
+(`X64_HAP_RESULT ok ... cultures=860`), with test-image-only timing accommodations; physical
+x86_64/KVM validation and release gates remain pending. See
+`2026-12-24-ohos-x64-stage1-local-progress.md` and
+`2026-12-26-ohos-x64-qemu-tcg-kaihongos-stage2.md` for details.
 **Related:** `2026-12-23-ohos-x64-and-upstream-ci-proposal.md` (L8),
 `2026-12-22-ohos-longterm-platform-schedule.md` (L8), `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`
 (L9), `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md`.
@@ -47,8 +50,8 @@ and workload packaging are proven.
   runtime/MAUI layer.
 - KaihongOS 6.1 x86 has a public resource page (`developer.kaihong.com/X86`, free download;
   public SDK/system image packages) and an official developer platform advertising system image,
-  secondary-development packages and Public SDK. No Kaihong SDK/image was downloaded or executed
-  in this assessment; that is stage-0 validation.
+  secondary-development packages and Public SDK. Sections 2.4–2.6 record the official image
+  download/inspection and QEMU TCG VM validation.
 
 ### 2.2 OpenHarmony 6.1 / x86_64 platform contract
 
@@ -80,10 +83,12 @@ and workload packaging are proven.
   `TZPROBE ... tzdst=True`) and trust app/both cases (`X64_MANAGED_PROBE PASS`). This is
   container userland validation with a feasibility-only synthetic `Microsoft.OpenHarmony.Runtime`
   managed pack + locally built ICU 74.2 shared libraries, not device validation or a release claim.
-- Missing pieces: no real `Microsoft.OpenHarmony.Runtime.*.openharmony-x64` / x64 SDK/workload
-  pack yet; no x64 workload/HAP packaging path; no MAUI/x64 graphics/ArkUI/HAP validation; no
-  KaihongOS 6.1 x86 VM/physical test from our lab; no KaihongSDK/API-version-specific review
-  beyond the standard OpenHarmony 6.1 API 23 contract.
+- Missing pieces (as of 2.3, before the 2.5/2.6 work): no real
+  `Microsoft.OpenHarmony.Runtime.*.openharmony-x64` / x64 SDK/workload pack yet; no x64
+  workload/HAP packaging path; no MAUI/x64 graphics/ArkUI/HAP validation; no KaihongOS 6.1 x86
+  VM/physical test from our lab; no KaihongSDK/API-version-specific review beyond the standard
+  OpenHarmony 6.1 API 23 contract. The x64 workload/HAP and QEMU TCG VM portions were later
+  addressed in 2.5/2.6; physical/KVM and MAUI/x64 graphics validation remain open.
 
 ### 2.4 2026-12-25 official image inspection (Stage 0 partial)
 
@@ -149,10 +154,11 @@ and workload packaging are proven.
   Remaining after this step was the x64 native host/runtime workload packs and KaihongOS
   VM/physical Stage 2 install/run; the host/workload/HAP packaging part was completed next
   (see 2.5).
-- Local test host is arm64 with TCG only (no KVM), so QEMU installation/boot of this x86_64
-  image was not attempted; a KVM-capable x86_64 VM/physical target is still required for
-  Stage 2. The official QEMU helper and guide are included in the package; UEFI firmware can
-  use QEMU's `edk2-x86_64-code.fd`.
+- Local test host is arm64 with TCG only (no KVM). QEMU TCG boot/install/launch of this x86_64
+  image was later completed on 2026-12-26 (2.6); a KVM-capable x86_64 VM/physical target is
+  still required for unmodified stock-image and release-grade Stage 2 validation. The official
+  QEMU helper and guide are included in the package; UEFI firmware can use QEMU's
+  `edk2-x86_64-code.fd`.
 
 ### 2.5 2026-12-25 x64 host, workload packs and HAP packaging/signing (Stage 1 packaging)
 
@@ -184,7 +190,11 @@ and workload packaging are proven.
   git-ignored x64 inputs (x64 host `.so` + x64 BCL nupkg) are now also available in a pinned
   feasibility-only prerelease asset `ohos-x64-workload-assets-1.tar.gz` (18,248,743 B, sha256
   `317f33c464a629a3986a4ac332a496794277b228ba0ebcdee425058da3a6c503`) on
-  `runtime-ohos@ci-x64-workload-assets` (no release/support claim).
+  `runtime-ohos@ci-x64-workload-assets` (no release/support claim);
+  `ohos-workload/scripts/fetch-x64-workload-assets.sh` downloads/verifies it, stages the host
+  and prints the `OPENHARMONY_X64_RUNTIME_NUPKG` path. The same prerelease pins the x64
+  minimal SDK `x64-minimal-sdk.tar.gz` (190,066 B, sha256
+  `8f3898228b61b2982b1d28e360a19f0647283379512f5a4001aa98df4e38b171`).
 - The staged HAP payload was executed under `qemu-user` (`qemu-x86_64`) against the extracted
   official KaihongOS 6.1.2.00 x86 system image's musl loader
   (`/system/lib/ld-musl-x86_64.so.1`) with the HAP's `libs/x86_64/` + `icudt74l.dat`: it printed
@@ -200,11 +210,31 @@ and workload packaging are proven.
   bundled x64 ICU 74.2 libs + `icudt74l.dat` in rawfile/icu, `runtime-mode.txt=jit`,
   `module.json` minAPIVersion `60000020` (unchanged API 20 floor) / targetAPIVersion
   `60101024` (API 23); `hap-sign-tool verify-app` **success** (debug profile/test keystore).
-- Still not done: install/launch the HAP on a booted KaihongOS 6.1 x86 VM or physical target
-  (blocked on KVM x86 host/hardware); publish/pin the x64 host and BCL feasibility assets for
-  clean-checkout bundle CI (currently explicit local/env inputs); MAUI/x64 graphics/ArkUI
-  validation; any x64 release/feed/GA decision. Arm64 API 20/23/26 remains the primary
-  release gate; 11.0.2 stays frozen.
+- VM install/launch was then completed under QEMU TCG on 2026-12-26 (2.6). Still not done:
+  unmodified stock-image/KVM VM or physical x86_64 validation; x64 NativeAOT/ASP.NET Core/TLS/
+  TZDIR/diagnostics live validation; MAUI/x64 graphics/ArkUI validation; any x64
+  release/feed/GA decision. Arm64 API 20/23/26 remains the primary release gate; 11.0.2 stays
+  frozen.
+
+### 2.6 2026-12-26 QEMU TCG KaihongOS 6.1 x86 VM install/launch (emulated Stage 2)
+
+- Booted the official KaihongOS 6.1.2.00 x86 system/vendor/sys_prod/chip_prod images under
+  QEMU 11.1.4 **TCG** (`-machine q35 -m 4G -smp 8 -cpu max`) with a 4 GiB resized data image;
+  no KVM and no physical x86_64 machine. The disposable test images used harness-only
+  accommodations (root vendor test service copying hdcd permissions; abilityms timeout ratio
+  9; one-byte `libappkit_native.z.so` `Watchdog::ReportEvent` ret patch to suppress
+  TCG-induced `THREAD_BLOCK_3S/6S` during first-run ICU copy). The official images are not
+  modified; see `2026-12-26-ohos-x64-qemu-tcg-kaihongos-stage2.md`.
+- The release-profile-signed x64 HAP (99,304,201 B, sha256 `b4a3fe23...40e0c`) was installed
+  (`bm install`/`bm dump`, `uid 20020058`) and launched via `aa start` on the VM. Guest syslog
+  shows `ICU data ready` (`icudt74l.dat` 31,981,568 B copied from rawfile),
+  `payload-in-libs: running from .../entry/libs/x86_64`, `managed app x64hap-vm2.dll started`,
+  JIT runtime mode, `globalization: invariant=0 icu=1 data=app`, `trust: mode=both`, ArkUI
+  window surface frame drawn and `run_app exited: 0`. The probe wrote
+  `X64_HAP_RESULT ok culture=zh-Hans-CN cultures=860 framework=.NET 12.0.0-dev os=Linux 6.6.101 ...`
+  under the app private temp dir. This closes the emulated VM install/launch portion of
+  Stage 2; physical/KVM stock-image validation and the rest of Stage 2 (NativeAOT, ASP.NET
+  Core, TLS/trust, TZDIR, diagnostics) remain open, with no release claim.
 
 ## 3. What "start support" should mean (staged plan)
 

@@ -3,9 +3,10 @@
 **Branch:** `feasibility/openharmony-x64-20261224` (based on `feature/openharmony` `3831f51025c`)  
 **Status:** x64 runtime packs + minimal SDK built and DockerHarmony amd64 container userland
 probe green (run `51731667021`); x64 native host, x64 workload packs and a real API 23 x64 HAP
-packaged/signed/verified locally (2026-12-25, `ohos-workload` `ba6e9fa`); **KaihongOS 6.1 x86
-VM/physical install/launch validation still pending (no KVM x86 host/hardware)**; no
-release/support claim changes.  
+packaged/signed/verified locally (2026-12-25, `ohos-workload` `ba6e9fa`); signed HAP
+installed/launched on the official KaihongOS 6.1.2.00 x86 image in a QEMU TCG VM (2026-12-26,
+test-image-only timing accommodations; managed probe passed); **physical/KVM x86_64 and
+release-grade stock-image validation still pending**; no release/support claim changes.
 **Related:** `2026-12-24-ohos-x64-kaihongos-api-support-assessment.md`,
 `2026-12-23-ohos-x64-and-upstream-ci-proposal.md`,
 `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`.
@@ -289,7 +290,12 @@ host and verified as ELF x86-64.
   `runtime-ohos` prerelease `ci-x64-workload-assets`, containing the x64 host
   (`hosts/x86_64/libopenharmonyhost.so`) and x64 BCL nupkg
   (`Microsoft.NETCore.App.Runtime.openharmony-x64.12.0.0-dev.nupkg`) for durable
-  clean-checkout materialization (not a release).
+  clean-checkout materialization (not a release). `ohos-workload` commit `42c62c3` adds
+  `scripts/fetch-x64-workload-assets.sh` (downloads/verifies the tarball + both payload
+  hashes, stages the host into Sdk pack `1.0.9`, prints the nupkg path); `selftest-12-workload`
+  now 46/46. The same prerelease pins `x64-minimal-sdk.tar.gz` (190,066 B, sha256
+  `8f3898228b61b2982b1d28e360a19f0647283379512f5a4001aa98df4e38b171`) for x64 managed probe
+  reproducibility.
 - Built/signed a real x64 HAP from a plain console project with
   `net12.0-openharmony23.0`, `-r openharmony-x64`, `-p:OpenHarmonyAbi=x86_64`,
   `-p:OpenHarmonyHapPackage=true`, `-p:OpenHarmonyHapSigning=true`,
@@ -315,7 +321,42 @@ host and verified as ELF x86-64.
     (`/system/lib64/platformsdk/libhmicuuc.z.so` + `libhmicui18n.z.so`) aborted with
     `Cannot get symbol ucol_closeElements_74 from libicui18n`, reconfirming the bundled ICU
     74.2 requirement.
-  The HAP was not installed/launched: no KaihongOS 6.1 x86 VM/physical target is attached and
-  the local arm64 host has no KVM. Clean-checkout bundle CI still needs the x64 host/BCL inputs
-  wired explicitly (pinned asset available at `runtime-ohos@ci-x64-workload-assets`); arm64 API
-  20/23/26 remains the primary release gate and 11.0.2 stays frozen. No release claim.
+  The emulated VM install/launch part was subsequently completed under QEMU TCG on
+  2026-12-26 (see next section); physical/KVM stock-image validation is still pending.
+  Clean-checkout bundle CI still needs the x64 host/BCL inputs wired explicitly (pinned asset
+  available at `runtime-ohos@ci-x64-workload-assets`); arm64 API 20/23/26 remains the primary
+  release gate and 11.0.2 stays frozen. No release claim.
+
+## 2026-12-26 KaihongOS 6.1 x86 QEMU TCG Stage 2 VM run (emulated)
+
+- Booted the official KaihongOS 6.1.2.00 x86 system/vendor/sys_prod/chip_prod images under
+  QEMU 11.1.4 TCG (no KVM) with `-machine q35 -m 4G -smp 8 -cpu max`, a custom GPT virtio disk
+  and a 4 GiB resized data partition. Host-screen sleep was suppressed with
+  `hdc shell power-shell wakeup` / `power-shell timeout -o 7200000` (otherwise the background
+  QEMU is frozen when the host screen turns off).
+- Disposable test-image accommodations (not product changes; official ISO images untouched):
+  root vendor init service `/vendor/etc/init/x64test.sh` (copies hdcd permission list) driven
+  by `/etc/init/zz-x64test.cfg`; `appfwk.para`
+  `persist.sys.abilityms.timeout_unit_time_ratio = 9`; one-byte `libappkit_native.z.so`
+  `Watchdog::ReportEvent` -> `ret` patch to suppress TCG-induced `THREAD_BLOCK_3S/6S` kills
+  during the slow first-run 32 MB ICU rawfile copy. Full method/gotchas are in
+  `2026-12-26-ohos-x64-qemu-tcg-kaihongos-stage2.md`.
+- Fresh-data boot13 installed the release-signed HAP via `bm install` (BMS completed install
+  06:23:49 guest time; a 60 s CLI timeout caused an overlapping retry and `aa start` hit BMS
+  disposed rule `10106105 target application is under control` while the update was in
+  progress; use >=300 s install timeout and wait for completion).
+- Boot14 (reused installed data image) confirmed the bundle with `bm dump`
+  (`installed=1 attempts=1`), launched `EntryAbility` with `aa start` (success, app PID 3396,
+  uid 20020058), and found the probe result at guest 06:41:26:
+  - `/data/app/el2/100/base/mauidemo.dotnet.springmin.com/haps/entry/temp/x64hap-result.txt`:
+    `X64_HAP_RESULT ok culture=zh-Hans-CN cultures=860 framework=.NET 12.0.0-dev os=Linux 6.6.101 #1 SMP PREEMPT_DYNAMIC Thu Dec 17 12:03:06 UTC 2026`
+  - Guest syslog: `OHOS_DOTNET: ICU data ready ... (1 file(s) updated)` (copied
+    `icudt74l.dat` 31,981,568 B), `payload-in-libs: running from .../entry/libs/x86_64`,
+    `managed app x64hap-vm2.dll started (UI shell)`, `globalization: invariant=0 icu=1 data=app
+    icu_data=.../files/icu/`, `trust: mode=both ... app=0 system=1`, `runtime-mode=jit`,
+    `OHOS_DOTNET probe: 1=OK 2=OK 3=OK 4=OK`, ArkUI surface frame drawn `857x499`,
+    `run_app exited: 0`; no `THREAD_BLOCK_*`/`LIFECYCLE_TIMEOUT` kill for the app in that run.
+- Remaining limits: QEMU TCG emulation with harness timing patches; physical/KVM stock-image
+  validation, x64 NativeAOT/ASP.NET Core/TLS/trust handshake/TZDIR/diagnostics, MAUI/x64
+  graphics/ArkUI, and long-running behavior are still pending. No x64 release/feed/GA claim;
+  arm64 API 20/23/26 remains the primary release gate and 11.0.2 stays frozen.
