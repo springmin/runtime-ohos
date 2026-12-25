@@ -39,7 +39,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
-      - name: Show environment and check x64 NDK sysroot
+      - name: Show environment
         run: |
           set -euxo pipefail
           uname -a
@@ -47,12 +47,31 @@ jobs:
           df -h /
           command -v cmake clang ninja dotnet || true
           echo "OHOS_NDK_HOME=${OHOS_NDK_HOME:-unset}"
-          NDK="${OHOS_NDK_HOME:-/opt/ohos-sdk/linux}"
+
+      - name: Install OpenHarmony 6.1 Public SDK for x64 build
+        run: |
+          set -euxo pipefail
+          base=/opt/ohos-x64-sdk
+          if [ ! -f "$base/linux/native/build/cmake/ohos.toolchain.cmake" ]; then
+            url=https://repo.huaweicloud.com/openharmony/os/6.1-Release/ohos-sdk-windows_linux-public.tar.gz
+            curl -fL --retry 5 --connect-timeout 30 --max-time 1800 -o /tmp/ohos-sdk.tar.gz "$url"
+            curl -fsSL --retry 3 -o /tmp/ohos-sdk.sha256 "$url.sha256"
+            expected="$(awk '{print $1}' /tmp/ohos-sdk.sha256)"
+            echo "$expected  /tmp/ohos-sdk.tar.gz" | sha256sum -c -
+            mkdir -p "$base"
+            tar -xzf /tmp/ohos-sdk.tar.gz -C "$base"
+            rm -rf "$base/windows" /tmp/ohos-sdk.tar.gz /tmp/ohos-sdk.sha256
+            (cd "$base/linux" && unzip -q native-linux-x64-*.zip && rm -f native-linux-x64-*.zip)
+          fi
+          NDK="$base/linux"
           test -f "$NDK/native/build/cmake/ohos.toolchain.cmake"
           test -d "$NDK/native/sysroot/usr/lib/x86_64-linux-ohos"
           test -x "$NDK/native/llvm/bin/x86_64-unknown-linux-ohos-clang"
           test -x "$NDK/native/llvm/bin/x86_64-unknown-linux-ohos-clang++"
-          ls "$NDK/native/llvm/bin" | grep 'x86_64-unknown-linux-ohos' | head -5
+          find "$NDK/native/llvm/lib" -maxdepth 2 -name 'libunwind.a' | sort
+          echo "OHOS_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+          echo "OHOS_SDK_ROOT=$NDK" >> "$GITHUB_ENV"
+          cat "$NDK/native/oh-uni-package.json" || true
 
       - name: Build x64 OpenSSL 3.5.10 LTS static PIC
         run: |
