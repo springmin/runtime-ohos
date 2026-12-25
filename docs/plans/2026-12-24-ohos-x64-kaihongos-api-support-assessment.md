@@ -83,6 +83,56 @@ and workload packaging are proven.
   KaihongOS 6.1 x86 VM/physical test from our lab; no KaihongSDK/API-version-specific review
   beyond the standard OpenHarmony 6.1 API 23 contract.
 
+### 2.4 2026-12-25 official image inspection (Stage 0 partial)
+
+- Downloaded and verified the official resource named by
+  `https://developer.kaihong.com/freedownload?resourceId=2121197641378353154`:
+  `KaihongOS桌面版（x86）6.1社区版安装镜像包.zip（V6.1.2.00）` (4,410,122,543 bytes;
+  ISO `kaihong-installer-V6.1.2.00.iso`, 4,416,864,256 bytes, SHA256
+  `cffc8420e6a0357ccb252349dd99e5f7f9af7479405500f691b37da3734507d2`, CRC32 `4be49973`).
+  The CDN access URL is obtainable through the public
+  `/community-api/community/file/cdn/access-url?fileKey=MALL/resourceDownload/...` endpoint
+  (short-lived signed URL), even though the UI asks for login.
+- Extracted `/PAYLOAD/SYSTEM.SQUASHFS` -> `system.img` (ext4, built 2026-12-17) from the ISO.
+  System parameters in `/system/etc/param/ohos_const/`:
+  - `const.ohos.apiversion=23` (`apiminorversion=0`, `apipatchversion=0`)
+  - `const.ohos.fullname=OpenHarmony-6.1.0.35`, `const.ohos.releasetype=Release`
+  - `const.product.model=x86_64_system`, `const.build.product=x86_64_system`,
+    `const.product.manufacturer=Kaihong`, `const.product.brand=Kaihong`
+  - `const.product.software.version=KaihongOS 6.1.2.00`, `const.ohos.version=KaihongOS 6.1.2.00`
+  - `const.product.devicetype=pc` (model/build fields say `x86_64_system`; the independent
+    6.1.1.11 observation of `x86_64_system` as device type should be rechecked on a booted VM)
+  - `const.ohos.version.security_patch=2026/02/01`
+- The ISO `SYSTEM.SQUASHFS` payload has only `system.img`; `/vendor`, `/sys_prod` and
+  `/chip_prod` are empty mount directories in that image. The live installer rootfs
+  (`FILESYSTEM.SQUASHFS`) is a Debian-based Calamares LiveCD. Vendor/sys_prod content,
+  permission/signing policy (including the previously observed `READ_PASTEBOARD` rejection)
+  and HAP install behavior still require a real boot/install.
+- Real x86_64 system ICU assets were found under `/system/lib64/platformsdk/` (not
+  `/system/lib64/`): `libhmicuuc.z.so` (sha256 `e16c75ac...bc4fba`) and
+  `libhmicui18n.z.so` (sha256 `bf931a31...a58957`), ICU 74.2, NEEDED `libc++.so`/`libc.so`;
+  `/system/usr/icu/icudt74l.dat` sha256 equals OpenHarmony 6.1 `icudt74l.dat`
+  (`479aa495...ddb759`). The system also ships `/system/lib64/libc++_shared.so`
+  (`f24ff4ea...dab1`) and `/system/lib64/chipset-sdk-sp/libc++.so` (`16270908...e2dd`).
+- **Vendor ICU compatibility gap found:** the KaihongOS `libhmicui18n.z.so` has 1,227
+  `nm -D` symbol entries versus 1,245 on the OpenHarmony 6.1 arm64 workload asset and is missing 17 APIs
+  required by the .NET globalization PAL: `ucol_openElements_74`, `ucol_closeElements_74`,
+  `ucol_next_74`, `ucol_previous_74`, `ucol_getOffset_74`, `ucol_getVersion_74`,
+  `udatpg_open_74`, `udatpg_getBestPattern_74`, `udatpg_close_74`, and all eight
+  `usearch_*_74` search APIs. A one-shot x64 runtime probe using these real system libraries
+  (run `51767747261`) aborted in `GlobalizationNative_LoadICU`:
+  `Cannot get symbol ucol_closeElements_74 from libicui18n`.
+  The same x64 runtime already passes with OpenHarmony-style ICU 74.2 shared libs built
+  from upstream ICU (`scripts/build-ohos-icu-shared.sh`, run `51731667021`). This is a vendor
+  deviation to resolve before Stage 2: either bundle the OpenHarmony-style ICU 74.2 shared
+  libs in the x64 workload/HAP path, align KaihongOS ICU exports with stock OpenHarmony 6.1,
+  or add a carefully scoped runtime fallback for the missing APIs; no fork runtime workaround
+  is implemented yet pending that decision.
+- Local test host is arm64 with TCG only (no KVM), so QEMU installation/boot of this x86_64
+  image was not attempted; a KVM-capable x86_64 VM/physical target is still required for
+  Stage 2. The official QEMU helper and guide are included in the package; UEFI firmware can
+  use QEMU's `edk2-x86_64-code.fd`.
+
 ## 3. What "start support" should mean (staged plan)
 
 | Stage | Scope | Exit criteria | Owner |
