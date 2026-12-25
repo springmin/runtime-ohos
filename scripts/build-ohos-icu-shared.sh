@@ -123,17 +123,29 @@ OH="$OUT_DIR/openharmony"
 rm -rf "$OH"; mkdir -p "$OH"
 cp -f "$UC" "$OH/libhmicuuc.z.so"
 cp -f "$I18N" "$OH/libhmicui18n.z.so"
-if DATA="$(ls "$LIBDIR"/libicudata.so.${VERSION}* 2>/dev/null | head -1 || true)" && [ -n "$DATA" ]; then
-    cp -fL "$DATA" "$OH/libicudata.so.${MAJOR}"
+DATA=""
+for candidate in "$LIBDIR"/libicudata.so.${VERSION}* "$WORK/target/stubdata"/libicudata.so.${VERSION}*; do
+    if [ -f "$candidate" ]; then DATA="$candidate"; break; fi
+done
+if [ -z "$DATA" ]; then
+    DATA="$(find "$WORK/target" -maxdepth 3 -name "libicudata.so.${VERSION}*" -type f | head -1 || true)"
 fi
-CXX_SHARED="$NDK/native/llvm/lib/$TRIP/libc++_shared.so"
-if [ ! -f "$CXX_SHARED" ]; then
-    CXX_SHARED="$NDK/native/llvm/lib/$TRIP/c++/libc++_shared.so"
+[ -n "$DATA" ] || { echo "error: libicudata.so.${VERSION} stub not found under $WORK/target" >&2; exit 1; }
+cp -fL "$DATA" "$OH/libicudata.so.${MAJOR}"
+TRIPLE_DIR="${TRIP/-unknown-linux-ohos/-linux-ohos}"
+CXX_SHARED=""
+for candidate in \
+    "$NDK/native/llvm/lib/$TRIPLE_DIR/libc++_shared.so" \
+    "$NDK/native/llvm/lib/$TRIPLE_DIR/c++/libc++_shared.so"; do
+    if [ -f "$candidate" ]; then CXX_SHARED="$candidate"; break; fi
+done
+if [ -z "$CXX_SHARED" ]; then
+    CXX_SHARED="$(find "$NDK/native/llvm/lib" -maxdepth 3 -name libc++_shared.so | head -1 || true)"
 fi
-if [ -f "$CXX_SHARED" ]; then
+if [ -n "$CXX_SHARED" ] && [ -f "$CXX_SHARED" ]; then
     cp -fL "$CXX_SHARED" "$OH/libc++_shared.so"
 else
-    echo "WARN: libc++_shared.so not found under $NDK/native/llvm/lib/$TRIP" >&2
+    echo "WARN: libc++_shared.so not found under $NDK/native/llvm/lib" >&2
 fi
 
 if command -v patchelf >/dev/null 2>&1; then
