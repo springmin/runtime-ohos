@@ -123,11 +123,29 @@ and workload packaging are proven.
   (run `51767747261`) aborted in `GlobalizationNative_LoadICU`:
   `Cannot get symbol ucol_closeElements_74 from libicui18n`.
   The same x64 runtime already passes with OpenHarmony-style ICU 74.2 shared libs built
-  from upstream ICU (`scripts/build-ohos-icu-shared.sh`, run `51731667021`). This is a vendor
-  deviation to resolve before Stage 2: either bundle the OpenHarmony-style ICU 74.2 shared
-  libs in the x64 workload/HAP path, align KaihongOS ICU exports with stock OpenHarmony 6.1,
-  or add a carefully scoped runtime fallback for the missing APIs; no fork runtime workaround
-  is implemented yet pending that decision.
+  from upstream ICU (`scripts/build-ohos-icu-shared.sh`, run `51731667021`). **Resolution
+  chosen and implemented (2026-12-25, option 1):** `ohos-workload` commit `c088fc5`
+  (`feature/openharmony-12`, branch `feat/x64-icu-bundle`) bundles the complete
+  OpenHarmony-style ICU 74.2 libraries in x64 HAPs instead of relying on the KaihongOS
+  system pair:
+  - `OpenHarmony.Icu.targets` (SDK packs 1.0.3/1.0.6/1.0.7/1.0.8/1.0.9) selects
+    `icu/<release>/x86_64/` for `OpenHarmonyAbi=x86_64`, rejects x86_64 API < 23, and
+    verifies the manifest ELF machine (`62` x86_64 / `183` arm64-v8a) before staging.
+  - `scripts/sync-icu-assets.sh` supports `ICU_X64_ASSET_ROOT` /
+    `ICU_REQUIRE_X64=1`, materializes `libhmicuuc.z.so`, `libhmicui18n.z.so`,
+    `libicudata.so.74` and `icudt74l.dat` into `icu/OpenHarmony-v6.1-Release/x86_64/`,
+    and tracks manifests for SDK packs 1.0.3 and 1.0.9 (hashes
+    `ec116131...dd239`, `59dcc183...15bed4`, `61669d40...86712`, data `479aa495...db759`).
+  - Published pinned x64 asset tarball `ohos-icu-assets-x64-1.tar.gz` (15,409,687 B,
+    sha256 `f5dd2cbe5785511f94c431b88be0526905f8035c07691452128d56fbeab2de5b`) on
+    `runtime-ohos` prerelease `ci-x64-icu74-shared`, and wired both arm64/x64 ICU tarballs
+    into `.github/workflows/ohos-workload-bundle.yml`.
+  - Local selftests: `selftest-icu-assets.sh` 12/12 on both bands,
+    `selftest-p1-contracts.sh` 132/132 including x86_64 staging/API/ABI checks, and
+    `pack-local-workload.sh` SDK 1.0.9 nupkg contains all x86_64 ICU assets; CI
+    `ohos-workload-selftest` run `51772204349` **success**.
+  Remaining for actual device/HAP: x64 native host/runtime workload packs (the x64 HAP
+  packaging host input is not built yet) and KaihongOS VM/physical Stage 2 install/run.
 - Local test host is arm64 with TCG only (no KVM), so QEMU installation/boot of this x86_64
   image was not attempted; a KVM-capable x86_64 VM/physical target is still required for
   Stage 2. The official QEMU helper and guide are included in the package; UEFI firmware can
