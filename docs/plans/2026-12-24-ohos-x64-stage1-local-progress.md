@@ -181,3 +181,37 @@ host and verified as ELF x86-64.
   Stage 1/2 work: real `Microsoft.OpenHarmony.Runtime.*.openharmony-x64` / x64 SDK pack,
   KaihongOS 6.1 x86 API 23 VM/physical validation (Stage 0/2), and keeping arm64 API 20/23/26
   as the primary release gate.
+
+
+## 2026-12-25 KaihongOS 6.1 x86 image inspection (Stage 0 partial)
+
+- Downloaded and verified the official KaihongOS 6.1 community image via
+  `developer.kaihong.com/freedownload?resourceId=2121197641378353154`:
+  `KaihongOS桌面版（x86）6.1社区版安装镜像包.zip（V6.1.2.00）` (4,410,122,543 bytes).
+  Extracted `kaihong-installer-V6.1.2.00.iso` (4,416,864,256 bytes) SHA256
+  `cffc8420e6a0357ccb252349dd99e5f7f9af7479405500f691b37da3734507d2` (matches version log;
+  CRC32 `4be49973`).
+- ISO contains `PAYLOAD/SYSTEM.SQUASHFS` -> `system.img` (ext4) and a Debian/Calamares
+  LiveCD `LIVE/FILESYSTEM.SQUASHFS`. System image parameters:
+  - `const.ohos.apiversion=23`, `const.ohos.fullname=OpenHarmony-6.1.0.35`,
+    `const.ohos.releasetype=Release`, security patch `2026/02/01`
+  - `const.product.model=x86_64_system`, `const.build.product=x86_64_system`,
+    `const.product.manufacturer=Kaihong`, `const.product.brand=Kaihong`,
+    `const.product.software.version=KaihongOS 6.1.2.00`
+  - `const.product.devicetype=pc` (model/build says `x86_64_system`, to recheck on boot)
+- Real x86_64 ICU 74.2 system libraries:
+  - `/system/lib64/platformsdk/libhmicuuc.z.so` sha256 `e16c75ac...bc4fba`
+  - `/system/lib64/platformsdk/libhmicui18n.z.so` sha256 `bf931a31...a58957`
+  - `/system/usr/icu/icudt74l.dat` sha256 matches OpenHarmony 6.1 (`479aa495...ddb759`)
+  - `NEEDED libc++.so` (`/system/lib64/chipset-sdk-sp/libc++.so`) / `libc.so`
+- **ICU vendor gap:** KaihongOS `libhmicui18n.z.so` has 1,227 `nm -D` entries vs 1,245 on
+  OpenHarmony 6.1 arm64 and lacks 17 APIs required by the .NET PAL (`ucol_open/closeElements`,
+  `ucol_next/previous/getOffset/getVersion`, `udatpg_*`, all eight `usearch_*`). A one-shot x64
+  runtime probe with these real system libs (run `51767747261`, temporary branch/workflow since
+  removed) aborted at `GlobalizationNative_LoadICU`: `Cannot get symbol ucol_closeElements_74
+  from libicui18n`. The same runtime passes with locally built upstream ICU 74.2 shared libs
+  (run `51731667021`), so resolving this needs a decision: bundle OpenHarmony-style ICU 74.2
+  libs in x64 workload/HAP, align KaihongOS ICU exports, or add a scoped runtime fallback.
+- `/vendor`, `/sys_prod`, `/chip_prod` are empty mountpoints in `system.img`; vendor/signing/
+  permission and HAP validation still require a booted VM/physical target. Host is arm64/no
+  KVM, so QEMU installation was not attempted.
