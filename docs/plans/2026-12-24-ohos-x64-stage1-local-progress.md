@@ -57,3 +57,25 @@ host and verified as ELF x86-64.
   `x86_64_system`; record vendor permission/signing matrix.
 - Keep changes on the feasibility branch until Stage 1 evidence is complete; no frozen branch or
   upstream change was touched.
+
+
+## CI feasibility workflow (2026-12-25)
+
+- Added `.github/workflows/ohos-x64-feasibility.yml` (also mirrored to
+  `feature/openharmony` so it can be dispatched from the fork's default branch); it runs on the
+  GitHub-hosted x64 prereqs container and:
+  1. downloads OpenHarmony **6.1-Release Public SDK** (API 23) for the x64 toolchain/sysroot;
+  2. builds x64 OpenSSL 3.5.10 LTS static PIC and x64 ICU 75.1 static assets;
+  3. stages assets into the sysroot and runs
+     `./build.sh clr+libs+packs -c Release -arch x64 -cross -os openharmony -bootstrap`
+     with `DotNetBuildAllRuntimePacks=true` and `BuildHostTools=true`;
+  4. uploads x64 shipping packs and logs as workflow artifacts.
+- First run `51702468213` failed building OpenSSL on the image's SDK 6.0 x64 sysroot
+  (`unable to find library -l:libunwind.a`); switching to the OpenHarmony 6.1 SDK fixed that.
+- ICU script fix `f82894b20d6`: x64 target configure uses `x86_64-linux-musl` as host tuple so
+  same-arch Ubuntu x64 hosts still detect cross-compiling instead of trying to execute OHOS
+  binaries.
+- Run `51703347051` (feasibility branch `f82894b20d6`): SDK install, x64 OpenSSL 3.5.10 PIC,
+  x64 ICU 75.1 static and sysroot staging **passed**; the runtime build/packs step is in
+  progress at the time this note was written. Check the run result before treating any x64
+  runtime pack/CLI as available.
