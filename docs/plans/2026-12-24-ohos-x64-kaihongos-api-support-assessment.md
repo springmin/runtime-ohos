@@ -180,7 +180,19 @@ and workload packaging are proven.
   `c19853b3...656cc`) was installed into a fresh minimal 12.0 SDK copy (workload
   `1.0.22/12.0.100`): installed Sdk `1.0.9` with `hosts/x86_64/libopenharmonyhost.so` + x64
   ICU 74.2 assets and all three x64 runtime packs. This is a **local feasibility artifact**,
-  not the published r8 bundle (`0aa27cf2...7dd7221`) and not published to any release.
+  not the published r8 bundle (`0aa27cf2...7dd7221`) and not published to any release. The two
+  git-ignored x64 inputs (x64 host `.so` + x64 BCL nupkg) are now also available in a pinned
+  feasibility-only prerelease asset `ohos-x64-workload-assets-1.tar.gz` (18,248,743 B, sha256
+  `317f33c464a629a3986a4ac332a496794277b228ba0ebcdee425058da3a6c503`) on
+  `runtime-ohos@ci-x64-workload-assets` (no release/support claim).
+- The staged HAP payload was executed under `qemu-user` (`qemu-x86_64`) against the extracted
+  official KaihongOS 6.1.2.00 x86 system image's musl loader
+  (`/system/lib/ld-musl-x86_64.so.1`) with the HAP's `libs/x86_64/` + `icudt74l.dat`: it printed
+  `x64-hap-ok culture=en-US cultures=860` with either the HAP-bundled `libc++_shared.so` or
+  KaihongOS's own `libc++_shared.so`. Negative control with KaihongOS's system ICU
+  (`libhmicuuc.z.so`/`libhmicui18n.z.so`) aborted with
+  `Cannot get symbol ucol_closeElements_74 from libicui18n`, confirming the option-1 bundled ICU
+  requirement. This is payload/userland evidence only, not an installed Ability/ArkUI test.
 - Published a real x64 test HAP with `net12.0-openharmony23.0`, `-r openharmony-x64`,
   `-p:OpenHarmonyAbi=x86_64`, `OpenHarmonyHapPackage=true`, `OpenHarmonyHapSigning=true`:
   signed HAP 99,306,320 B sha256 `d1aa0df0...32837f`, 221 entries, 208 files in
