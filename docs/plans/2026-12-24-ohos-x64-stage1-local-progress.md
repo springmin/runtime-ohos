@@ -81,5 +81,9 @@ host and verified as ELF x86-64.
   $(TargetOS)` TFM became `net12.0-openharmony1.0` while `sfx-src.proj` uses the OpenHarmony
   linux-group TFM. Fix `9ca1fce6bc9` adds the `LibrariesOpenHarmonySfxTfm` override to
   `ApiCompat.proj`, `oob-src.proj`, `oob.proj`, `oob-trim.proj` and the DotNetApiDocs transport
-  project; follow-up run `51707462223` was dispatched. Check its result before treating any x64
-  runtime pack/CLI as available.
+  project.
+- Follow-up run `51707462223` (head `9ca1fce6bc9`): all asset stages passed, then CoreCLR native
+  compilation failed in `createdump` because `PAGE_SIZE` is not defined by the OpenHarmony x64
+  musl headers and `memoryregion.h` only had the runtime-page-size fallback for non-x86 arches.
+  Fix adds `defined(__x86_64__)` to the `CREATEDUMP_NEEDS_RUNTIME_PAGE_SIZE` fallback; next run
+  should be checked before treating any x64 runtime pack/CLI as available.
