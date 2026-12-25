@@ -76,6 +76,10 @@ host and verified as ELF x86-64.
   same-arch Ubuntu x64 hosts still detect cross-compiling instead of trying to execute OHOS
   binaries.
 - Run `51703347051` (feasibility branch `f82894b20d6`): SDK install, x64 OpenSSL 3.5.10 PIC,
-  x64 ICU 75.1 static and sysroot staging **passed**; the runtime build/packs step is in
-  progress at the time this note was written. Check the run result before treating any x64
+  x64 ICU 75.1 static and sysroot staging **passed**; the runtime build reached restore/native
+  compilation and then failed at `ApiCompat.proj` restore because its `$(NetCoreAppCurrent)-
+  $(TargetOS)` TFM became `net12.0-openharmony1.0` while `sfx-src.proj` uses the OpenHarmony
+  linux-group TFM. Fix `9ca1fce6bc9` adds the `LibrariesOpenHarmonySfxTfm` override to
+  `ApiCompat.proj`, `oob-src.proj`, `oob.proj`, `oob-trim.proj` and the DotNetApiDocs transport
+  project; follow-up run `51707462223` was dispatched. Check its result before treating any x64
   runtime pack/CLI as available.
