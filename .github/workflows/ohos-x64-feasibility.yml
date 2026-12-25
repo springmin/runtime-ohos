@@ -131,6 +131,19 @@ jobs:
             -cmakeargs "-DICU_I18N_LIBRARY=$OHOS_ASSETS/icu/lib/libicui18n.a" \
             $props
 
+      - name: Package minimal x64 SDK (dotnet muxer + hostfxr)
+        run: |
+          set -euxo pipefail
+          corehost=artifacts/bin/openharmony-x64.Release/corehost
+          test -x "$corehost/dotnet"
+          test -f "$corehost/libhostfxr.so"
+          mkdir -p x64-minimal-sdk/host/fxr/12.0.0-dev
+          cp "$corehost/dotnet" x64-minimal-sdk/dotnet
+          cp "$corehost/libhostfxr.so" x64-minimal-sdk/host/fxr/12.0.0-dev/libhostfxr.so
+          chmod +x x64-minimal-sdk/dotnet
+          tar -czf x64-minimal-sdk.tar.gz -C x64-minimal-sdk .
+          ls -lh x64-minimal-sdk.tar.gz
+
       - name: Collect x64 feasibility outputs
         if: always()
         run: |
@@ -168,3 +181,89 @@ jobs:
             x64-probe-out/**
             artifacts/log/**
           if-no-files-found: warn
+
+      - name: Upload minimal x64 SDK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohos-x64-minimal-sdk
+          path: x64-minimal-sdk.tar.gz
+          if-no-files-found: error
+
+  managed-probe:
+    name: x64 DockerHarmony managed probe
+    needs: build-x64
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out ohos-workload probe scripts
+        uses: actions/checkout@v4
+        with:
+          repository: springmin/ohos-workload
+          ref: feature/openharmony-12
+          path: ohos-workload
+          persist-credentials: false
+
+      - name: Download x64 runtime packs
+        uses: actions/download-artifact@v4
+        with:
+          name: ohos-x64-feasibility-packs
+          path: x64-packs
+
+      - name: Download minimal x64 SDK
+        uses: actions/download-artifact@v4
+        with:
+          name: ohos-x64-minimal-sdk
+          path: x64-sdk
+
+      - name: Set up .NET 11 SDK for probe assembly
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Install probe tools
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools unzip tar curl tzdata openssl
+
+      - name: Download workload bundle and add x64 packs
+        run: |
+          set -euo pipefail
+          base="$PWD/x64-probe"
+          mkdir -p "$base/workload/feed"
+          curl -fsSL --retry 3 --connect-timeout 20 -o "$base/workload.tar.gz" \
+            https://github.com/springmin/ohos-workload/releases/download/ci-openharmony-workload-12-r8/openharmony-workload-1.0.22.tar.gz
+          echo "0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221  $base/workload.tar.gz" | sha256sum -c -
+          tar -xzf "$base/workload.tar.gz" -C "$base"
+          cp -a "$base/openharmony-workload-1.0.22/feed/." "$base/workload/feed/"
+          cp -a "$PWD/x64-packs/." "$base/workload/feed/"
+          # Feasibility-only x64 OpenHarmony runtime pack from the arch-neutral managed
+          # ref assemblies; a real x64 sdk-ohos pack is a separate follow-up.
+          python3 - "$base/workload/feed" <<'PY'
+          import pathlib, sys, zipfile
+          feed = pathlib.Path(sys.argv[1])
+          ref = next(feed.glob('Microsoft.OpenHarmony.Ref.26.0.*.nupkg'))
+          out = feed / 'Microsoft.OpenHarmony.Runtime.26.0.openharmony-x64.1.0.2.nupkg'
+          with zipfile.ZipFile(ref) as z:
+              dlls = {n: z.read(n) for n in z.namelist() if n.startswith('ref/net12.0/') and n.endswith('.dll')}
+          assert len(dlls) >= 2, dlls.keys()
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+              z.writestr('Microsoft.OpenHarmony.Runtime.26.0.openharmony-x64.nuspec',
+                '<package><metadata><id>Microsoft.OpenHarmony.Runtime.26.0.openharmony-x64</id><version>1.0.2</version><authors>feasibility</authors><description>feasibility-only synthetic pack</description></metadata></package>')
+              for n, data in dlls.items():
+                  z.writestr(n.replace('ref/net12.0/', 'runtimes/openharmony-x64/lib/net12.0/'), data)
+          print('synthesized', out)
+          PY
+          echo "X64_WORKLOAD_DIR=$base/workload" >> "$GITHUB_ENV"
+          echo "X64_MINIMAL_SDK=$PWD/x64-sdk/x64-minimal-sdk.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Run x64 managed probe in DockerHarmony
+        run: |
+          set -euxo pipefail
+          ls -lh "$X64_MINIMAL_SDK"
+          sh ohos-workload/scripts/dockerharmony/x64-managed-probe.sh \
+            --base "$PWD/x64-probe" \
+            --workload-dir "$X64_WORKLOAD_DIR" \
+            --minimal-sdk-url "file://$X64_MINIMAL_SDK" \
+            --minimal-sdk-sha256 "$(sha256sum "$X64_MINIMAL_SDK" | cut -d' ' -f1)"
