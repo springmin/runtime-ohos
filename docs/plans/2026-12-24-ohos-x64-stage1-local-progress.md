@@ -283,6 +283,13 @@ host and verified as ELF x86-64.
   (`sdk12-x64-test2`): workload `1.0.22/12.0.100`, Sdk pack `1.0.9` carrying
   `hosts/x86_64/libopenharmonyhost.so` + x64 ICU 74.2 assets, and all three x64 runtime packs
   installed cleanly.
+- Published pinned feasibility-only asset tarball `ohos-x64-workload-assets-1.tar.gz`
+  (18,248,743 B, sha256
+  `317f33c464a629a3986a4ac332a496794277b228ba0ebcdee425058da3a6c503`) on
+  `runtime-ohos` prerelease `ci-x64-workload-assets`, containing the x64 host
+  (`hosts/x86_64/libopenharmonyhost.so`) and x64 BCL nupkg
+  (`Microsoft.NETCore.App.Runtime.openharmony-x64.12.0.0-dev.nupkg`) for durable
+  clean-checkout materialization (not a release).
 - Built/signed a real x64 HAP from a plain console project with
   `net12.0-openharmony23.0`, `-r openharmony-x64`, `-p:OpenHarmonyAbi=x86_64`,
   `-p:OpenHarmonyHapPackage=true`, `-p:OpenHarmonyHapSigning=true`,
@@ -300,8 +307,15 @@ host and verified as ELF x86-64.
     `resources/rawfile/icu/`; `runtime-mode.txt`=`jit`; `module.json` minAPIVersion `60000020`
     (API 20 floor unchanged) and targetAPIVersion `60101024` (API 23);
   - `hap-sign-tool verify-app` **success** (OpenHarmony debug profile/test keystore).
+  - Staged HAP payload was executed with `qemu-x86_64` against the official KaihongOS
+    6.1.2.00 x86 image's extracted musl loader (`/system/lib/ld-musl-x86_64.so.1`): using the
+    HAP's `libs/x86_64/` and `icudt74l.dat`, `x64-hap-ok culture=en-US cultures=860` succeeded
+    both with the HAP-bundled `libc++_shared.so` and with KaihongOS's own
+    `libc++_shared.so`. Negative control using KaihongOS's system ICU
+    (`/system/lib64/platformsdk/libhmicuuc.z.so` + `libhmicui18n.z.so`) aborted with
+    `Cannot get symbol ucol_closeElements_74 from libicui18n`, reconfirming the bundled ICU
+    74.2 requirement.
   The HAP was not installed/launched: no KaihongOS 6.1 x86 VM/physical target is attached and
-  the local arm64 host has no KVM. The x64 host .so and BCL nupkg are also not yet backed by a
-  published release/asset for clean-checkout bundle CI (currently explicit local inputs);
-  arm64 API 20/23/26 remains the primary release gate and 11.0.2 stays frozen. No release
-  claim.
+  the local arm64 host has no KVM. Clean-checkout bundle CI still needs the x64 host/BCL inputs
+  wired explicitly (pinned asset available at `runtime-ohos@ci-x64-workload-assets`); arm64 API
+  20/23/26 remains the primary release gate and 11.0.2 stays frozen. No release claim.
