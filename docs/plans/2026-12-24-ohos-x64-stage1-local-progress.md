@@ -1,7 +1,8 @@
 # x64 / KaihongOS Stage 1 local progress (2026-12-24)
 
 **Branch:** `feasibility/openharmony-x64-20261224` (based on `feature/openharmony` `3831f51025c`)  
-**Status:** local native/asset groundwork + scripts started; **no x64 runtime pack/CLI or KaihongOS
+**Status:** x64 runtime packs + minimal SDK built and DockerHarmony amd64 container userland
+probe green (run `51731667021`); **no real x64 SDK/workload pack or KaihongOS 6.1 x86
 VM/physical validation yet**; no release/support claim changes.  
 **Related:** `2026-12-24-ohos-x64-kaihongos-api-support-assessment.md`,
 `2026-12-23-ohos-x64-and-upstream-ci-proposal.md`,
@@ -118,3 +119,65 @@ host and verified as ELF x86-64.
   the current uploaded packs), build/provide `Microsoft.OpenHarmony.Runtime.*.openharmony-x64`
   managed runtime pack (or x64 sdk-ohos pack), then run `x64-managed-probe.sh` in
   DockerHarmony amd64.
+
+
+## 2026-12-25 x64 managed probe failures and fixes
+
+- First managed probe run **`51717090779`** (head `1d87d26d9bd`) failed with exit code 6:
+  the probe extracted ICU 74 assets from the workload Sdk pack, whose `libhmicuuc.z.so` /
+  `libhmicui18n.z.so` are **aarch64** and cannot be loaded in amd64 DockerHarmony.
+- Added `scripts/build-ohos-icu-shared.sh` to cross-build upstream ICU 74.2 shared
+  libraries for `x86_64-unknown-linux-ohos` (musl), rename them to the OpenHarmony
+  `libhmi*.z.so` names, patch SONAME/NEEDED with `patchelf`, and include `libicudata.so.74`
+  and the 6.1 SDK `libc++_shared.so`. The feasibility workflow gained a parallel
+  `build-x64-icu74-shared` job and `x64-managed-probe.sh` gained `--icu-dir` plus full
+  failure-output diagnostics (in `ohos-workload` branch `feasibility/x64-managed-probe`).
+- Second managed probe run **`51725039214`** (head `f5cacffdfb9`) succeeded in both build
+  jobs but still failed the probe with exit code 6: the first shared-ICU artifact contained
+  only the two `libhmi*.z.so` files. `libicudata.so.74` was missed because ICU's
+  `--with-data-packaging=files` stub lives under `target/stubdata`, and `libc++_shared.so`
+  was looked up under `x86_64-unknown-linux-ohos` instead of SDK directory
+  `x86_64-linux-ohos`. `libhmicui18n.z.so` therefore failed to resolve `libicudata.so.74`
+  and `LoadICU` returned 0.
+- Fixed both lookup paths in `build-ohos-icu-shared.sh` and verified with one-shot debug
+  run **`51731246248`** (reusing run `51725039214` artifacts plus the local ICU stub):
+  loader direct/preload, CLI globalization/TZDIR and trust app/both cases all passed.
+
+## 2026-12-25 x64 managed probe end-to-end success
+
+- End-to-end CI run **`51731667021`** (feasibility head `483ef628a64`) completed **success**.
+  All three jobs passed: `build-x64` (OpenSSL 3.5.10 PIC + ICU 75.1 static assets, x64
+  runtime build/packs, minimal SDK packaging), `build-x64-icu74-shared`, and
+  `x64 DockerHarmony managed probe`.
+- Downloaded x64 ICU 74.2 shared artifact
+  (`/storage/Users/currentUser/ohos-x64-feasibility-51731667021/icu-shared`):
+  - `libhmicuuc.z.so` (x86-64 ELF, SONAME `libhmicuuc.z.so`, NEEDED
+    `libicudata.so.74`, `libc++_shared.so`, `libc.so`) sha256
+    `ec116131160091e310133a3552ff12672e0b1de474c42c6858dc4eb6805dd239`
+  - `libhmicui18n.z.so` (x86-64 ELF, SONAME `libhmicui18n.z.so`, NEEDED
+    `libhmicuuc.z.so`, `libicudata.so.74`, `libc++_shared.so`, `libc.so`) sha256
+    `59dcc1831a5a4cb2c61eda4f474e7311a062838a7fd7149b8b7b07618e15bed4`
+  - `libicudata.so.74` (ICU files-packaging stub, SONAME `libicudata.so.74`) sha256
+    `61669d408253cb9ef30644ce56b6974c0dac9953c2ea865b35eda7ec40786712`
+  - `libc++_shared.so` (OpenHarmony 6.1 SDK x86-64, SONAME `libc++_shared.so`) sha256
+    `42489b7105d0593aae882b0e63439302d68e40ddef9fb137a9c921736687f6e3`
+  - Minimal x64 SDK tarball sha256 from the managed-probe log:
+    `8f3898228b61b2982b1d28e360a19f0647283379512f5a4001aa98df4e38b171`
+- Managed probe evidence (`ghcr.io/hqzing/dockerharmony:main` id
+  `sha256:2099678263889c38c7d99f000017f2ababe641857ee5d7552a960a71ad97837e`):
+  - `RESULT mode=direct LoadICU=1 ICUVersion=74.2.0.0 pcref=libhmicuuc.z.so u_strlen=2 ucol_clone=1`
+  - `RESULT mode=preload LoadICU=1 ICUVersion=74.2.0.0 pcref=libhmicuuc.z.so u_strlen=2 ucol_clone=1`
+  - `GLOBPROBE current=en-US invariant=False cultures=860 svCmp=1 num=1.234,50 curEur=True dateOk=True tr=True norm=True idn=xn--mnchen-3ya.example icu_data=/icu`
+  - `TZPROBE tzdir=/tz tzid=Europe/Berlin tzoffset=02:00:00 tzdst=True tzzones=419`
+  - `TRUST-CASE app passed` / `TRUST-CASE both passed`
+  - `X64_MANAGED_PROBE PASS`
+- Scope/limits: this is DockerHarmony amd64 **container userland** validation with
+  feasibility-only `Microsoft.OpenHarmony.Runtime.26.0.openharmony-x64` synthesized from
+  arch-neutral managed ref assemblies and locally built OpenHarmony-style ICU 74.2 shared
+  libraries. It is not a device system-image test (no HAP/ArkUI/Ability/kernel/seccomp),
+  not a real x64 SDK/workload pack, and not a release GA claim.
+- `ohos-workload` probe script commits `ff49d0b` / `bc4fa6d` were fast-forwarded onto
+  `feature/openharmony-12`; the feasibility workflow now checks out that branch. Remaining
+  Stage 1/2 work: real `Microsoft.OpenHarmony.Runtime.*.openharmony-x64` / x64 SDK pack,
+  KaihongOS 6.1 x86 API 23 VM/physical validation (Stage 0/2), and keeping arm64 API 20/23/26
+  as the primary release gate.
