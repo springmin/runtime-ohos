@@ -141,3 +141,13 @@ feasibility track (build/validate the `openharmony-x64` runtime pack/CLI in the 
 DockerHarmony container, then validate API 23 x86_64 on a KaihongOS 6.1 VM/physical target),
 while keeping arm64 API 20/23/26 as the primary release gate and making no x64 release claim yet.
 The L9 upstream x64 compile-leg draft is in `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`.
+
+## 5. 2026-12-25 Stage 1 container validation
+
+`runtime-ohos` feasibility workflow run `51731667021` **success** built x64 runtime packs and a
+minimal SDK, built x64 OpenHarmony-style ICU 74.2 shared assets, and passed the DockerHarmony
+amd64 managed probe (`X64_MANAGED_PROBE PASS`: loader direct/preload, CLI globalization/TZDIR,
+trust app/both). The x64 managed leg is no longer pending for the container userland; it remains
+feasibility-only (synthetic OpenHarmony managed pack + locally built ICU shared libraries) and
+does not cover HAP/ArkUI/device validation or release GA. Details/hashes are in
+`2026-12-24-ohos-x64-stage1-local-progress.md`.

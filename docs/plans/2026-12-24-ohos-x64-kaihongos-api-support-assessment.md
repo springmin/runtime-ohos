@@ -68,15 +68,20 @@ and workload packaging are proven.
   `AotCompilerCommon.props` already maps x64 to `x86_64-linux-ohos` `libc++_shared.so`.
 - Existing CI: `ohos-workload` `ohos-dockerharmony-matrix.yml` x64 job proved the GitHub-hosted
   `ubuntu-latest` amd64 + DockerHarmony amd64 environment (run `51344032217`, **success**);
-  `scripts/dockerharmony/x64-managed-probe.sh` is wired to run loader/CLI/ICU74/TZDIR/trust probes
-  when x64 runtime packs + optional minimal SDK URL exist, and currently reports
-  `X64_MANAGED_PENDING runtime_pack=absent` because the packed `openharmony-x64` runtime packs
-  are not produced/available in the workload bundle.
-- Missing pieces: no `Microsoft.NETCore.App.Runtime.openharmony-x64` /
-  `Microsoft.OpenHarmony.Runtime.*.openharmony-x64` packs in the workload; no published x64
-  host/muxer/CLI/ICU/OpenSSL-asset validation run; no x64 workload/HAP/SDK packaging path; no
-  MAUI/x64 graphics/ArkUI/HAP validation; no KaihongOS 6.1 x86 VM/physical test from our lab; no
-  KaihongSDK/API-version-specific API review beyond the standard OpenHarmony 6.1 API 23 contract.
+  `scripts/dockerharmony/x64-managed-probe.sh` now supports `--icu-dir` and full diagnostics for
+  x64 ICU shared assets.
+- Stage 1 container validation (2026-12-25): `runtime-ohos` feasibility workflow run
+  `51731667021` **success** built x64 runtime packs (CoreCLR/NativeAOT/host/ref/crossgen2/ILCompiler)
+  and a minimal SDK, built OpenHarmony-style x64 ICU 74.2 shared assets, and passed the
+  DockerHarmony amd64 managed probe: loader direct/preload (`ICUVersion=74.2.0.0`,
+  `u_strlen=2`, `ucol_clone=1`), CLI globalization/TZDIR (`invariant=False`, `cultures=860`,
+  `TZPROBE ... tzdst=True`) and trust app/both cases (`X64_MANAGED_PROBE PASS`). This is
+  container userland validation with a feasibility-only synthetic `Microsoft.OpenHarmony.Runtime`
+  managed pack + locally built ICU 74.2 shared libraries, not device validation or a release claim.
+- Missing pieces: no real `Microsoft.OpenHarmony.Runtime.*.openharmony-x64` / x64 SDK/workload
+  pack yet; no x64 workload/HAP packaging path; no MAUI/x64 graphics/ArkUI/HAP validation; no
+  KaihongOS 6.1 x86 VM/physical test from our lab; no KaihongSDK/API-version-specific review
+  beyond the standard OpenHarmony 6.1 API 23 contract.
 
 ## 3. What "start support" should mean (staged plan)
 
