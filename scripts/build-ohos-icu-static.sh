@@ -55,7 +55,9 @@ case "$ARCH" in
         ;;
     x64)
         TRIP=x86_64-unknown-linux-ohos
-        ICU_HOST=x86_64-linux-gnu
+        # Canonicalize to a distinct tuple on x86_64 hosts so configure treats
+        # this as a cross build (the target binary is OHOS musl, not host glibc).
+        ICU_HOST=x86_64-linux-musl
         ;;
     *)
         echo "error: --arch must be arm64 or x64 (got '$ARCH')" >&2
