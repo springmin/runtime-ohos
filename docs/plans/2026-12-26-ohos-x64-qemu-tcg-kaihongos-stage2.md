@@ -551,6 +551,71 @@ Same QEMU TCG VM and test-image-only timing accommodations:
   helper cannot target the app with this binary. Unprivileged app-sandbox auto-createdump
   remains unsupported/unsafe pending a platform procfs/dump policy decision.
 
+### HTTP/3 client ILLink trim fix and boot35 validation (P0, 2026-12-26)
+
+- **Root cause**: OpenHarmony has no `-openharmony` managed TFM; managed libraries compile in
+  the `linux`/`unix` TFM group. Cross-targeting ILLink implementation-reference resolution in
+  `eng/illink.targets` used `GetProjectWithBestTargetFrameworks` with a `net12.0` candidate
+  (`net12.0-openharmony` via the portable RID graph), which mapped to the platform-agnostic
+  `net12.0` `System.Net.Quic` flavor (`IsSupported => false`, PNSE). ILLink therefore folded
+  `QuicConnection.IsSupported` to false and trimmed `HttpConnectionPool.TrySendUsingHttp3Async`
+  out of runtime-pack `System.Net.Http.dll` (both x64 and arm64 12.0.0-dev feasibility packs).
+  Runtime predicates were already correct (`isLinux=true`, `allowHttp3=true`).
+- **Fix**: fork-local commit `d838dbe27cd` (`eng/illink.targets`) adds
+  `_GetOpenHarmonyProjectWithBestTargetFrameworksForILLink` and selects it when
+  `TargetsOpenHarmony=true`; it resolves ILLink implementation references with the `-linux`
+  candidate (`net12.0-linux` -> `net12.0-unix`), leaving `PortableRuntimeIdentifierGraph.json`
+  (`openharmony` `#import: ["any"]`) untouched.
+- **Rebuild**: `ohos-x64-feasibility.yml` run `51952951541` (`build-x64` success) produced
+  `ohos-x64-feasibility-packs` with
+  `Microsoft.NETCore.App.Runtime.openharmony-x64.12.0.0-dev.nupkg` (18,186,814 B, sha256
+  `b781c612a2449f35ce0d478c0ae3ef44e38ed0fa2c6b86e880030ff47eb0057a`); rebuilt
+  `System.Net.Http.dll` (sha256
+  `6bfdb4d6139a08c732481c4f7cc9e7db014a3aaba8796b2935c775200e62a6a0`) contains
+  `TrySendUsingHttp3Async` (IL dump verified). The run's managed-probe job failed only
+  because the workflow still downloaded r8 workload 1.0.22 whose Sdk pack lacks x86_64 ICU
+  assets (`AssertionError: no x86_64 ICU 74 assets in Sdk pack`); the workflow pin was
+  corrected to r9/1.0.23 in `3c40df260f8`, and rerun `51957945095` completed with all three
+  jobs success (`build-x64` and `x64 DockerHarmony managed probe`).
+- **Boot35** (same QEMU TCG test-image accommodations): clean-installed signed
+  `x64hap-webfull.hap` (129,175,998 B, sha256
+  `4e9da98757a923fd214fc38926570dd6e73af0fe935436c1c26fbf69de756283`; built with the fixed
+  runtime pack and the 1.0.11 guard shell `ets/modules.abc` sha256
+  `32e4084104f982626a07683543b5d88fe8ebfa15df20d19d5a298110b7980979`) with
+  `bm install rc=0`, `aa start rc=0`, and returned
+  `X64_HAP_WEB_FULL_RESULT ok passed=23 failed=0 ... https-h3=ok(ok(http/3));
+  diagnostics=ok(ok(quic=true,allowHttp3=true,isLinux=true,isOpenHarmony=true))
+  framework=.NET 12.0.0-dev` (result 705 B, sha256
+  `34d415dda0f5f360971983f5f60f49128584b31823f6431b46c39ae51ea6337e`; console log
+  189,771 B, sha256
+  `07969f46311eb039f7299ad25e3381a5649045bef6620ed8b1a3563682766007`), status
+  `run_app exited: 0`. The console log shows `InjectNewHttp3ConnectionAsync` and
+  `HTTP/3 GET https://127.0.0.1:5443/health - 200` over loopback. Loopback only; no
+  public-network HTTP/3/TLS claim.
+- **Signed final JIT probe HAPs** rebuilt with the fixed runtime pack and 1.0.11 guard shell:
+  `x64hap-console-jit.hap` 99,365,658 B sha256
+  `83cb6359ab38c00bd8bf69e348daad9ec2cb0de31cfc1c91c0515bc1141de527`;
+  `x64hap-tlsdiag.hap` 99,779,701 B sha256
+  `7ee1503292ef2b249c1a6aad01e57e25ca1d15daacc6b4c762fad686902d9cd5`;
+  `x64hap-webfull.hap` 129,175,998 B sha256
+  `4e9da98757a923fd214fc38926570dd6e73af0fe935436c1c26fbf69de756283`;
+  `x64hap-maui.hap` 107,773,197 B sha256
+  `e9a6acb30e0bfa95c6782441bf9f59e647b450bba64711d467d6cbdcc2d93b60`. Each JIT HAP
+  embeds `System.Net.Http.dll` sha256
+  `6bfdb4d6139a08c732481c4f7cc9e7db014a3aaba8796b2935c775200e62a6a0` and shell abc sha256
+  `32e4084104f982626a07683543b5d88fe8ebfa15df20d19d5a298110b7980979`; all
+  `hap-sign-tool verify-app` succeeded. Existing validated `x64hap-console-aot.hap`
+  (51,125,655 B, sha256
+  `15ffcf4f1faa90318379e8d28bc67ef3fcaf1974ab864f02f9c88545e25ee7e5`) is reused for
+  NativeAOT coverage only.
+- **Physical/VMware test handoff (P2)**: `ohos-workload` committed the detailed Chinese
+  manual `docs/openharmony-x64-kaihongos-vmware-physical-test-plan.md` and
+  `test/x64-probes/kit/` scripts at `6b4cfbba122` (`feature/openharmony-12`; mirrored
+  `970d5a5` on `feat/x64-icu-bundle`), and published prerelease
+  `x64-kaihongos-test-kit-20261226` with `x64-kaihongos-test-kit.tar.gz` (216,242,983 B,
+  sha256 `340282f5ad67a2998d9e1c1b939acfba013dea5742ad237af2da68833185966f`) and
+  `.sha256`. Physical x86_64/VMware stock-image verification remains the release gate.
+
 ## Remaining limits
 
 - Emulated QEMU TCG only; no KVM x86 host and no physical x86_64 machine. Repeated/stock
@@ -573,11 +638,10 @@ Same QEMU TCG VM and test-image-only timing accommodations:
   selftests). The x64 probe HAP build gate is green in CI (`x64-probe-build`). Still
   unvalidated or blocked: `createdump` dump output (app sandbox procfs `hidepid=invisible`,
   dumpable=0; stock `createdump` is pid-less and a privileged helper cannot target the app
-  with it), automatic crash-dump path and dump analysis, production/public-network TLS
-  beyond loopback, HTTP/3 client enablement (direct `quic-loopback` and `quic-kestrel` h3
-  handshake pass on boot33/boot34; `AllowHttp3` default is true, but the runtime-pack
-  `System.Net.Http.dll` was built with the `TrySendUsingHttp3Async` path trimmed out, so it
-  needs a runtime build/ILLink fix and rebuilt packs), shell subwindow/multi-window
+  with it), automatic crash-dump path and dump analysis, production/public-network TLS and
+  public-network HTTP/3 beyond loopback (the runtime-pack HTTP/3 client trimming blocker
+  was fixed in `d838dbe27cd` and loopback `https-h3=ok(http/3)` passes on boot35 with the
+  rebuilt pack), shell subwindow/multi-window
   (KaihongOS 6.1 x86
   `createSubWindowWithOptions` resolves `undefined`, `findWindow` 1300002; recorded
   unsupported on this image, 1.0.11 guard reports 801), `snapshot_display` capture (DMS/RS
