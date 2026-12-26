@@ -295,18 +295,36 @@ failed: ... setWindowTitle`), but they did not prevent the window/canvas/draw. A
 but failed writing the JPEG (`snapshot_rc=255`), so no screenshot/pixel-readback artifact was
 captured; rendering evidence is the drawable callback and host canvas-present telemetry.
 
-### x64 SDK shell context gap observed
+### x64 SDK shell context gap: fixed and verified (boot20)
 
 Source inspection of the installed Sdk pack
-(`packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/pages/Index.ets`) shows
-`resolvePayloadDir` probes only `arm64-v8a` and `arm64` under `libs`, not `x86_64`. On the custom-CA/TZ probes (boot17 and boot19) the app observed
+(`packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/pages/Index.ets`) showed
+`resolvePayloadDir` probed only `arm64-v8a` and `arm64` under `libs`, not `x86_64`. On the
+custom-CA/TZ probes (boot17 and boot19) the app observed
 `BaseDirectory=/data/storage/el2/base/haps/entry/files/dotnet` while
 `AssemblyLocation=/data/storage/el1/bundle/entry/libs/x86_64/x64hap-tlsdiag.dll`; on the
-default probe (boot18) `BaseDirectory` was the bundle `libs/x86_64` directory. This is a
-test-harness/SDK template x64 gap (it can affect `AppContext.BaseDirectory` and app-relative
-payload lookups after the shell page publishes context); the probe's createdump lookup was
-changed to use `Assembly.Location`, and no SDK/shell source change was made for this
-validation round.
+default probe (boot18) `BaseDirectory` was the bundle `libs/x86_64` directory. The gap was
+fixed in `ohos-workload` active Sdk pack `1.0.9`:
+`Index.ets` `resolvePayloadDir` now includes `x86_64` alongside `arm64-v8a`/`arm64`;
+`modules.ui.abc` was rebuilt with the official hvigor toolchain (650,452 B, sha256
+`c846762b6984ace947ac6bf2a99e852bbb783cfa0cee638d78a8176b3c2dcc96`) and
+`abc-provenance.json` refreshed for the new `Index.ets` hash (headless `modules.abc`
+unchanged). `selftest-12-workload.sh` now pins the active-pack abc digest, `Index.ets`
+provenance and `x86_64` probe (50/50 pass).
+
+Boot20 re-verified the fix on the same QEMU TCG VM with signed
+`x64hap-tlsdiag-release4.hap` (99,684,875 B, sha256
+`0dcfc17a73b043e0aee8bd77364162c2f0aa1d30ef29adc4106dc07367c14add`; embedded
+`ets/modules.abc` sha256 `c846762b...dcc96`; clean uninstall/install/start
+`rc=0`): TLS custom/system TLS 1.3, self/expired/wrong-host rejection and TZDIR results
+were unchanged, and the result now shows
+`BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` plus
+`AssemblyLocation=/data/storage/el1/bundle/entry/libs/x86_64/x64hap-tlsdiag.dll`. Host
+status shows `[openharmony-host] set_app_context: unchanged snapshot, replay skipped`
+instead of the boot19 fallback context refresh. The fix is in the active dev Sdk pack
+1.0.9 and its source/provenance/tests; historical 1.0.7/1.0.8 packs and the published r8
+bundle were not rewritten, so a repack or Sdk pack version bump is needed before publishing
+the fix.
 
 ## Remaining limits
 
@@ -324,7 +342,8 @@ validation round.
   and dump analysis, full `hello-web` ASP.NET Core suite/cookie auth/DataProtection/
   HTTPS/H2C/QUIC, public-network TLS and certificate revocation/proxy cases, MAUI pixel
   readback/official x64 MAUI workload packs, long-running/stress behavior, and stock-image
-  timing. The x64 SDK `Index.ets` `resolvePayloadDir` ABI gap noted above also needs a
-  targeted workload fix before any support claim.
+  timing. The x64 SDK `Index.ets` `resolvePayloadDir` ABI gap is fixed in the active 1.0.9
+  pack and re-verified in boot20; historical packs/r8 still need a repack or version bump
+  before publishing.
 - No x64 release/feed/GA decision, no release tags, no change to frozen `11.0.2`; arm64
   API 20/23/26 remains the primary release gate.

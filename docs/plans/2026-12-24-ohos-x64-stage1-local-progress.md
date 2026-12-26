@@ -410,13 +410,20 @@ host and verified as ELF x86-64.
     `/proc/self/mem` denied, so `createdump` exits 255 with `Invalid process id:
     open(/proc/3809/mem) FAILED No such file or directory (2)` and writes no dump. Scoped
     platform limitation; not a pass.
-  - x64 Sdk template gap found: `packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/pages/
-    Index.ets` `resolvePayloadDir` only probes `arm64-v8a`/`arm64`, so context publication can
-    leave `AppContext.BaseDirectory` at nonexistent `<filesDir>/dotnet` (observed boot17/
-    boot19; boot18 saw libs/x86_64) while `Assembly.Location` stays under bundle `libs/x86_64`.
-    Candidate workload fix; not changed in this validation round.
+  - x64 Sdk template gap fixed in active Sdk pack `1.0.9`:
+    `packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/pages/Index.ets` `resolvePayloadDir`
+    now probes `x86_64` alongside `arm64-v8a`/`arm64`; rebuilt `modules.ui.abc` 650,452 B,
+    sha256 `c846762b6984ace947ac6bf2a99e852bbb783cfa0cee638d78a8176b3c2dcc96`, provenance
+    refreshed, `selftest-12-workload.sh` 50/50 incl. x86_64/provenance pins. Boot20 QEMU TCG
+    custom-CA/TZ probe (`x64hap-tlsdiag-release4.hap`, 99,684,875 B, sha256
+    `0dcfc17a73b043e0aee8bd77364162c2f0aa1d30ef29adc4106dc07367c14add`) now reports
+    `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and host
+    `set_app_context: unchanged snapshot, replay skipped` (previously boot17/boot19 regressed
+    to `<filesDir>/dotnet`). Historical 1.0.7/1.0.8 packs and published r8 were not rewritten;
+    repack/version bump needed before publishing.
 - Remaining limits: QEMU TCG emulation with harness timing patches; physical/KVM stock-image
   validation; createdump/dump artifact blocked by app-sandbox procfs; full `hello-web` suite
-  and public-network TLS; official x64 MAUI workload/package + pixel readback; x64 SDK
-  `resolvePayloadDir` ABI gap; long-running behavior. No x64 release/feed/GA claim; arm64
+  and public-network TLS; official x64 MAUI workload/package + pixel readback; long-running
+  behavior; repack/pack-version bump before publishing the active 1.0.9 shell fix. No x64
+  release/feed/GA claim; arm64
   API 20/23/26 remains the primary release gate and 11.0.2 stays frozen.
