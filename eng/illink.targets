@@ -221,7 +221,42 @@
 
   <PropertyGroup>
     <_GetILLinkImplementationClosureForTargetOSDependsOn Condition="'$(IsCrossTargetingBuild)' == 'true'">GetProjectWithBestTargetFrameworks</_GetILLinkImplementationClosureForTargetOSDependsOn>
+    <!-- OpenHarmony has no -openharmony TFM: managed libraries compile in the linux/unix
+         TFM group. Resolve implementation references with the linux suffix so
+         ChooseBestTargetFrameworksTask maps to the built unix flavor instead of the
+         platform-agnostic flavor (which is PNSE for System.Net.Quic and would let ILLink
+         fold QuicConnection.IsSupported to false in System.Net.Http). -->
+    <_GetILLinkImplementationClosureForTargetOSDependsOn Condition="'$(IsCrossTargetingBuild)' == 'true' and '$(TargetsOpenHarmony)' == 'true'">_GetOpenHarmonyProjectWithBestTargetFrameworksForILLink</_GetILLinkImplementationClosureForTargetOSDependsOn>
   </PropertyGroup>
+
+  <Target Name="_GetOpenHarmonyProjectWithBestTargetFrameworksForILLink">
+    <ItemGroup>
+      <_ILLinkOpenHarmonyBuildTargetFramework Include="$(BuildTargetFramework)"
+                                             Condition="'$(BuildTargetFramework)' != ''" />
+      <_ILLinkOpenHarmonyBuildTargetFramework Include="$([MSBuild]::Unescape($([System.Text.RegularExpressions.Regex]::Replace('$(TargetFrameworks)', '(-[^;]+)', ''))))"
+                                             Condition="'$(BuildTargetFramework)' == ''" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <_ILLinkOpenHarmonyBuildTargetFrameworkWithTargetOS Include="@(_ILLinkOpenHarmonyBuildTargetFramework->Distinct()->'%(Identity)-linux')"
+                                                          Condition="!$([System.String]::Copy('%(Identity)').StartsWith('net4'))" />
+      <_ILLinkOpenHarmonyBuildTargetFrameworkWithTargetOS Include="@(_ILLinkOpenHarmonyBuildTargetFramework->Distinct())"
+                                                          Condition="$([System.String]::Copy('%(Identity)').StartsWith('net4')) and '$(IncludeNetFrameworkTfms)' != 'false'" />
+    </ItemGroup>
+
+    <ChooseBestTargetFrameworksTask BuildTargetFrameworks="@(_ILLinkOpenHarmonyBuildTargetFrameworkWithTargetOS);$(AdditionalBuildTargetFrameworks)"
+                                    SupportedTargetFrameworks="$(TargetFrameworks)"
+                                    RuntimeGraph="$([MSBuild]::ValueOrDefault('$(RuntimeIdentifierGraphPath)', '$(BundledRuntimeIdentifierGraphFile)'))"
+                                    Distinct="true">
+      <Output TaskParameter="BestTargetFrameworks" ItemName="_ILLinkOpenHarmonyBestTargetFramework" />
+    </ChooseBestTargetFrameworksTask>
+
+    <ItemGroup>
+      <_ILLinkOpenHarmonyBestTargetFramework Project="$(MSBuildProjectFile)" />
+      <InnerBuildProjectsWithBestTargetFramework Include="%(_ILLinkOpenHarmonyBestTargetFramework.Project)"
+                                                 AdditionalProperties="TargetFramework=%(Identity)" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="GetILLinkImplementationClosureForTargetOS"
           DependsOnTargets="$(_GetILLinkImplementationClosureForTargetOSDependsOn)"
