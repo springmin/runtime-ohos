@@ -285,7 +285,7 @@ and workload packaging are proven.
     rebuilt `modules.ui.abc` 650,452 B, sha256
     `c846762b6984ace947ac6bf2a99e852bbb783cfa0cee638d78a8176b3c2dcc96`, provenance
     refreshed; `selftest-12-workload.sh` 52/52 (incl. offline Internal.Assets flow),
-    `selftest-x64-probes.sh` 63/63, `selftest-build-arkts-shell.sh` 220/0,
+    `selftest-x64-probes.sh` 91/91, `selftest-build-arkts-shell.sh` 220/0,
     `selftest-host-trust.sh` 9/9. Boot20 QEMU TCG custom-CA/TZ probe
     (`x64hap-tlsdiag-release4.hap`) reports
     `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and host
@@ -306,19 +306,62 @@ and workload packaging are proven.
       DataProtection, h2c HTTP/2, HTTPS HTTP/1.1+HTTP/2 and diagnostics (`quic=false`);
       loopback-only. HAP sandbox needs explicit `ContentRootPath=AppContext.BaseDirectory`/
       `WebRootPath=wwwroot` for `MapStaticAssets` and explicit `files/dp-keys` because
-      `LocalApplicationData` is empty. Production/public-network TLS, revocation/proxy and
-      QUIC remain open.
+      `LocalApplicationData` is empty. Boot25 offline HTTP proxy and boot26 offline CRL
+      revocation close the local proxy/revocation gaps; public-network TLS and QUIC remain
+      open.
     - MAUI/x64 signed HAP `x64hap-maui-release3.hap` (107,685,323 B, sha256
       `61b9f8e0...63a382`): draw/canvas present/accessibility provider status and
-      per-window action listener + `tapped` from `uitest uiInput click` passed; snapshot JPEG
-      failed, QEMU monitor screendump showed uninitialized VGA, `uitest dumpLayout` timed out
-      (no pixel readback); official x64 MAUI workload pack still open.
-  - Durable probe sources/build script now in `ohos-workload/test/x64-probes/`
-    (`web-full`, `tls-diag`, `maui-graphics`, `build-probes.sh`); offline contract gate
-    `selftest-x64-probes.sh` is wired into `ohos-workload-selftest` workflow and
-    `build-probes.sh` built all three x64 probes successfully.
+      per-window action listener + `tapped` from `uitest uiInput click` passed; boot26-29
+      added calibrated Button/Tap/Swipe/Entry input, a11y shadow nodes, app-side pixel
+      readback and subwindow attempt (shell failure); screen capture/snapshot remain
+      unavailable; official x64 MAUI workload pack still open.
+  - Durable probe sources/build script in `ohos-workload/test/x64-probes/`
+    (`web-full`, `tls-diag`, `maui-graphics`, offline cert/CRL fixtures, `build-probes.sh`);
+    offline contract gate `selftest-x64-probes.sh` is 91 checks and is wired into
+    `ohos-workload-selftest`; `ohos-dockerharmony-matrix.yml` now has an `x64-probe-build`
+    CI gate (pinned Linux x64 .NET 12 SDK `12.0.100-alpha.1.26615.101` sha256
+    `776828e6...3a5731`, workload 1.0.23, pinned OpenHarmony 7.0 public SDK `26.0.0.38`
+    tar sha256 `6bf6ae1e...317a4c42`, Java `app_packing_tool.jar`/`hap-sign-tool.jar`
+    shims with JDK 17) that builds `web-full` and `tls-diag` and uploads
+    `ohos-x64-probe-haps`; runs `51901483510` (artifact id `17893952543`),
+    `51903861961` (artifact id `17895485116`, 100,573,966 B) and final probe-source run
+    `51913767488` (artifact id `17899081147`, 100,573,795 B, digest `6ae272b4...7dc788`)
+    succeeded.
+  - Boot25-boot29 extended application coverage:
+    - ASP.NET Core offline loopback **HTTP proxy**: `x64hap-webfull-release5.hap`
+      (122,306,553 B, sha256 `bc4dfa76...42fc689`) boot25 returned
+      `X64_HAP_WEB_FULL_RESULT ok passed=19 failed=0` with all boot24 checks plus
+      `http-proxy=ok(hits=1)` (`SocketsHttpHandler` + `WebProxy`, absolute-form request via
+      a one-shot local proxy), `static-web-assets=ok(len=250527)`,
+      `dp-persist=ok(new)`, h2c/HTTPS/diagnostics (`quic=false`); loopback only.
+    - Offline **CRL revocation**: `x64hap-tlsdiag-release6.hap` (99,716,137 B, sha256
+      `34ad5071...7b5b8f`, boot26) returned `REVOCATION ok=True chain_good=True
+      status_good=[] tls_good=True:Tls13 chain_revoked=False status_revoked=[Revoked]
+      tls_revoked=False:AuthenticationException... crl_requests=good=1,revoked=1` using a
+      loopback HTTP CRL server on 127.0.0.1:58080 with distinct CDP URLs per leaf and
+      `X509ChainPolicy` `CustomRootTrust` + `X509RevocationMode.Online` for chain and
+      `SslStream`; reused CDP URL in boot25 showed CRL caching, so fixtures use two URLs.
+    - MAUI/x64 `x64hap-maui-release6/7.hap` (107,711,726/107,711,727 B, sha256
+      `41a9c59a...d70e86` / `938445a9...54e9d`, boots26-29): accessibility shadow nodes
+      (`nodes=9;roles=button=1+group=5+text=2+textInput=1;button=82,390;entry=66,340;display=1280x800@1.00;announce=True`),
+      app-side `OH_Drawing_BitmapGetPixels` pixel readback
+      `pixels:ok(fill=FF6B35FF,bg=FFFFFFFF)`, calibrated `uitest` input: root tap `tapped`,
+      left swipe `swiped:Left`, Button `button-clicked`, Entry `entry-text:x64probe`
+      (`uiInput text` character-by-character; full `x64typedx64probe` on boot26, `tyx64probe`
+      before timeout on boot29). Window content offsets calibrated `(211,169)` (window
+      `[211,132,857,536]`) and `(259,217)` (`[259,180,857,536]` after desktop settle);
+      boots27/28 showed input is ignored while `bootstrap0` holds focus until desktop
+      settles. `Application.OpenWindow` requested shell subwindow `sub-1`; shell
+      `SubWindow.ets` failed with `Cannot read property getWindowProperties of undefined`
+      (`subwindow:Failed:...code=-1`). `uitest dumpLayout`/`screenCap` and
+      `snapshot_display` remain unavailable on this QEMU image (broadcast reply timeout /
+      a11y UI-test ability permission; `Failed to get display pixelMap`; JPEG write
+      failure even with developer mode true; VGA monitor uninitialized). Non-fatal shell
+      chrome warnings: `getBundleInfoForSelfSync of undefined`, `window decor ... Capability
+      not supported`, `setWindowTitle` capability.
   - Detailed logs/hashes are in the stage-2 note. No x64 release/feed/GA claim; physical/
-    KVM stock-image validation remains open.
+    KVM stock-image validation, presented-surface screenshot, shell subwindow, public
+    TLS/QUIC and official x64 MAUI pack remain open.
 
 ## 3. What "start support" should mean (staged plan)
 

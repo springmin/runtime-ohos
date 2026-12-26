@@ -343,7 +343,7 @@ Historical 1.0.7/1.0.8/1.0.9 packs and the published r8 bundle were not rewritte
   `pack-workload-bundle.sh` fails closed for 12.0 x64 bands without it. Installing the
   bundle into the minimal 12.0 x64 test SDK cleanly replaced Sdk pack 1.0.9 with `1.0.10`
   (`dotnet workload list`: `openharmony 1.0.23/12.0.100`). Offline gates passed:
-  `selftest-12-workload.sh` 52/52, `selftest-x64-probes.sh` 63/63 (wired into the
+  `selftest-12-workload.sh` 52/52, `selftest-x64-probes.sh` 91/91 (wired into the
   `ohos-workload-selftest` workflow), `selftest-build-arkts-shell.sh` 220/0,
   `selftest-host-trust.sh` 9/9, `lint-packs.sh` 147 files/21 packs OK,
   `generate-bundled-versions.sh --check` OK and `check-no-absolute-paths.sh` OK. Release
@@ -383,12 +383,76 @@ Historical 1.0.7/1.0.8/1.0.9 packs and the published r8 bundle were not rewritte
   Earlier boot21/22 release2 probe (15/15) had used `RequiresAspNetWebAssets=false`
   before the Internal.Assets package was staged; boot24 supersedes that with default
   static assets and persistence enabled.
-- **Durable probe suite**: the three probes now live in `ohos-workload/test/x64-probes/`
-  (`web-full`, `tls-diag`, `maui-graphics`, offline cert fixtures and `build-probes.sh`).
-  `build-probes.sh` verified all three x64 HAP builds against local feed + installed
-  workload 1.0.10, asserted `ets/modules.abc` equals the active pack shell
-  `c846762b...dcc96` and `libs/x86_64/.dotnet-payload.json` is present. The next step is
-  adding a physical/KVM runtime job; current CI only runs offline contract selftests.
+- **Durable probe suite and CI build gate**: the three probes live in
+  `ohos-workload/test/x64-probes/` (`web-full`, `tls-diag`, `maui-graphics`, offline cert/CRL
+  fixtures and `build-probes.sh`). `build-probes.sh` verified all three x64 HAP builds
+  against local feed + installed workload 1.0.10, asserted `ets/modules.abc` equals the
+  active pack shell `c846762b...dcc96` and `libs/x86_64/.dotnet-payload.json` is present.
+  `selftest-x64-probes.sh` is now 91 checks (wired into `ohos-workload-selftest`). The
+  `ohos-dockerharmony-matrix.yml` workflow gained an `x64-probe-build` job: it downloads
+  the pinned workload bundle and Linux x64 .NET 12 SDK
+  (`12.0.100-alpha.1.26615.101`, sha256 `776828e6...3a5731`), installs workload 1.0.23,
+  downloads the pinned OpenHarmony 7.0 public SDK (`26.0.0.38`, tar sha256
+  `6bf6ae1e...317a4c42`), shims `ohos_packing_tool`/`hap-sign-tool` onto the public SDK's
+  `app_packing_tool.jar`/`hap-sign-tool.jar` with JDK 17, builds `web-full` and `tls-diag`
+  with `build-probes.sh`, and uploads `ohos-x64-probe-haps`. Runs `51901483510` (artifact
+  id `17893952543`), `51903861961` (artifact id `17895485116`, 100,573,966 B) and the final
+  probe-source run `51913767488` (artifact id `17899081147`, 100,573,795 B, digest
+  `6ae272b4...7dc788`) succeeded;
+  a physical/KVM runtime job remains future work.
+
+### Offline proxy/CRL, MAUI input/a11y/pixels and subwindow attempt (boot25-boot29)
+
+Additional signed x64 HAPs clean-installed/launched on the same QEMU TCG VM:
+- **ASP.NET Core offline HTTP proxy** (`x64hap-webfull-release5.hap`, 122,306,553 B,
+  sha256 `bc4dfa76bb962a288c83f3d1836365ae63277e8a89e31824ce2560d2d42fc689`, boot25):
+  `X64_HAP_WEB_FULL_RESULT ok passed=19 failed=0` with all boot24 checks plus
+  `http-proxy=ok(hits=1)` (explicit `SocketsHttpHandler` + `WebProxy`, absolute-form request
+  through a one-shot local proxy to Kestrel), `static-web-assets=ok(len=250527)`,
+  `dp-persist=ok(new)`, `h2c=ok(http/2)`, `https-h1=ok(tls)`, `https-h2=ok(tls-http/2)`,
+  `diagnostics=ok(quic=false)`; loopback-only.
+- **Offline CRL revocation** (`x64hap-tlsdiag-release6.hap`, 99,716,137 B, sha256
+  `34ad5071e214501ebe2da958f982a01cbe5c664e315cc283e91a3a7ac27b5b8f`, boot26):
+  `REVOCATION ok=True chain_good=True status_good=[] tls_good=True:Tls13
+  chain_revoked=False status_revoked=[Revoked] tls_revoked=False:AuthenticationException...
+  crl_requests=good=1,revoked=1`. A loopback HTTP CRL server on 127.0.0.1:58080 serves
+  `/revocation-good.crl` and `/revocation-revoked.crl` with distinct CDP URLs per leaf;
+  `X509ChainPolicy` with `CustomRootTrust` + `X509RevocationMode.Online` is used for chain
+  build and `SslStream`. Boot25's first build reused one CDP URL and showed CRL reuse
+  (`crl_requests=good=1`, revoked chain still True), fixing the fixture to distinct URLs
+  made the revoked chain `[Revoked]` and TLS fail as required. Existing TLS/trust/TZDIR/
+  createdump results unchanged.
+- **MAUI/x64 input, accessibility, app-side pixels and subwindow attempt**
+  (`x64hap-maui-release6/7.hap`, 107,711,726/107,711,727 B, sha256
+  `41a9c59a...d70e86` / `938445a9...54e9d`, boots26-29):
+  - accessibility shadow nodes: `nodes=9;roles=button=1+group=5+text=2+textInput=1;button=82,390;entry=66,340;display=1280x800@1.00;announce=True`;
+    host status `accessibility provider status=1` and `per-window action listener registered`;
+  - app-side drawing pixel readback (`PixelProbe` 32x16 RGBA_8888 bitmap via
+    `OH_Drawing_BitmapGetPixels`): `pixels:ok(fill=FF6B35FF,bg=FFFFFFFF)`;
+  - calibrated `uitest` input: root tap `tapped` (`touch-down:400/250,tapped,touch-up:400/250`),
+    left swipe `swiped:Left` (`touch-down:650/450,swiped:Left,touch-up:150/450`), Button
+    click `button-clicked` + `tapped` (`touch-down:82/390,button-clicked,tapped,touch-up:82/390`),
+    Entry click + `uiInput inputText` -> `entry-text:x64probe`; `uiInput text` appends
+    character-by-character (`x64typedx64probe` when complete on boot26; `tyx64probe` before
+    the 30 s TCG timeout on boot29). Coordinates were calibrated from
+    `OpenHarmonyBridge.Touch`; the window appeared at `[211,132,857,536]` (content offset
+    `211,169`) on boot26 and `[259,180,857,536]` (content offset `259,217`) on boot29 after
+    desktop settle. Boots27/28 showed launching before desktop/bootstrap settles leaves
+    `bootstrap0` focused over the app (`Focus window: 9`) and input has no effect; boot29
+    waited for `Focus window == com0 WinId` (`Focus window: 21` / WinId 21) before input;
+  - `Application.Current.OpenWindow` requested shell subwindow `sub-1`, but shell
+    `SubWindow.ets` failed: `[maui] subwindow create failed: code=undefined message=Cannot
+    read property getWindowProperties of undefined`, emitting
+    `subwindow:Failed:surface=:id=0:bounds=0x0:code=-1`; primary window stayed responsive.
+  - capture paths still unavailable: `uitest dumpLayout -p ... -b ...` fails (broadcast
+    reply timeout; hilog accessibility UI-test ability permission check failure),
+    `uitest screenCap -p ...` fails (`Failed to get display pixelMap`), `snapshot_display -f
+    ...` exits 255 (`write ... as jpeg failed`) even with developer mode true, and QEMU
+    monitor `screendump` shows the uninitialized VGA console. App-side pixel readback is the
+    working pixel assertion; presented-surface screenshot remains open.
+  - non-fatal shell chrome warnings: `getBundleInfoForSelfSync of undefined`, `window decor
+    window unavailable: Capability not supported`, `set window title failed: ...
+    setWindowTitle` capability; managed fallbacks preserve window/draw/input.
 
 ## Remaining limits
 
@@ -401,14 +465,18 @@ Historical 1.0.7/1.0.8/1.0.9 packs and the published r8 bundle were not rewritte
   `SslStream` TLS 1.3 handshakes (custom/system positive, self/expired/wrong-host
   negative) with trust mode `both`; expanded local-loopback ASP.NET Core
   (Kestrel/MVC/Razor Pages/Blazor/SignalR/WebSocket/cookie auth/DataProtection restart
-  persistence/static web assets/h2c/HTTPS HTTP1+HTTP2); MAUI/x64 host window creation,
-  custom `GraphicsView` draw, canvas present, lifecycle, accessibility provider status and
-  tap input. Sdk pack 1.0.10 / manifest 1.0.23 and offline Internal.Assets feed flow are
-  published as fork prerelease r9. Still unvalidated or blocked: `createdump` dump output
-  (app sandbox procfs `hidepid=invisible` prevents opening `/proc/<parent>/mem`), automatic
-  crash-dump path and dump analysis, production `hello-web` coverage beyond local loopback
-  (public-network TLS, certificate revocation/proxy cases, QUIC/HTTP3), MAUI pixel
-  readback/official x64 MAUI workload packs, long-running/stress behavior, and stock-image
-  timing.
+  persistence/static web assets/h2c/HTTPS HTTP1+HTTP2/offline HTTP proxy), offline loopback
+  CRL revocation for chain and `SslStream`, MAUI/x64 host window creation, custom
+  `GraphicsView` draw, canvas present, lifecycle, accessibility provider status and shadow
+  nodes, Button/Tap/Swipe/Entry input, and app-side bitmap pixel readback. Sdk pack 1.0.10 /
+  manifest 1.0.23 and offline Internal.Assets feed flow are published as fork prerelease r9;
+  the x64 probe HAP build gate is green in CI (`x64-probe-build`). Still unvalidated or
+  blocked: `createdump` dump output (app sandbox procfs `hidepid=invisible` prevents opening
+  `/proc/<parent>/mem`), automatic crash-dump path and dump analysis, production/public-
+  network TLS beyond loopback, QUIC/HTTP3 (no x64 libmsquic), presented-surface screenshot
+  readback on this QEMU image (dumpLayout/screenCap/snapshot_display all unavailable),
+  shell subwindow/multi-window (shell `SubWindow.ets` fails with `getWindowProperties` of
+  undefined), official x64 MAUI workload packs, long-running/stress behavior, and
+  stock-image/KVM timing.
 - No x64 release/feed/GA decision, no release tags, no change to frozen `11.0.2`; arm64
   API 20/23/26 remains the primary release gate.

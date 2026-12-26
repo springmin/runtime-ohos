@@ -417,7 +417,7 @@ host and verified as ELF x86-64.
     installed into minimal 12.0 x64 SDK replacing 1.0.9 with 1.0.10, workload list
     `openharmony 1.0.23/12.0.100`): `Index.ets` `resolvePayloadDir` includes `x86_64`,
     rebuilt `modules.ui.abc` 650,452 B sha256 `c846762b...dcc96`, provenance refreshed;
-    `selftest-12-workload.sh` 52/52, `selftest-x64-probes.sh` 63/63,
+    `selftest-12-workload.sh` 52/52, `selftest-x64-probes.sh` 91/91,
     `selftest-build-arkts-shell.sh` 220/0, `selftest-host-trust.sh` 9/9,
     `lint-packs.sh` 147/21 OK, BundledVersions --check OK. Boot20 verified
     `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and
@@ -444,13 +444,53 @@ host and verified as ELF x86-64.
       present/accessibility provider status + per-window action listener + `tapped` from
       `uitest uiInput click`; snapshot JPEG failed, QEMU monitor screendump uninitialized
       VGA, `uitest dumpLayout` timed out (no pixel readback).
-  - Durable probes: `ohos-workload/test/x64-probes/` now contains `web-full`,
-    `tls-diag`, `maui-graphics`, `build-probes.sh`; `selftest-x64-probes.sh` (63 checks) is
-    wired into the selftest workflow and `build-probes.sh` built all three x64 HAPs against
-    local feed + workload 1.0.10.
+  - Durable probes and CI build gate: `ohos-workload/test/x64-probes/` contains
+    `web-full`, `tls-diag`, `maui-graphics`, offline cert/CRL fixtures, `build-probes.sh`;
+    `selftest-x64-probes.sh` is 91 checks (wired into the selftest workflow) and
+    `ohos-dockerharmony-matrix.yml` has an `x64-probe-build` job (pinned Linux .NET 12 SDK
+    `12.0.100-alpha.1.26615.101` sha256 `776828e6...3a5731`, workload 1.0.23, OpenHarmony
+    7.0 public SDK `26.0.0.38` tar sha256 `6bf6ae1e...317a4c42`, Java
+    `app_packing_tool.jar`/`hap-sign-tool.jar` shims + JDK 17) building/uploading
+    `ohos-x64-probe-haps`; runs `51901483510` (artifact `17893952543`),
+    `51903861961` (artifact `17895485116`, 100,573,966 B) and final run `51913767488`
+    (artifact `17899081147`, 100,573,795 B) succeeded.
+  - boot25-boot29 expanded application coverage:
+    - `x64hap-webfull-release5.hap` (122,306,553 B, sha256
+      `bc4dfa76bb962a288c83f3d1836365ae63277e8a89e31824ce2560d2d42fc689`, boot25):
+      `X64_HAP_WEB_FULL_RESULT ok passed=19 failed=0` with all boot24 checks plus
+      `http-proxy=ok(hits=1)` (explicit `SocketsHttpHandler` + `WebProxy`, absolute-form
+      loopback proxy forwarding to Kestrel), static assets `len=250527`,
+      `dp-persist=ok(new)`, h2c/HTTPS/diagnostics (`quic=false`); loopback only.
+    - `x64hap-tlsdiag-release6.hap` (99,716,137 B, sha256
+      `34ad5071e214501ebe2da958f982a01cbe5c664e315cc283e91a3a7ac27b5b8f`, boot26):
+      `REVOCATION ok=True chain_good=True status_good=[] tls_good=True:Tls13
+      chain_revoked=False status_revoked=[Revoked] tls_revoked=False:AuthenticationException...
+      crl_requests=good=1,revoked=1` via loopback CRL HTTP server (127.0.0.1:58080) with
+      distinct CDP URLs per leaf and `X509ChainPolicy` `CustomRootTrust` +
+      `X509RevocationMode.Online` for chain and `SslStream`; boot25 reused one CDP URL and
+      exposed per-URL CRL caching. Existing TLS/trust/TZDIR/createdump unchanged.
+    - `x64hap-maui-release6/7.hap` (107,711,726/107,711,727 B, sha256
+      `41a9c59a...d70e86` / `938445a9...54e9d`, boots26-29): a11y shadow nodes
+      (`nodes=9;roles=button=1+group=5+text=2+textInput=1;button=82,390;entry=66,340;display=1280x800@1.00;announce=True`),
+      app-side pixel readback `pixels:ok(fill=FF6B35FF,bg=FFFFFFFF)` via
+      `OH_Drawing_BitmapGetPixels`, calibrated `uitest` tap `tapped`, swipe `swiped:Left`,
+      Button `button-clicked`, Entry `entry-text:x64probe` (plus `uiInput text` char-by-char;
+      complete `x64typedx64probe` boot26, partial `tyx64probe` at 30 s TCG timeout boot29).
+      Touch-calibrated window content offsets `(211,169)` boot26 and `(259,217)` boot29;
+      boots27/28 showed launching before desktop settle leaves `bootstrap0` focused
+      (`Focus window: 9`) and input ignored, boot29 waited for `Focus window == com0 WinId`
+      (`21`). `Application.OpenWindow` requested shell subwindow `sub-1`, shell
+      `SubWindow.ets` failed with `Cannot read property getWindowProperties of undefined`
+      (`subwindow:Failed:...code=-1`). Capture paths unavailable: `uitest dumpLayout`
+      broadcast timeout + a11y UI-test ability permission check failure, `uitest screenCap`
+      `Failed to get display pixelMap`, `snapshot_display` JPEG write failure with
+      devmode=true, QEMU monitor VGA uninitialized. Non-fatal shell chrome warnings:
+      `getBundleInfoForSelfSync of undefined`, `window decor`/`setWindowTitle` Capability not
+      supported.
 - Remaining limits: QEMU TCG emulation with harness timing patches; physical/KVM stock-image
-  validation; createdump/dump artifact blocked by app-sandbox procfs; production `hello-web`
-  coverage beyond local loopback (public-network TLS, revocation/proxy, QUIC/HTTP3);
-  official x64 MAUI workload/package + pixel readback; long-running behavior. No x64
-  release/feed/GA claim; arm64 API 20/23/26 remains the primary release gate and 11.0.2
-  stays frozen.
+  validation; createdump/dump artifact blocked by app-sandbox procfs; public-network TLS
+  beyond loopback and QUIC/HTTP3 (no x64 libmsquic); presented-surface screenshot readback
+  unavailable on this QEMU image (app-side pixel readback works); shell subwindow/multi-window
+  failure (`SubWindow.ets` `getWindowProperties` undefined); official x64 MAUI
+  workload/package; long-running behavior. No x64 release/feed/GA claim; arm64 API 20/23/26
+  remains the primary release gate and 11.0.2 stays frozen.
