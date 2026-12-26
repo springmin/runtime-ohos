@@ -276,11 +276,17 @@ and workload packaging are proven.
     with `Invalid process id: open(/proc/3809/mem) FAILED No such file or directory (2)`,
     exit 255, no dump file. Needs a platform/privileged-context or stock-image check; not a
     pass.
-  - x64 SDK shell template gap found: `packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/
-    pages/Index.ets` `resolvePayloadDir` only probes `arm64-v8a`/`arm64` (not `x86_64`), so
-    later context publication can set `AppContext.BaseDirectory` to the nonexistent
-    `<filesDir>/dotnet` (observed in boot17/boot19) while `Assembly.Location` stays in the
-    bundle `libs/x86_64`. Needs a targeted workload fix before support claims.
+  - x64 SDK shell template gap fixed in active Sdk pack `1.0.9`:
+    `packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/pages/Index.ets` `resolvePayloadDir`
+    now probes `x86_64` alongside `arm64-v8a`/`arm64`; rebuilt `modules.ui.abc` 650,452 B,
+    sha256 `c846762b6984ace947ac6bf2a99e852bbb783cfa0cee638d78a8176b3c2dcc96`, provenance
+    refreshed, `selftest-12-workload.sh` 50/50 incl. x86_64/provenance pins. Boot20 QEMU TCG
+    custom-CA/TZ probe (`x64hap-tlsdiag-release4.hap`, 99,684,875 B, sha256
+    `0dcfc17a...c14add`) now reports
+    `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and host
+    `set_app_context: unchanged snapshot, replay skipped` (previously boot17/boot19 regressed
+    to `<filesDir>/dotnet`). Historical 1.0.7/1.0.8 packs and published r8 were not rewritten;
+    repack/version bump needed before publishing.
   - Detailed logs/hashes are in the stage-2 note. No x64 release/feed/GA claim; physical/
     KVM stock-image validation remains open.
 
