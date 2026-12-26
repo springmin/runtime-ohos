@@ -410,20 +410,35 @@ host and verified as ELF x86-64.
     `/proc/self/mem` denied, so `createdump` exits 255 with `Invalid process id:
     open(/proc/3809/mem) FAILED No such file or directory (2)` and writes no dump. Scoped
     platform limitation; not a pass.
-  - x64 Sdk template gap fixed in active Sdk pack `1.0.9`:
-    `packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/pages/Index.ets` `resolvePayloadDir`
-    now probes `x86_64` alongside `arm64-v8a`/`arm64`; rebuilt `modules.ui.abc` 650,452 B,
-    sha256 `c846762b6984ace947ac6bf2a99e852bbb783cfa0cee638d78a8176b3c2dcc96`, provenance
-    refreshed, `selftest-12-workload.sh` 50/50 incl. x86_64/provenance pins. Boot20 QEMU TCG
-    custom-CA/TZ probe (`x64hap-tlsdiag-release4.hap`, 99,684,875 B, sha256
-    `0dcfc17a73b043e0aee8bd77364162c2f0aa1d30ef29adc4106dc07367c14add`) now reports
-    `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and host
-    `set_app_context: unchanged snapshot, replay skipped` (previously boot17/boot19 regressed
-    to `<filesDir>/dotnet`). Historical 1.0.7/1.0.8 packs and published r8 were not rewritten;
-    repack/version bump needed before publishing.
+  - x64 Sdk template fix carried into active Sdk pack `1.0.10` (pack bump from 1.0.9;
+    manifest/dependencies `1.0.23`; local bundle `openharmony-workload-1.0.23.tar.gz`
+    92,938,254 B sha256 `76fc69d7547d9963770fdc63592e930efd2da5cede6df5ad8f8b8166c06e7d45`,
+    installed into minimal 12.0 x64 SDK replacing 1.0.9 with 1.0.10, workload list
+    `openharmony 1.0.23/12.0.100`): `Index.ets` `resolvePayloadDir` includes `x86_64`,
+    rebuilt `modules.ui.abc` 650,452 B sha256 `c846762b...dcc96`, provenance refreshed;
+    `selftest-12-workload.sh` 50/50, `selftest-build-arkts-shell.sh` 220/0,
+    `selftest-host-trust.sh` 9/9, `lint-packs.sh` 147/21 OK, BundledVersions --check OK.
+    Boot20 verified `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and
+    `set_app_context: unchanged snapshot, replay skipped`; boot21/boot22 with 1.0.10 HAPs
+    repeat it. Historical packs/r8 not rewritten; publishing/pin updates pending.
+  - Expanded application coverage (boot21/boot22, new 1.0.10 shell):
+    - ASP.NET Core signed HAP `x64hap-webfull-release2.hap` (116,615,181 B, sha256
+      `b797605a1ed29ee2a021130f1ac9aba270fb20b2649f5dc94d616b5b1ab3b10d`):
+      `X64_HAP_WEB_FULL_RESULT ok passed=15 failed=0 ... health=ok;root=ok;mvc-api=ok;
+      sha1=ok;razor-view=ok;blazor-render=ok;blazor-negotiate=ok;signalr-negotiate=ok;
+      websocket-ws=ok;cookie-auth=ok;dataprotection=ok;h2c=ok;https-h1=ok;https-h2=ok;
+      diagnostics=ok framework=.NET 12.0.0-dev`; host `run_app exited: 0`. Loopback only,
+      `quic=false`/`http3=false` (no libmsquic); probe used `RequiresAspNetWebAssets=false`
+      (offline `Microsoft.AspNetCore.App.Internal.Assets 12.0.0-dev` absent in minimal SDK)
+      and `<temp>/local-share/dp-keys` because `LocalApplicationData` empty.
+    - MAUI signed HAP `x64hap-maui-release3.hap` (107,685,323 B, sha256
+      `61b9f8e021325f95b3f22c319e5a681f84caca2cae3318125c1302ba9e63a382`): draw/canvas
+      present/accessibility unchanged, `uitest uiInput click` produced `tapped`;
+      `snapshot_display` JPEG write still failed (no pixel readback).
 - Remaining limits: QEMU TCG emulation with harness timing patches; physical/KVM stock-image
-  validation; createdump/dump artifact blocked by app-sandbox procfs; full `hello-web` suite
-  and public-network TLS; official x64 MAUI workload/package + pixel readback; long-running
-  behavior; repack/pack-version bump before publishing the active 1.0.9 shell fix. No x64
+  validation; createdump/dump artifact blocked by app-sandbox procfs; production `hello-web`
+  coverage beyond local loopback (DataProtection restart persistence, public-network TLS,
+  revocation/proxy, QUIC/HTTP3); official x64 MAUI workload/package + pixel readback;
+  long-running behavior; publishing/repack pin updates for 1.0.23/Sdk 1.0.10. No x64
   release/feed/GA claim; arm64
   API 20/23/26 remains the primary release gate and 11.0.2 stays frozen.
