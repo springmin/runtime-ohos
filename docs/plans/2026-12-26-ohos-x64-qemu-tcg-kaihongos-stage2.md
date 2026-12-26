@@ -458,7 +458,7 @@ Additional signed x64 HAPs clean-installed/launched on the same QEMU TCG VM:
     window unavailable: Capability not supported`, `set window title failed: ...
     setWindowTitle` capability; managed fallbacks preserve window/draw/input.
 
-### HTTPS proxy, capture, subwindow limit, libmsquic/HTTP/3 and createdump boundary (boot30-boot32)
+### HTTPS proxy, capture, subwindow limit, libmsquic/HTTP/3 and createdump boundary (boot30-boot34)
 
 Same QEMU TCG VM and test-image-only timing accommodations:
 - **Offline HTTPS CONNECT proxy** (`x64hap-webfull-release6.hap`, 122,324,143 B, sha256
@@ -492,9 +492,25 @@ Same QEMU TCG VM and test-image-only timing accommodations:
   predicate hypothesis: `TargetsLinux` includes `openharmony`, so
   `OperatingSystem.IsLinux()` is true, `GlobalHttpSettings.AllowHttp3` already defaults true
   and `msquic.cs` already selects Linux constants; no runtime predicate fix is needed or
-  staged. Direct QUIC loopback works; Kestrel H3 end-to-end remains open (release10 checks
-  default `AllowHttp3`, a direct QUIC h3 handshake to Kestrel and System.Net.Http/Quic
-  diagnostics).
+  staged. Boot34 `x64hap-webfull-release10.hap` (129,120,701 B, sha256
+  `a92a3b6c4453212fbfbb5c2e1c02444c8e232553bd92f1689d5be68f6ffc91bd`) removed the forced
+  AppContext switch, added a direct `quic-kestrel` h3 handshake and System.Net.Http/Quic
+  EventSource + Kestrel Debug/Trace logging: result `passed=22 failed=1` with
+  `quic-loopback=ok(ok(loopback))`, `quic-kestrel=ok(ok(alpn=h3))`,
+  `diagnostics=ok(ok(quic=true,allowHttp3=true,isLinux=true,isOpenHarmony=true))`, and only
+  `https-h3` failed. The 163,988 B console log shows the Kestrel QUIC listener starting on
+  `127.0.0.1:5443` and the direct h3 handshake connecting, but HttpClient makes no HTTP/3
+  QUIC attempt before `ThrowGetVersionException`. IL inspection of the runtime-pack
+  `System.Net.Http.dll` shows the HTTP/3 client path was trimmed at build time:
+  `HttpConnectionPool.SendWithVersionDetectionAndRetryAsync` has no call to
+  `TrySendUsingHttp3Async` (method absent) and treats `QuicConnection.IsSupported` as
+  constant false (`ldc.i4.0`), clearing `_http3Enabled`, although `System.Net.Quic.dll`
+  works (direct QUIC tests pass). The arm64 12.0.0-dev feasibility `System.Net.Http.dll`
+  (sha256 `a64a9c72...85623b6`) has the same trimmed path, consistent with library-build
+  ILLink resolving a PlatformNotSupported `System.Net.Quic` flavor
+  (`IsSupported => false`). This is a runtime-pack build/trimming blocker requiring a
+  runtime pack rebuild, not a KaihongOS limitation or probe-switch issue; no runtime source
+  changes are staged.
 - **Presented-surface capture on the test image**: after adding test-service-only permissions
   `ohos.permission.ACCESSIBILITY_EXTENSION_ABILITY` and
   `ohos.permission.CAPTURE_SCREEN` to the disposable root test service (not product
@@ -558,9 +574,11 @@ Same QEMU TCG VM and test-image-only timing accommodations:
   unvalidated or blocked: `createdump` dump output (app sandbox procfs `hidepid=invisible`,
   dumpable=0; stock `createdump` is pid-less and a privileged helper cannot target the app
   with it), automatic crash-dump path and dump analysis, production/public-network TLS
-  beyond loopback, Kestrel/SocketsHttpHandler HTTP/3 end-to-end (direct `quic-loopback`
-  passes on boot33; `AllowHttp3` default already true on OHOS; `https-h3` still fails with
-  no inner exception), shell subwindow/multi-window (KaihongOS 6.1 x86
+  beyond loopback, HTTP/3 client enablement (direct `quic-loopback` and `quic-kestrel` h3
+  handshake pass on boot33/boot34; `AllowHttp3` default is true, but the runtime-pack
+  `System.Net.Http.dll` was built with the `TrySendUsingHttp3Async` path trimmed out, so it
+  needs a runtime build/ILLink fix and rebuilt packs), shell subwindow/multi-window
+  (KaihongOS 6.1 x86
   `createSubWindowWithOptions` resolves `undefined`, `findWindow` 1300002; recorded
   unsupported on this image, 1.0.11 guard reports 801), `snapshot_display` capture (DMS/RS
   returns nullptr; `uitest screenCap` works with test permissions), official x64 MAUI

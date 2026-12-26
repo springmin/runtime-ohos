@@ -366,7 +366,7 @@ and workload packaging are proven.
       (JPEG write error even with developer mode true; VGA monitor uninitialized). Non-fatal
       shell chrome warnings: `getBundleInfoForSelfSync of undefined`, `window decor ...
       Capability not supported`, `setWindowTitle` capability.
-    - **Boot30-boot33 characterization** (same test-image-only timing accommodations):
+    - **Boot30-boot34 characterization** (same test-image-only timing accommodations):
       - **Offline HTTPS CONNECT proxy** in `x64hap-webfull-release6.hap` (122,324,143 B,
         sha256 `b7a17cb8...32a79c`, boot30) returned
         `X64_HAP_WEB_FULL_RESULT ok passed=21 failed=0` with
@@ -395,9 +395,25 @@ and workload packaging are proven.
         hypothesis: `TargetsLinux` is true for `TargetOS=openharmony`, so
         `OperatingSystem.IsLinux()` is true, `GlobalHttpSettings.AllowHttp3` already defaults
         true, and `System.Net.Quic/Interop/msquic.cs` already selects Linux constants (no
-        runtime predicate fix is needed or staged). Direct QUIC loopback works; Kestrel H3
-        end-to-end remains open (release10 checks default `AllowHttp3`, a direct QUIC h3
-        handshake to Kestrel and System.Net.Http/Quic diagnostics).
+        runtime predicate fix is needed or staged). Boot34 release10 (129,120,701 B, sha256
+        `a92a3b6c...fc91bd`) removed the forced AppContext switch, added direct
+        `quic-kestrel` h3 handshake and System.Net.Http/Quic EventSource + Kestrel
+        Debug/Trace logging: `passed=22 failed=1` with
+        `quic-loopback=ok(ok(loopback))`, `quic-kestrel=ok(ok(alpn=h3))`,
+        `diagnostics=ok(ok(quic=true,allowHttp3=true,isLinux=true,isOpenHarmony=true))`, and
+        only `https-h3` failed. The 163,988 B console log shows Kestrel's QUIC listener on
+        `127.0.0.1:5443` and a completed h3 handshake for quic-kestrel, but HttpClient makes
+        no HTTP/3 QUIC attempt before `ThrowGetVersionException`. IL inspection of the
+        runtime-pack `System.Net.Http.dll` shows the HTTP/3 client path was trimmed at build
+        time: `HttpConnectionPool.SendWithVersionDetectionAndRetryAsync` has no call to
+        `TrySendUsingHttp3Async` (method absent) and treats `QuicConnection.IsSupported` as
+        constant false (`ldc.i4.0`), clearing `_http3Enabled`, although `System.Net.Quic.dll`
+        works. The arm64 12.0.0-dev feasibility `System.Net.Http.dll` (sha256
+        `a64a9c72...85623b6`) has the same trimmed path, consistent with library-build
+        ILLink resolving a PlatformNotSupported `System.Net.Quic` flavor
+        (`IsSupported => false`). This is a runtime-pack build/trimming blocker requiring a
+        runtime pack rebuild, not a KaihongOS limitation or probe-switch issue; no runtime
+        source changes are staged.
       - **Presented-surface capture recovered on the test image**: after adding
         `ohos.permission.ACCESSIBILITY_EXTENSION_ABILITY` and
         `ohos.permission.CAPTURE_SCREEN` to the disposable root test service,
@@ -441,11 +457,13 @@ and workload packaging are proven.
         auto-createdump remains unsupported/unsafe on this image pending a platform
         procfs/dump policy decision.
     - Detailed logs/hashes are in the stage-2 note. No x64 release/feed/GA claim;
-      physical/KVM stock-image validation, public-network TLS, Kestrel/SocketsHttpHandler
-      HTTP/3 end-to-end (direct QUIC loopback passes; `AllowHttp3` default is already true
-      on OHOS), official x64 MAUI pack and the createdump procfs/policy decision remain
-      open; x64 multi-window is recorded unsupported on this image, and presented-surface
-      capture is proven via `uitest screenCap` with the test-service permissions.
+      physical/KVM stock-image validation, public-network TLS, HTTP/3 client enablement
+      (direct QUIC loopback and direct h3 handshake to Kestrel pass, but the runtime-pack
+      `System.Net.Http.dll` was built with `TrySendUsingHttp3Async` trimmed out; needs a
+      runtime build/ILLink fix and rebuilt packs), official x64 MAUI pack and the createdump
+      procfs/policy decision remain open; x64 multi-window is recorded unsupported on this
+      image, and presented-surface capture is proven via `uitest screenCap` with the
+      test-service permissions.
 
 ## 3. What "start support" should mean (staged plan)
 
