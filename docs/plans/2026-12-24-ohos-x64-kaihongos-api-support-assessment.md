@@ -248,6 +248,41 @@ and workload packaging are proven.
     local test certificate fixtures injected only into the disposable VM image (no
     network/TLS socket or external communication); the x64 NativeAOT local cross-build needed
     a test-only ILCompiler/libclrjit staging workaround described in the stage-2 note.
+- Further clean-install probes (boot17-boot19) validated on the same QEMU TCG VM:
+  - **ASP.NET Core** signed HAP (116,529,450 B, sha256 `d37fae4d...54cd0`): minimal Kestrel
+    listener on `127.0.0.1` + `HttpClient` self-test returned
+    `X64_HAP_ASPNET_RESULT ok ... ping=pong echo=echo-ok sha=b5b36be...8aa08
+    framework=.NET 12.0.0-dev`; host `run_app exited: 0`. Full `hello-web`
+    suite (Razor/SignalR/cookie auth/DataProtection/HTTPS/H2C/QUIC) was not run on x64.
+  - **Real TLS/SslStream handshake** signed HAP (99,684,880 B, sha256 `a81810ce...086b1`;
+    local cert fixtures, tzdata 2026.6, trust mode `both`): `tls custom ok=True
+    detail=Tls13`, `tls system ok=True detail=Tls13`; self-signed, expired and wrong-host
+    rejected with `AuthenticationException`; chain custom/system True, self
+    `UntrustedRoot`, expired `NotTimeValid`; TZDIR `zones=419` + `Europe/Berlin` DST
+    offsets. Loopback-only; no external/public network TLS.
+  - **MAUI/x64 graphics/UI** signed probe HAP (107,685,978 B, sha256 `09231a21...59dc`),
+    built from net12 proposal-branch prebuilt MAUI slice assemblies + x64 runtime pack:
+    `X64_HAP_MAUI_RESULT state=drawn draws=2 ... drawn:rect=420x140,settled,
+    lifecycle:Background,lifecycle:Foreground ... pid=4523`; host status shows
+    `window 'main' registered`, `surface state=0 ... 857x499`,
+    `canvas 857x499 ready`, `canvas presented (857x499)`, `window created (Window),
+    content=ContentPage`, `accessibility provider status=1`. This proves managed MAUI
+    host/window/custom GraphicsView draw/present/lifecycle on x64; no pixel readback
+    (snapshot_display JPEG write failed) and no official x64 MAUI workload pack yet.
+  - **Diagnostics/`createdump`** is blocked by the app-sandbox procfs: `createdump.so` is
+    staged/executable and launches with `-d -n -f`, but `/proc` is mounted
+    `hidepid=invisible,gid=3009`; a child shell cannot see `/proc/<parent>/mem` or
+    `/proc/<parent>/status`, and `/proc/self/mem` is denied. `createdump` therefore fails
+    with `Invalid process id: open(/proc/3809/mem) FAILED No such file or directory (2)`,
+    exit 255, no dump file. Needs a platform/privileged-context or stock-image check; not a
+    pass.
+  - x64 SDK shell template gap found: `packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/
+    pages/Index.ets` `resolvePayloadDir` only probes `arm64-v8a`/`arm64` (not `x86_64`), so
+    later context publication can set `AppContext.BaseDirectory` to the nonexistent
+    `<filesDir>/dotnet` (observed in boot17/boot19) while `Assembly.Location` stays in the
+    bundle `libs/x86_64`. Needs a targeted workload fix before support claims.
+  - Detailed logs/hashes are in the stage-2 note. No x64 release/feed/GA claim; physical/
+    KVM stock-image validation remains open.
 
 ## 3. What "start support" should mean (staged plan)
 
