@@ -301,10 +301,10 @@ jobs:
           base="$PWD/x64-probe"
           mkdir -p "$base/workload/feed"
           curl -fsSL --retry 3 --connect-timeout 20 -o "$base/workload.tar.gz" \
-            https://github.com/springmin/ohos-workload/releases/download/ci-openharmony-workload-12-r8/openharmony-workload-1.0.22.tar.gz
-          echo "0aa27cf2b483ecc8ec508c5c1448ae809031046745ee0652b32fc4a5a7dd7221  $base/workload.tar.gz" | sha256sum -c -
+            https://github.com/springmin/ohos-workload/releases/download/ci-openharmony-workload-12-r9/openharmony-workload-1.0.23.tar.gz
+          echo "3c29d3d0e7586805687e6d2e59c0ac00b54547261b2954ec431fc18e5a43052b  $base/workload.tar.gz" | sha256sum -c -
           tar -xzf "$base/workload.tar.gz" -C "$base"
-          cp -a "$base/openharmony-workload-1.0.22/feed/." "$base/workload/feed/"
+          cp -a "$base/openharmony-workload-1.0.23/feed/." "$base/workload/feed/"
           cp -a "$PWD/x64-packs/." "$base/workload/feed/"
           # Feasibility-only x64 OpenHarmony runtime pack from the arch-neutral managed
           # ref assemblies; a real x64 sdk-ohos pack is a separate follow-up.
