@@ -277,34 +277,46 @@ and workload packaging are proven.
     exit 255, no dump file. Needs a platform/privileged-context or stock-image check; not a
     pass.
   - x64 SDK shell template gap fixed and carried into active Sdk pack `1.0.10` (pack bumped
-    from 1.0.9; manifest/WorkloadDependencies `1.0.23`; local bundle
-    `openharmony-workload-1.0.23.tar.gz` 92,938,254 B sha256 `76fc69d7...e7d45`, installed
-    into the minimal 12.0 x64 SDK replacing Sdk 1.0.9 with 1.0.10):
+    from 1.0.9; manifest/WorkloadDependencies `1.0.23`; published fork prerelease
+    `ci-openharmony-workload-12-r9` bundle `openharmony-workload-1.0.23.tar.gz`
+    93,586,518 B sha256 `3c29d3d0...3052b`, installed into the minimal 12.0 x64 SDK
+    replacing Sdk 1.0.9 with 1.0.10):
     `Index.ets` `resolvePayloadDir` now probes `x86_64` alongside `arm64-v8a`/`arm64`;
     rebuilt `modules.ui.abc` 650,452 B, sha256
     `c846762b6984ace947ac6bf2a99e852bbb783cfa0cee638d78a8176b3c2dcc96`, provenance
-    refreshed, `selftest-12-workload.sh` 50/50, `selftest-build-arkts-shell.sh` 220/0,
+    refreshed; `selftest-12-workload.sh` 52/52 (incl. offline Internal.Assets flow),
+    `selftest-x64-probes.sh` 63/63, `selftest-build-arkts-shell.sh` 220/0,
     `selftest-host-trust.sh` 9/9. Boot20 QEMU TCG custom-CA/TZ probe
     (`x64hap-tlsdiag-release4.hap`) reports
     `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and host
-    `set_app_context: unchanged snapshot, replay skipped`; boot21/boot22 with 1.0.10-built
-    HAPs repeat the unchanged-context status. Historical packs/r8 were not rewritten;
-    publishing/repack pin updates pending.
-  - Expanded application coverage (boot21/boot22, 1.0.10 shell):
-    - ASP.NET Core signed HAP `x64hap-webfull-release2.hap` (116,615,181 B, sha256
-      `b797605a1ed29ee2a021130f1ac9aba270fb20b2649f5dc94d616b5b1ab3b10d`):
-      `X64_HAP_WEB_FULL_RESULT ok passed=15 failed=0` covering Kestrel HTTP/1.1, MVC API,
-      Razor view, Blazor negotiate + `HtmlRenderer`, SignalR negotiate + JSON hub invoke over
-      WebSocket, raw WebSocket echo, cookie auth, DataProtection, h2c HTTP/2, HTTPS HTTP/1.1
-      + HTTP/2 (self-signed), SHA1 and diagnostics; loopback-only, `quic=false`/`http3=false`.
-      Probe notes: `RequiresAspNetWebAssets=false` needed because minimal 12 SDK lacks offline
-      `Microsoft.AspNetCore.App.Internal.Assets 12.0.0-dev`; `LocalApplicationData` was empty
-      so DataProtection keys used `<temp>/local-share/dp-keys`. Production/public-network TLS,
-      restart persistence and QUIC remain open.
+    `set_app_context: unchanged snapshot, replay skipped`; boot21-boot24 with 1.0.10-built
+    HAPs repeat the unchanged-context status. Historical packs/r8 were not rewritten.
+  - Offline ASP.NET static web assets package: `scripts/fetch-aspnetcore-internal-assets.sh`
+    stages `Microsoft.AspNetCore.App.Internal.Assets.12.0.0-dev.nupkg` (derived from pinned
+    dotnet12 build `12.0.0-alpha.1.26624.101`, source sha256 `fe7e3747...b9ccff`, derived
+    649,829 B sha256 `3603ccdf...f9dfe`) into `.feed-extra`; `pack-workload-bundle.sh`
+    requires and packs it into 12.0 x64 bundle feeds (fail-closed if absent).
+  - Expanded application coverage (boot21-boot24, 1.0.10 shell):
+    - ASP.NET Core signed HAP `x64hap-webfull-release4.hap` (122,295,578 B, sha256
+      `7eaba6bb11e51b725dd5a65aed9d62bb2a31576b95bb3e53816ae59f21b215df`): two launches
+      separated by force-stop returned `X64_HAP_WEB_FULL_RESULT ok passed=18 failed=0` with
+      `static-web-assets=ok(len=250527)`, `razor-page=ok`, `dp-persist=ok(new)` then
+      `ok(reused)`, plus Kestrel HTTP/1.1, MVC API/Razor views, Blazor negotiate +
+      `HtmlRenderer`, SignalR JSON hub over WebSocket, raw WebSocket echo, cookie auth,
+      DataProtection, h2c HTTP/2, HTTPS HTTP/1.1+HTTP/2 and diagnostics (`quic=false`);
+      loopback-only. HAP sandbox needs explicit `ContentRootPath=AppContext.BaseDirectory`/
+      `WebRootPath=wwwroot` for `MapStaticAssets` and explicit `files/dp-keys` because
+      `LocalApplicationData` is empty. Production/public-network TLS, revocation/proxy and
+      QUIC remain open.
     - MAUI/x64 signed HAP `x64hap-maui-release3.hap` (107,685,323 B, sha256
-      `61b9f8e0...63a382`): draw/canvas present/accessibility status unchanged, and
-      `uitest uiInput click` injection produced `tapped` in result; snapshot JPEG still
-      failed (no pixel readback); official x64 MAUI workload pack still open.
+      `61b9f8e0...63a382`): draw/canvas present/accessibility provider status and
+      per-window action listener + `tapped` from `uitest uiInput click` passed; snapshot JPEG
+      failed, QEMU monitor screendump showed uninitialized VGA, `uitest dumpLayout` timed out
+      (no pixel readback); official x64 MAUI workload pack still open.
+  - Durable probe sources/build script now in `ohos-workload/test/x64-probes/`
+    (`web-full`, `tls-diag`, `maui-graphics`, `build-probes.sh`); offline contract gate
+    `selftest-x64-probes.sh` is wired into `ohos-workload-selftest` workflow and
+    `build-probes.sh` built all three x64 probes successfully.
   - Detailed logs/hashes are in the stage-2 note. No x64 release/feed/GA claim; physical/
     KVM stock-image validation remains open.
 

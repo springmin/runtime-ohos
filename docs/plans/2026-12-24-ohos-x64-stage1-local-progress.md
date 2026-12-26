@@ -411,34 +411,46 @@ host and verified as ELF x86-64.
     open(/proc/3809/mem) FAILED No such file or directory (2)` and writes no dump. Scoped
     platform limitation; not a pass.
   - x64 Sdk template fix carried into active Sdk pack `1.0.10` (pack bump from 1.0.9;
-    manifest/dependencies `1.0.23`; local bundle `openharmony-workload-1.0.23.tar.gz`
-    92,938,254 B sha256 `76fc69d7547d9963770fdc63592e930efd2da5cede6df5ad8f8b8166c06e7d45`,
+    manifest/dependencies `1.0.23`; published fork prerelease
+    `ci-openharmony-workload-12-r9` with bundle `openharmony-workload-1.0.23.tar.gz`
+    93,586,518 B sha256 `3c29d3d0e7586805687e6d2e59c0ac00b54547261b2954ec431fc18e5a43052b`,
     installed into minimal 12.0 x64 SDK replacing 1.0.9 with 1.0.10, workload list
     `openharmony 1.0.23/12.0.100`): `Index.ets` `resolvePayloadDir` includes `x86_64`,
     rebuilt `modules.ui.abc` 650,452 B sha256 `c846762b...dcc96`, provenance refreshed;
-    `selftest-12-workload.sh` 50/50, `selftest-build-arkts-shell.sh` 220/0,
-    `selftest-host-trust.sh` 9/9, `lint-packs.sh` 147/21 OK, BundledVersions --check OK.
-    Boot20 verified `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and
-    `set_app_context: unchanged snapshot, replay skipped`; boot21/boot22 with 1.0.10 HAPs
-    repeat it. Historical packs/r8 not rewritten; publishing/pin updates pending.
-  - Expanded application coverage (boot21/boot22, new 1.0.10 shell):
-    - ASP.NET Core signed HAP `x64hap-webfull-release2.hap` (116,615,181 B, sha256
-      `b797605a1ed29ee2a021130f1ac9aba270fb20b2649f5dc94d616b5b1ab3b10d`):
-      `X64_HAP_WEB_FULL_RESULT ok passed=15 failed=0 ... health=ok;root=ok;mvc-api=ok;
-      sha1=ok;razor-view=ok;blazor-render=ok;blazor-negotiate=ok;signalr-negotiate=ok;
-      websocket-ws=ok;cookie-auth=ok;dataprotection=ok;h2c=ok;https-h1=ok;https-h2=ok;
-      diagnostics=ok framework=.NET 12.0.0-dev`; host `run_app exited: 0`. Loopback only,
-      `quic=false`/`http3=false` (no libmsquic); probe used `RequiresAspNetWebAssets=false`
-      (offline `Microsoft.AspNetCore.App.Internal.Assets 12.0.0-dev` absent in minimal SDK)
-      and `<temp>/local-share/dp-keys` because `LocalApplicationData` empty.
+    `selftest-12-workload.sh` 52/52, `selftest-x64-probes.sh` 63/63,
+    `selftest-build-arkts-shell.sh` 220/0, `selftest-host-trust.sh` 9/9,
+    `lint-packs.sh` 147/21 OK, BundledVersions --check OK. Boot20 verified
+    `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and
+    `set_app_context: unchanged snapshot, replay skipped`; boot21-boot24 with 1.0.10 HAPs
+    repeat it. Historical packs/r8 not rewritten.
+  - Offline ASP.NET static web assets package:
+    `scripts/fetch-aspnetcore-internal-assets.sh` stages
+    `Microsoft.AspNetCore.App.Internal.Assets.12.0.0-dev.nupkg` from pinned dotnet12
+    `12.0.0-alpha.1.26624.101` (source sha256 `fe7e3747...b9ccff`, derived 649,829 B
+    sha256 `3603ccdf...f9dfe`) into `.feed-extra`; `pack-workload-bundle.sh` requires it for
+    12.0 x64 bundles and includes it in the release feed.
+  - Expanded application coverage (boot21-boot24, new 1.0.10 shell):
+    - ASP.NET Core signed HAP `x64hap-webfull-release4.hap` (122,295,578 B, sha256
+      `7eaba6bb11e51b725dd5a65aed9d62bb2a31576b95bb3e53816ae59f21b215df`): boot24 two
+      runs separated by force-stop returned `X64_HAP_WEB_FULL_RESULT ok passed=18 failed=0`
+      with `static-web-assets=ok(len=250527)`, `razor-page=ok`, `dp-persist=ok(new)` then
+      `ok(reused)` (files/dp-keys + dp-token.txt), plus Kestrel/MVC/Razor/Blazor/SignalR/
+      WebSocket/cookie auth/DataProtection/h2c/HTTPS HTTP1+HTTP2/diagnostics
+      (`quic=false`); loopback only. HAP sandbox needs explicit
+      `ContentRootPath=AppContext.BaseDirectory`/`WebRootPath=wwwroot` and explicit files
+      path for DataProtection because `LocalApplicationData` is empty.
     - MAUI signed HAP `x64hap-maui-release3.hap` (107,685,323 B, sha256
       `61b9f8e021325f95b3f22c319e5a681f84caca2cae3318125c1302ba9e63a382`): draw/canvas
-      present/accessibility unchanged, `uitest uiInput click` produced `tapped`;
-      `snapshot_display` JPEG write still failed (no pixel readback).
+      present/accessibility provider status + per-window action listener + `tapped` from
+      `uitest uiInput click`; snapshot JPEG failed, QEMU monitor screendump uninitialized
+      VGA, `uitest dumpLayout` timed out (no pixel readback).
+  - Durable probes: `ohos-workload/test/x64-probes/` now contains `web-full`,
+    `tls-diag`, `maui-graphics`, `build-probes.sh`; `selftest-x64-probes.sh` (63 checks) is
+    wired into the selftest workflow and `build-probes.sh` built all three x64 HAPs against
+    local feed + workload 1.0.10.
 - Remaining limits: QEMU TCG emulation with harness timing patches; physical/KVM stock-image
   validation; createdump/dump artifact blocked by app-sandbox procfs; production `hello-web`
-  coverage beyond local loopback (DataProtection restart persistence, public-network TLS,
-  revocation/proxy, QUIC/HTTP3); official x64 MAUI workload/package + pixel readback;
-  long-running behavior; publishing/repack pin updates for 1.0.23/Sdk 1.0.10. No x64
-  release/feed/GA claim; arm64
-  API 20/23/26 remains the primary release gate and 11.0.2 stays frozen.
+  coverage beyond local loopback (public-network TLS, revocation/proxy, QUIC/HTTP3);
+  official x64 MAUI workload/package + pixel readback; long-running behavior. No x64
+  release/feed/GA claim; arm64 API 20/23/26 remains the primary release gate and 11.0.2
+  stays frozen.

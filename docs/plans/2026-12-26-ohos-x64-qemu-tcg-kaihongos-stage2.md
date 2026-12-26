@@ -325,51 +325,70 @@ instead of the boot19 fallback context refresh. The source fix was originally ma
 active dev Sdk pack 1.0.9; it was then carried into the 1.0.10 pack bump (see below).
 Historical 1.0.7/1.0.8/1.0.9 packs and the published r8 bundle were not rewritten.
 
-### Sdk 1.0.10 local repack and expanded application coverage (boot21/boot22)
+### Sdk 1.0.10 repack, release r9 and expanded application coverage (boot21-boot24)
 
-- **Pack bump / local bundle**: `ohos-workload` copied the fixed Sdk pack 1.0.9 ->
+- **Pack bump / release r9**: `ohos-workload` copied the fixed Sdk pack 1.0.9 ->
   `1.0.10`, bumped manifest/WorkloadDependencies to `1.0.23`, regenerated
-  `OpenHarmony.BundledVersions.targets`, and built local bundle
-  `openharmony-workload-1.0.23.tar.gz` (92,938,254 B, sha256
-  `76fc69d7547d9963770fdc63592e930efd2da5cede6df5ad8f8b8166c06e7d45`). Installing the
-  bundle into the minimal 12.0 x64 test SDK replaced Sdk pack 1.0.9 with 1.0.10
+  `OpenHarmony.BundledVersions.targets`, and published fork prerelease
+  `ci-openharmony-workload-12-r9` with bundle
+  `openharmony-workload-1.0.23.tar.gz` (93,586,518 B, sha256
+  `3c29d3d0e7586805687e6d2e59c0ac00b54547261b2954ec431fc18e5a43052b`) and `SHA256SUMS`.
+  The bundle also carries `Microsoft.AspNetCore.App.Internal.Assets.12.0.0-dev.nupkg`
+  in `feed/` for offline Razor/Blazor static-web-assets restore on the minimal 12.0 SDK:
+  `scripts/fetch-aspnetcore-internal-assets.sh` downloads pinned public dotnet12 build
+  `12.0.0-alpha.1.26624.101` (source sha256
+  `fe7e374747dff93824fcebced93e9b2f8d8cc3ddced2db2038b7a7bce1b9ccff`), rewrites only the
+  package version to `12.0.0-dev`, drops the invalidated signature, and pins derived
+  649,829 B sha256 `3603ccdf3870cef2cdec7162964ea4f6a5d737eeb8afd159d74a6dc02b2f9dfe`;
+  `pack-workload-bundle.sh` fails closed for 12.0 x64 bands without it. Installing the
+  bundle into the minimal 12.0 x64 test SDK cleanly replaced Sdk pack 1.0.9 with `1.0.10`
   (`dotnet workload list`: `openharmony 1.0.23/12.0.100`). Offline gates passed:
-  `selftest-12-workload.sh` 50/50, `selftest-build-arkts-shell.sh` 220/0,
-  `selftest-host-trust.sh` 9/9, `lint-packs.sh` 147 files/21 packs OK, and
-  `generate-bundled-versions.sh --check` OK. Published r8/1.0.22 and workflow defaults were
-  left unchanged (local feasibility repack is unpublished).
-- **MAUI/x64 regression + touch (boot21)**: signed `x64hap-maui-release3.hap` (107,685,323 B,
-  sha256 `61b9f8e021325f95b3f22c319e5a681f84caca2cae3318125c1302ba9e63a382`, built with
-  the 1.0.10 shell, embedded abc sha256 `c846...dcc96`) clean-installed/started and returned
+  `selftest-12-workload.sh` 52/52, `selftest-x64-probes.sh` 63/63 (wired into the
+  `ohos-workload-selftest` workflow), `selftest-build-arkts-shell.sh` 220/0,
+  `selftest-host-trust.sh` 9/9, `lint-packs.sh` 147 files/21 packs OK,
+  `generate-bundled-versions.sh --check` OK and `check-no-absolute-paths.sh` OK. Release
+  r9 keeps historical r8/1.0.22 untouched; workflow defaults in `ohos-workload` and
+  `sdk-ohos` point at 1.0.23/r9.
+- **MAUI/x64 regression + touch (boot21/boot23)**: signed `x64hap-maui-release3.hap`
+  (107,685,323 B, sha256
+  `61b9f8e021325f95b3f22c319e5a681f84caca2cae3318125c1302ba9e63a382`, built with the
+  1.0.10 shell, embedded abc sha256 `c846...dcc96`) clean-installed/started and returned
   `state=drawn draws=2 ... drawn:rect=420x140,settled` plus host canvas `857x499 ready` and
   `canvas presented (857x499)`, `window created (Window), content=ContentPage`,
-  `accessibility provider status=1` and `set_app_context: unchanged snapshot, replay
-  skipped`. Five `uitest uiInput click` injections (all `No Error`) reached the app:
-  the post-touch result includes `tapped` from the root `TapGestureRecognizer`.
-  `snapshot_display -f ...jpeg` still failed to write the file (`snapshot_rc=255`, no
-  screenshot/pixel readback).
-- **Expanded ASP.NET Core local-loopback suite (boot21/boot22)**: signed
-  `x64hap-webfull-release2.hap` (116,615,181 B, sha256
-  `b797605a1ed29ee2a021130f1ac9aba270fb20b2649f5dc94d616b5b1ab3b10d`, built with the 1.0.10
-  shell) clean-installed/started and wrote:
-  `X64_HAP_WEB_FULL_RESULT ok passed=15 failed=0
-  dpDir=/data/storage/el2/base/haps/entry/temp/local-share/dp-keys
-  health=ok;root=ok;mvc-api=ok;sha1=ok;razor-view=ok;blazor-render=ok;
-  blazor-negotiate=ok;signalr-negotiate=ok;websocket-ws=ok;cookie-auth=ok;
-  dataprotection=ok;h2c=ok;https-h1=ok;https-h2=ok;diagnostics=ok
-  framework=.NET 12.0.0-dev`, with host `run_app exited: 0`. This exercised Kestrel
-  HTTP/1.1, MVC view/API routing, Razor view rendering, Blazor Server negotiation +
-  `HtmlRenderer`, SignalR negotiate + JSON hub invocation over WebSocket, raw WebSocket
-  echo, cookie authentication round trip, DataProtection protect/unprotect, h2c HTTP/2,
-  HTTPS HTTP/1.1 + HTTP/2 with generated self-signed certificate, SHA1 and diagnostics.
-  All traffic was local loopback; `diagnostics` reported `quic=false`/`http3=false` (no x64
-  libmsquic). The probe needed `RequiresAspNetWebAssets=false` because the minimal 12 SDK
-  lacks offline `Microsoft.AspNetCore.App.Internal.Assets 12.0.0-dev` for `.razor` static
-  assets, and fell back to `<temp>/local-share/dp-keys` because
-  `SpecialFolder.LocalApplicationData` was empty in the HAP sandbox (real apps must use an
-  explicit writable path). An initial boot21 probe build was 11/15 only because the test
-  client sent GET to negotiate endpoints (405) and did not create the DataProtection key
-  directory (500); both probe issues were fixed for release2.
+  `accessibility provider status=1` + per-window action listener registered, and
+  `set_app_context: unchanged snapshot, replay skipped`. Five `uitest uiInput click`
+  injections (all `No Error`) produced `tapped` from the root `TapGestureRecognizer`.
+  Pixel readback remains unavailable: guest `snapshot_display -f ...jpeg` exits 255 with
+  JPEG write failure, QEMU monitor `screendump` returns 640x480 "Guest has not initialized
+  the display (yet)" (the ArkUI surface is not attached to the VGA console), and
+  `uitest dumpLayout` timed out (rc=124).
+- **Expanded ASP.NET Core local-loopback suite (boot24)**: signed
+  `x64hap-webfull-release4.hap` (122,295,578 B, sha256
+  `7eaba6bb11e51b725dd5a65aed9d62bb2a31576b95bb3e53816ae59f21b215df`, built with the
+  1.0.10 shell and offline Internal.Assets package) was launched twice with
+  `aa force-stop` between runs and no reinstall. Both runs returned
+  `X64_HAP_WEB_FULL_RESULT ok passed=18 failed=0` with host `run_app exited: 0`:
+  `health`, `root`, `mvc-api`, `sha1`, `razor-view`, `razor-page`,
+  `static-web-assets=ok(len=250527)` (`_framework/blazor.web.js` from the package via
+  `MapStaticAssets`), `blazor-render`, `blazor-negotiate`, `signalr-negotiate` JSON hub
+  invoke over WebSocket, `websocket-ws`, `cookie-auth`, `dataprotection`,
+  `dp-persist=ok(new)` on run 1 then `dp-persist=ok(reused)` on run 2 (key ring
+  `files/dp-keys/key-*.xml` and `files/dp-token.txt` persisted), `h2c=ok(http/2)`,
+  `https-h1=ok(tls)`, `https-h2=ok(tls-http/2)`, `diagnostics=ok(quic=false)`. All traffic
+  was local loopback, no public network; QUIC/HTTP3 is absent without x64 libmsquic.
+  Two HAP-sandbox requirements were fixed in the probe: `WebApplication.CreateBuilder` must
+  set `ContentRootPath=AppContext.BaseDirectory` and `WebRootPath=wwwroot` or
+  `MapStaticAssets` returns 404 (host cwd is not the payload dir), and DataProtection uses
+  explicit `HOME/files/dp-keys` because `SpecialFolder.LocalApplicationData` is empty.
+  Earlier boot21/22 release2 probe (15/15) had used `RequiresAspNetWebAssets=false`
+  before the Internal.Assets package was staged; boot24 supersedes that with default
+  static assets and persistence enabled.
+- **Durable probe suite**: the three probes now live in `ohos-workload/test/x64-probes/`
+  (`web-full`, `tls-diag`, `maui-graphics`, offline cert fixtures and `build-probes.sh`).
+  `build-probes.sh` verified all three x64 HAP builds against local feed + installed
+  workload 1.0.10, asserted `ets/modules.abc` equals the active pack shell
+  `c846762b...dcc96` and `libs/x86_64/.dotnet-payload.json` is present. The next step is
+  adding a physical/KVM runtime job; current CI only runs offline contract selftests.
 
 ## Remaining limits
 
@@ -381,15 +400,15 @@ Historical 1.0.7/1.0.8/1.0.9 packs and the published r8 bundle were not rewritte
   74.2 globalization; TZDIR bundle/timezone lookup/DST; local X.509 chain and real local
   `SslStream` TLS 1.3 handshakes (custom/system positive, self/expired/wrong-host
   negative) with trust mode `both`; expanded local-loopback ASP.NET Core
-  (Kestrel/MVC/Razor/Blazor/SignalR/WebSocket/cookie auth/DataProtection/h2c/HTTPS HTTP1+HTTP2);
-  MAUI/x64 host window creation, custom `GraphicsView` draw, canvas present, lifecycle,
-  accessibility provider status and tap input. Still unvalidated or blocked:
-  `createdump` dump output (app sandbox procfs `hidepid=invisible` prevents opening
-  `/proc/<parent>/mem`), automatic crash-dump path and dump analysis, production `hello-web`
-  coverage beyond local loopback (DataProtection restart persistence, public-network TLS,
-  certificate revocation/proxy cases, QUIC/HTTP3), MAUI pixel readback/official x64 MAUI
-  workload packs, long-running/stress behavior, and stock-image timing. The x64 SDK
-  `Index.ets` `resolvePayloadDir` fix is applied in active Sdk pack 1.0.10 with local
-  feasibility bundle 1.0.23; publishing/repack pin updates remain pending.
+  (Kestrel/MVC/Razor Pages/Blazor/SignalR/WebSocket/cookie auth/DataProtection restart
+  persistence/static web assets/h2c/HTTPS HTTP1+HTTP2); MAUI/x64 host window creation,
+  custom `GraphicsView` draw, canvas present, lifecycle, accessibility provider status and
+  tap input. Sdk pack 1.0.10 / manifest 1.0.23 and offline Internal.Assets feed flow are
+  published as fork prerelease r9. Still unvalidated or blocked: `createdump` dump output
+  (app sandbox procfs `hidepid=invisible` prevents opening `/proc/<parent>/mem`), automatic
+  crash-dump path and dump analysis, production `hello-web` coverage beyond local loopback
+  (public-network TLS, certificate revocation/proxy cases, QUIC/HTTP3), MAUI pixel
+  readback/official x64 MAUI workload packs, long-running/stress behavior, and stock-image
+  timing.
 - No x64 release/feed/GA decision, no release tags, no change to frozen `11.0.2`; arm64
   API 20/23/26 remains the primary release gate.
