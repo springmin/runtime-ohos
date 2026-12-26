@@ -456,14 +456,53 @@ and workload packaging are proven.
         child still cannot open the parent proc entries. Unprivileged app-sandbox
         auto-createdump remains unsupported/unsafe on this image pending a platform
         procfs/dump policy decision.
+    - **HTTP/3 client runtime-pack trim fix (P0) and boot35 (2026-12-26)**: root cause was
+      cross-targeting ILLink implementation-reference resolution in `eng/illink.targets`:
+      OpenHarmony has no `-openharmony` managed TFM, and `GetProjectWithBestTargetFrameworks`
+      with the `net12.0-openharmony` candidate mapped to the platform-agnostic `net12.0`
+      `System.Net.Quic` flavor (`IsSupported => false`, PNSE), so ILLink trimmed
+      `HttpConnectionPool.TrySendUsingHttp3Async` from runtime-pack `System.Net.Http.dll`
+      (both x64 and arm64 12.0.0-dev feasibility packs); predicates were already correct
+      (`isLinux=true`, `allowHttp3=true`). Fork-local fix `d838dbe27cd` adds
+      `_GetOpenHarmonyProjectWithBestTargetFrameworksForILLink`, selected when
+      `TargetsOpenHarmony=true`, resolving implementation refs with the `-linux` candidate
+      (`net12.0-linux` -> `net12.0-unix`) without changing the portable RID graph.
+      `ohos-x64-feasibility.yml` run `51952951541` (`build-x64` success) produced the rebuilt
+      runtime pack `Microsoft.NETCore.App.Runtime.openharmony-x64.12.0.0-dev.nupkg`
+      (18,186,814 B, sha256
+      `b781c612a2449f35ce0d478c0ae3ef44e38ed0fa2c6b86e880030ff47eb0057a`) whose
+      `System.Net.Http.dll` (sha256
+      `6bfdb4d6139a08c732481c4f7cc9e7db014a3aaba8796b2935c775200e62a6a0`) retains
+      `TrySendUsingHttp3Async` (IL verified). Its managed probe failed only because the
+      workflow downloaded r8 workload 1.0.22 lacking x86_64 ICU assets; pin fixed to
+      r9/1.0.23 in `3c40df260f8`, and rerun `51957945095` succeeded (all three jobs
+      including `x64 DockerHarmony managed probe`). Boot35 installed signed
+      `x64hap-webfull.hap` (129,175,998 B, sha256
+      `4e9da98757a923fd214fc38926570dd6e73af0fe935436c1c26fbf69de756283`, fixed pack +
+      1.0.11 shell abc sha256 `32e40841...80979`) (`bm install rc=0`, `aa start rc=0`) and
+      returned `X64_HAP_WEB_FULL_RESULT ok passed=23 failed=0` with
+      `https-h3=ok(ok(http/3))`, `quic-loopback=ok(ok(loopback))`,
+      `quic-kestrel=ok(ok(alpn=h3))`,
+      `diagnostics=ok(ok(quic=true,allowHttp3=true,isLinux=true,isOpenHarmony=true))`,
+      `run_app exited: 0`; the 189,771 B console log shows `InjectNewHttp3ConnectionAsync`
+      and `HTTP/3 GET https://127.0.0.1:5443/health - 200` over loopback. The final signed
+      JIT probe HAPs with the fixed pack are `x64hap-console-jit.hap` (99,365,658 B, sha256
+      `83cb6359...1141de527`), `x64hap-tlsdiag.hap` (99,779,701 B, sha256
+      `7ee15032...902d9cd5`), `x64hap-webfull.hap` (129,175,998 B, sha256
+      `4e9da987...756283`) and `x64hap-maui.hap` (107,773,197 B, sha256
+      `e9a6acb3...2d93b60`); `hap-sign-tool verify-app` passed. `ohos-workload` committed the
+      detailed VMware/physical manual and kit scripts (`6b4cfbba122` on
+      `feature/openharmony-12`, mirrored `970d5a5` on `feat/x64-icu-bundle`) and published
+      prerelease `x64-kaihongos-test-kit-20261226` with `x64-kaihongos-test-kit.tar.gz`
+      (216,242,983 B, sha256
+      `340282f5ad67a2998d9e1c1b939acfba013dea5742ad237af2da68833185966f`).
     - Detailed logs/hashes are in the stage-2 note. No x64 release/feed/GA claim;
-      physical/KVM stock-image validation, public-network TLS, HTTP/3 client enablement
-      (direct QUIC loopback and direct h3 handshake to Kestrel pass, but the runtime-pack
-      `System.Net.Http.dll` was built with `TrySendUsingHttp3Async` trimmed out; needs a
-      runtime build/ILLink fix and rebuilt packs), official x64 MAUI pack and the createdump
-      procfs/policy decision remain open; x64 multi-window is recorded unsupported on this
-      image, and presented-surface capture is proven via `uitest screenCap` with the
-      test-service permissions.
+      physical/KVM stock-image validation, public-network TLS and public-network HTTP/3,
+      official x64 MAUI pack and the createdump procfs/policy decision remain open; x64
+      multi-window is recorded unsupported on this image, presented-surface capture is
+      proven via `uitest screenCap` with the test-service permissions, and the x64
+      runtime-pack HTTP/3 client trim blocker was fixed in `d838dbe27cd` and validated
+      loopback on boot35 (`passed=23 failed=0`, `https-h3=ok(http/3)`).
 
 ## 3. What "start support" should mean (staged plan)
 
