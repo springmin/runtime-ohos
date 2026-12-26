@@ -284,9 +284,15 @@ and workload packaging are proven.
     `Index.ets` `resolvePayloadDir` now probes `x86_64` alongside `arm64-v8a`/`arm64`;
     rebuilt `modules.ui.abc` 650,452 B, sha256
     `c846762b6984ace947ac6bf2a99e852bbb783cfa0cee638d78a8176b3c2dcc96`, provenance
-    refreshed; `selftest-12-workload.sh` 52/52 (incl. offline Internal.Assets flow),
-    `selftest-x64-probes.sh` 91/91, `selftest-build-arkts-shell.sh` 220/0,
-    `selftest-host-trust.sh` 9/9. Boot20 QEMU TCG custom-CA/TZ probe
+    refreshed; `selftest-12-workload.sh` 53/53 (incl. offline Internal.Assets flow and
+    the 1.0.11 shell-guard contract), `selftest-x64-probes.sh` 105/105,
+    `selftest-build-arkts-shell.sh` 220/0, `selftest-host-trust.sh` 9/9. The unpublished
+    next dev repack is manifest/dependencies `1.0.24` / Sdk pack `1.0.11` (UI shell
+    `modules.ui.abc` 652,472 B, sha256
+    `32e4084104f982626a07683543b5d88fe8ebfa15df20d19d5a298110b7980979`, provenance
+    matching `Index.ets` sha `529707d2...81e21`; headless unchanged; r9/1.0.23/Sdk 1.0.10
+    remains the published/CI-pinned prerelease and historical packs are unchanged).
+    Boot20 QEMU TCG custom-CA/TZ probe
     (`x64hap-tlsdiag-release4.hap`) reports
     `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64` and host
     `set_app_context: unchanged snapshot, replay skipped`; boot21-boot24 with 1.0.10-built
@@ -351,17 +357,95 @@ and workload packaging are proven.
       before timeout on boot29). Window content offsets calibrated `(211,169)` (window
       `[211,132,857,536]`) and `(259,217)` (`[259,180,857,536]` after desktop settle);
       boots27/28 showed input is ignored while `bootstrap0` holds focus until desktop
-      settles. `Application.OpenWindow` requested shell subwindow `sub-1`; shell
-      `SubWindow.ets` failed with `Cannot read property getWindowProperties of undefined`
-      (`subwindow:Failed:...code=-1`). `uitest dumpLayout`/`screenCap` and
-      `snapshot_display` remain unavailable on this QEMU image (broadcast reply timeout /
-      a11y UI-test ability permission; `Failed to get display pixelMap`; JPEG write
-      failure even with developer mode true; VGA monitor uninitialized). Non-fatal shell
-      chrome warnings: `getBundleInfoForSelfSync of undefined`, `window decor ... Capability
-      not supported`, `setWindowTitle` capability.
-  - Detailed logs/hashes are in the stage-2 note. No x64 release/feed/GA claim; physical/
-    KVM stock-image validation, presented-surface screenshot, shell subwindow, public
-    TLS/QUIC and official x64 MAUI pack remain open.
+      settles. `Application.OpenWindow` requested shell subwindow `sub-1`; the shell
+      `Index.ets` `createSubWindow` path failed with `Cannot read property getWindowProperties
+      of undefined` (`subwindow:Failed:...code=-1`) because KaihongOS resolved
+      `createSubWindowWithOptions` with `undefined`. Without the two test-service permissions
+      below, `uitest dumpLayout`/`screenCap` failed (broadcast reply timeout / a11y UI-test
+      ability permission; `Failed to get display pixelMap`) and `snapshot_display` failed
+      (JPEG write error even with developer mode true; VGA monitor uninitialized). Non-fatal
+      shell chrome warnings: `getBundleInfoForSelfSync of undefined`, `window decor ...
+      Capability not supported`, `setWindowTitle` capability.
+    - **Boot30-boot33 characterization** (same test-image-only timing accommodations):
+      - **Offline HTTPS CONNECT proxy** in `x64hap-webfull-release6.hap` (122,324,143 B,
+        sha256 `b7a17cb8...32a79c`, boot30) returned
+        `X64_HAP_WEB_FULL_RESULT ok passed=21 failed=0` with
+        `https-proxy=ok(connect=1)` (loopback `CONNECT 127.0.0.1:5443` tunnel to Kestrel
+        HTTPS with self-signed cert accepted by probe handler) and
+        `https-h3=ok(skipped:quic-unsupported)` / `diagnostics=ok(quic=false)` because the
+        HAP omitted `libmsquic.so`. A locally cross-built x86_64 `libmsquic.so` (MsQuic
+        2.6.4 + static OpenSSL 3.5.10, 6,715,968 B, sha256
+        `ff9d6417...3b885`, `NEEDED=libc.so`, cached at
+        `/storage/Users/currentUser/ohos-x64-assets/msquic/lib/libmsquic.so`) is consumed
+        by `build-probes.sh` via `X64_MSQUIC_LIB`. Boot31
+        `x64hap-webfull-release7.hap` (129,098,572 B, sha256 `97d5d193...e1570`)
+        reported `diagnostics=ok(quic=true)` (libmsquic loaded/`System.Net.Quic` available)
+        but `https-h3=fail(...unable to establish HTTP/3 connection)`. Boot32 probe
+        release8 enabled the documented `System.Net.SocketsHttpHandler.Http3Support`
+        AppContext switch and added a direct `quic-loopback` check; direct QUIC server failed
+        on missing mandatory `DefaultCloseErrorCode`/`DefaultStreamErrorCode` in the probe
+        options (default -1 fails validation, sending TLS alert UserCanceled), fixed in
+        release9. Boot33 `x64hap-webfull-release9.hap` (129,116,095 B, sha256
+        `969eb0e7...b418a`) returned `passed=21 failed=1` with
+        `quic-loopback=ok(ok(loopback))` and
+        `diagnostics=ok(ok(quic=true,allowHttp3=true,isLinux=true,isOpenHarmony=true))`;
+        only Kestrel `https-h3` failed (`HttpRequestException:Requesting HTTP version 3.0
+        with version policy RequestVersionExact while unable to establish HTTP/3
+        connection.`, no inner exception). The diagnostics disproved the earlier predicate
+        hypothesis: `TargetsLinux` is true for `TargetOS=openharmony`, so
+        `OperatingSystem.IsLinux()` is true, `GlobalHttpSettings.AllowHttp3` already defaults
+        true, and `System.Net.Quic/Interop/msquic.cs` already selects Linux constants (no
+        runtime predicate fix is needed or staged). Direct QUIC loopback works; Kestrel H3
+        end-to-end remains open (release10 checks default `AllowHttp3`, a direct QUIC h3
+        handshake to Kestrel and System.Net.Http/Quic diagnostics).
+      - **Presented-surface capture recovered on the test image**: after adding
+        `ohos.permission.ACCESSIBILITY_EXTENSION_ABILITY` and
+        `ohos.permission.CAPTURE_SCREEN` to the disposable root test service,
+        `uitest dumpLayout` saved 14,654 B JSON (23 nodes: window `[211,132][1068,668]`,
+        `DecorBar`, title `Text` `x64hap-maui`, `XComponent` `[211,169][1068,668]`, `A11Y`
+        button, system buttons), and `uitest screenCap` saved a valid 1280x800 RGBA PNG
+        (267,777 B, sha256
+        `37a9f17bbdb5e22a53bdf64d9b263993beafa527770e5bd2e205ffa7c83c0ae8`; both `.png`
+        and `.jpeg` outputs are PNG) whose pixels match the MAUI palette and geometry
+        (`#FF6B35` GraphicsView `[219,177]-[622,300]`, `#FF4500` BoxView
+        `[227,403]-[526,482]`, `#4169E1` Button `[227,535]-[359,582]`).
+        `snapshot_display` still fails (`.png` suffix rejected; `.jpeg` write fails while
+        DMS reports `GetScreenSnapshot: Failed to get pixelmap from RS, return nullptr!`);
+        its failure is a snapshot_display/DMS-RS path limitation, not absence of a
+        presented surface. These two permissions are test-image service accommodations,
+        not product changes.
+      - **Subwindow platform limit**: boot30 `x64hap-maui-release8.hap` (107,717,900 B,
+        sha256 `061198fe...5566d8a`, embedded guard shell abc sha256
+        `32e40841...80979`) kept a11y/pixels unchanged and changed the former TypeError
+        into `window.findWindow(...) failed: ... The window is not created or destroyed.`
+        (`1300002`) with `subwindow:Failed:...code=801`. The KaihongOS 6.1 x86 runtime
+        neither returns nor creates a child window for `createSubWindowWithOptions`;
+        x64 multi-window is therefore marked unsupported on this image (the shell guard
+        is staged in the unpublished 1.0.11 Sdk pack so future runtimes fail honestly).
+      - **createdump boundary**: boot31/boot32 `x64hap-tlsdiag-release8.hap`
+        (99,408,916 B, sha256 `7b722dbf...598a72`; built without tzdata so TZPROBE was
+        unset/1 zone) preserved TLS/trust/revocation results and reported
+        `PROCDIAG proc_mount=proc /proc proc rw,relatime,gid=3009,hidepid=invisible`, app
+        `dumpable_before=0`, `SHELLDIAG` child `/proc/4796/mem` and status ENOENT, and
+        `CREATEDUMP exit=255 ... open(/proc/4796/mem) FAILED No such file or directory
+        (2) ... Failure took 4ms`. After the dump attempt, `PROCBLOCK ... gid=20020058
+        dumpable_before=0 prctl_set_rc=0 ... dumpable_after=1 restore_rc=0
+        self_mem_after=exists=True open=True parent_mem_after=exists=False
+        self_maps=ok(...) core_pattern=core ptrace_scope=<absent>`. Boot30 (calling
+        `PR_SET_DUMPABLE=1` before createdump) made the app stop producing a result for
+        the 900 s poll as createdump entered the ptrace-attach/suspend path. A privileged
+        root service in gid `readproc` can read `/proc/<pid>/mem` and maps, but
+        `createdump` only dumps its parent PID (no target-PID option; boot32 root
+        invocation returned `Unrecognized argument`), so an app-spawned unprivileged
+        child still cannot open the parent proc entries. Unprivileged app-sandbox
+        auto-createdump remains unsupported/unsafe on this image pending a platform
+        procfs/dump policy decision.
+    - Detailed logs/hashes are in the stage-2 note. No x64 release/feed/GA claim;
+      physical/KVM stock-image validation, public-network TLS, Kestrel/SocketsHttpHandler
+      HTTP/3 end-to-end (direct QUIC loopback passes; `AllowHttp3` default is already true
+      on OHOS), official x64 MAUI pack and the createdump procfs/policy decision remain
+      open; x64 multi-window is recorded unsupported on this image, and presented-surface
+      capture is proven via `uitest screenCap` with the test-service permissions.
 
 ## 3. What "start support" should mean (staged plan)
 
