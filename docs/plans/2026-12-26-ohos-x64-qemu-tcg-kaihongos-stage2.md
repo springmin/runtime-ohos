@@ -172,6 +172,142 @@ wrote private-temp result files and host status files:
     external communication); an expired `tzoffset` formatting bug in the first probe build
     was fixed in release2 (boot16 result shown above).
 
+## Extended probes (boot17-boot19: ASP.NET Core, TLS/SslStream, createdump, MAUI/x64 UI)
+
+The same QEMU TCG VM and disposable test images were used. Each probe HAP was clean-installed
+after `bm uninstall` (`rc=0`), installed with the 300 s `bm install` timeout (`rc=0`),
+confirmed with `bm dump`, and started with `aa start` (`start ability successfully.`, attempt 1).
+All results below are from the guest data image after the run.
+
+### ASP.NET Core (boot17)
+
+Signed HAP `x64hap-web-release.hap` (116,529,450 B, sha256
+`d37fae4dce6b3268c38160dd8dd98329d4e12f043fdfabeac100cbb5cfd54cd0`; `hap-sign-tool
+verify-app` success): a minimal `Microsoft.NET.Sdk.Web` Kestrel app bound to
+`IPAddress.Loopback` port 0, serving `GET /ping` -> `pong`, `GET /sha` ->
+SHA-256 of `openharmony-x64`, and `POST /echo` -> body echo; the app calls itself over
+loopback with `HttpClient` and writes a result file. Result:
+
+`X64_HAP_ASPNET_RESULT ok url=http://127.0.0.1:37625 ping=pong echo=echo-ok
+sha=b5b36be420f09d78b9f09e7d7ed85540cb99a58ed3a5ac04df8101bde218aa08 framework=.NET 12.0.0-dev`
+
+Host status showed `run_app exited: 0` and the ArkUI surface frame drawn (`857x499`). This
+validates the ASP.NET Core runtime pack plus a real Kestrel listener/HttpClient loopback
+request in the x64 HAP; it is not the full `hello-web` suite (Razor/SignalR/cookie auth/
+DataProtection/h2c/HTTPS/QUIC were not run on x64), and no inbound external network was used.
+
+### Real TLS/SslStream handshake and trust (boot17 and boot19)
+
+The combined diagnostic HAP (`x64hap-tlsdiag-release3.hap`, 99,684,880 B, sha256
+`a81810cec26b9e12eaa167768c4ec1b7d047cc223fe21ddd57b6176ee086b1`; signed, `verify-app`
+success; built with tzdata 2026.6, `OpenHarmonyTrustMode=both` and
+`OpenHarmonyCaBundle=certs/custom-root.pem`) ran local loopback TLS servers/clients using
+.NET `SslStream` with the generated X.509 fixtures, in addition to chain, TZDIR and
+`createdump` probes. Result fields:
+
+- `TRUSTPROBE env cert_file=/data/storage/el1/bundle/entry/libs/x86_64/trust-ca.pem
+  cert_dir=/system/etc/security/certificates`
+- `TRUSTPROBE chain custom ok=True status=[]`
+- `TRUSTPROBE chain system ok=True status=[]`
+- `TRUSTPROBE chain self ok=False status=[UntrustedRoot]`
+- `TRUSTPROBE chain expired ok=False status=[NotTimeValid]`
+- `TRUSTPROBE tls custom ok=True detail=Tls13`
+- `TRUSTPROBE tls system ok=True detail=Tls13`
+- `TRUSTPROBE tls self ok=False detail=AuthenticationException:...`
+- `TRUSTPROBE tls expired ok=False detail=AuthenticationException:...`
+- `TRUSTPROBE tls wrong_host ok=False detail=AuthenticationException:...`
+- `TZPROBE tzdir=/data/storage/el2/base/haps/entry/files/tzdata tzid=Europe/Berlin
+  tzoffset=jan=01:00:00,jul=02:00:00 zones=419`
+
+Host status showed `trust: mode=both ca=.../trust-ca.pem ... app=1 system=1`,
+`TZDIR=.../files/tzdata`, `runtime-mode=jit`, `globalization: invariant=0 icu=1 data=app`,
+and `run_app exited: 0`. An earlier build (boot17, `x64hap-tlsdiag-release.hap`, 99,668,830 B,
+sha256 `b4304901e31ddb5a50e17201b69ba51a3ab8b322f57c4e22d8069e8a078ace56`) produced the same
+TLS/trust/TZ results; a default-trust rebuild (boot18, `x64hap-tlsdiag-release2.hap`,
+99,351,651 B, sha256 `917a8da569a0f0ffaa0e08d9a447b90cdf4edd0970d28605a577eb38a2f5bc18`)
+also passed the system-certificate `tls system ok=True detail=Tls13` handshake. All TLS
+sockets were local loopback fixtures; no public network or external host was contacted.
+
+### Diagnostics / `createdump` (boot19)
+
+The signed HAP stages the diagnostic ELF as `libs/x86_64/createdump.so` (mode 0755,
+`RUNPATH=$ORIGIN`, `libmscordaccore.so`/`libmscordbi.so` next to it), as expected by the
+enforcing-image device-compat rewrite. An initial probe build looked for `createdump` only in
+`AppContext.BaseDirectory` and reported `createdump missing` (boot17); the corrected probe
+searches `Assembly.Location` as well and launches `createdump -d -n -f <temp>x64hap-tlsdiag.dmp`.
+The tool now starts and dumps its diagnostics, but cannot create a dump in the KaihongOS app
+sandbox:
+
+- `PROCDIAG pid=3809 ppid=418 self_mem=exists=True open=False
+  UnauthorizedAccessException hr=0x80070005 ... parent_mem=exists=False`
+- `PROCDIAG proc_mount=proc /proc proc rw,relatime,gid=3009,hidepid=invisible 0 0`
+- `PROCDIAG status=... Pid: 3809 | PPid: 418 | Uid: 20020058 ... | CapEff: 0 ...`
+- a child `/system/bin/sh` also saw `/proc/3809/mem` and `/proc/3809/status` as
+  `No such file or directory` while `/proc/self/mem` existed for the child;
+- `CREATEDUMP exit=255 exists=False size=0 ... stdout=[... Target process is alive]
+  stderr=[Invalid process id: open(/proc/3809/mem) FAILED No such file or directory (2)
+  Failure took 4ms]`
+
+This is a platform procfs visibility restriction (`hidepid=invisible`, `gid=3009`) rather than
+a missing tool or launch failure: the app/child process cannot see the parent's `/proc/<pid>/`
+directory and `/proc/self/mem` is denied, so `createdump`'s required `open("/proc/<target>/mem")`
+fails before memory/thread capture. No dump artifact was produced. Automatic crash dump or
+dump reading/analysis was not validated; this needs a platform/privileged-context check or a
+device image whose procfs exposes the app process to its child. Recorded as a scoped
+limitation, not a pass.
+
+### MAUI/x64 graphics/UI (boot18 and boot19)
+
+A signed x64 MAUI probe HAP `x64hap-maui-release2.hap` (107,685,978 B, sha256
+`09231a2161cf40eb76be382698fca94ac78592908c9542c780872e64798059dc`; `verify-app` success)
+was built with the `net12.0-openharmony23.0` x64 SDK flow from a minimal project referencing
+the net12 `net12.0-openharmony23.0` MAUI slice assemblies prebuilt in the proposal checkout
+(`Microsoft.Maui`, `Microsoft.Maui.Controls`, `Microsoft.Maui.Graphics`,
+`Microsoft.Maui.Essentials`, `Microsoft.Maui.Controls.Xaml`,
+`Microsoft.AspNetCore.Components.WebView.Maui`) and `Microsoft.OpenHarmony.Hosting`/
+`Microsoft.OpenHarmony.Maui.Graphics` from the x64 runtime pack. The app uses
+`MauiApp.CreateBuilder().UseOpenHarmony().UseMauiApp<App>()` and
+`OpenHarmonyMauiAppHost.Run`, with a `ContentPage` containing labels, a custom
+`GraphicsView`/`IDrawable` (draws an orange-red rectangle and text), a `BoxView` and a
+`Button`; `resources/rawfile/app.json` points at `x64hap-maui.dll`. This is feasibility using
+prebuilt slice artifacts, not an official MAUI workload pack or a product change.
+
+Both clean-install boots rendered and stayed alive. Result (boot18; boot19 repeated the same
+events with `pid=4668`):
+
+`X64_HAP_MAUI_RESULT state=drawn draws=2
+events=surface:state=Created,frame:first,run:starting-host,window-built,window-created,app-started,window-activated,drawn:rect=420x140,settled,lifecycle:Background,lifecycle:Foreground
+last_extra=Foreground framework=.NET 12.0.0-dev pid=4523`
+
+Host status contained `[openharmony-host] window 'main' registered (xcomponent
+'ohos_dotnet_surface' primary=1) windows=1`, `surface state=0 ... 857x499`,
+`[maui] openharmony build 12.0.0-dev abi=x64 provider=1`,
+`[maui] application handler attached`, `[maui] window created (Window), content=ContentPage`,
+`[openharmony-host] canvas 857x499 ready`, `[openharmony-host] canvas presented (857x499)`,
+`[x64-maui] drawn rect=420x140`, `[maui] accessibility provider status=1` and foreground/
+background lifecycle notifications. Thus the managed MAUI host, Controls window creation,
+custom `GraphicsView` drawing, canvas present, accessibility-provider attachment and
+foreground/background lifecycle all executed on x64 under QEMU TCG. Non-fatal shell
+capability gaps appeared in hilog (`[maui] bundle info read failed: ... getBundleInfoForSelfSync
+of undefined`, `window decor window unavailable: Capability not supported`, `set window title
+failed: ... setWindowTitle`), but they did not prevent the window/canvas/draw. A
+`snapshot_display -f /data/local/tmp/x64test9-maui.jpeg` attempt reached display 0 (1280x800)
+but failed writing the JPEG (`snapshot_rc=255`), so no screenshot/pixel-readback artifact was
+captured; rendering evidence is the drawable callback and host canvas-present telemetry.
+
+### x64 SDK shell context gap observed
+
+Source inspection of the installed Sdk pack
+(`packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/pages/Index.ets`) shows
+`resolvePayloadDir` probes only `arm64-v8a` and `arm64` under `libs`, not `x86_64`. On the custom-CA/TZ probes (boot17 and boot19) the app observed
+`BaseDirectory=/data/storage/el2/base/haps/entry/files/dotnet` while
+`AssemblyLocation=/data/storage/el1/bundle/entry/libs/x86_64/x64hap-tlsdiag.dll`; on the
+default probe (boot18) `BaseDirectory` was the bundle `libs/x86_64` directory. This is a
+test-harness/SDK template x64 gap (it can affect `AppContext.BaseDirectory` and app-relative
+payload lookups after the shell page publishes context); the probe's createdump lookup was
+changed to use `Assembly.Location`, and no SDK/shell source change was made for this
+validation round.
+
 ## Remaining limits
 
 - Emulated QEMU TCG only; no KVM x86 host and no physical x86_64 machine. Repeated/stock
@@ -179,9 +315,16 @@ wrote private-temp result files and host status files:
   watchdog, test root CA injection) still needs a KVM VM or physical KaihongOS x86_64
   target.
 - Validated so far: signed JIT HAP and signed NativeAOT HAP install/launch; bundled ICU
-  74.2 globalization; TZDIR bundle/timezone lookup/DST; local X.509 chain custom/system
-  positive + self/expired negative with trust mode `both`. Still unvalidated: ASP.NET Core
-  app, real TLS/SslStream handshake/public network trust, MAUI/x64 graphics/ArkUI rendering,
-  diagnostics/`createdump`, long-running/stress behavior, and stock-image timing.
+  74.2 globalization; TZDIR bundle/timezone lookup/DST; local X.509 chain and real local
+  `SslStream` TLS 1.3 handshakes (custom/system positive, self/expired/wrong-host
+  negative) with trust mode `both`; ASP.NET Core minimal Kestrel loopback app; MAUI/x64
+  host window creation, custom `GraphicsView` draw, canvas present and lifecycle.
+  Still unvalidated or blocked: `createdump` dump output (app sandbox procfs
+  `hidepid=invisible` prevents opening `/proc/<parent>/mem`), automatic crash-dump path
+  and dump analysis, full `hello-web` ASP.NET Core suite/cookie auth/DataProtection/
+  HTTPS/H2C/QUIC, public-network TLS and certificate revocation/proxy cases, MAUI pixel
+  readback/official x64 MAUI workload packs, long-running/stress behavior, and stock-image
+  timing. The x64 SDK `Index.ets` `resolvePayloadDir` ABI gap noted above also needs a
+  targeted workload fix before any support claim.
 - No x64 release/feed/GA decision, no release tags, no change to frozen `11.0.2`; arm64
   API 20/23/26 remains the primary release gate.

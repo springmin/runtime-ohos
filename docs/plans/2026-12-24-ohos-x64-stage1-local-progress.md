@@ -379,7 +379,44 @@ host and verified as ELF x86-64.
     `run_app exited: 0`. Trust chain was offline/local only (no network/TLS socket or external
     communication); system-root positive fixture was injected only into the disposable system
     image.
+- 2026-12-26 boot17-boot19 extended QEMU TCG probes (clean uninstall/install/start on the same
+  disposable test images; full details in
+  `2026-12-26-ohos-x64-qemu-tcg-kaihongos-stage2.md`):
+  - **ASP.NET Core** signed HAP `x64hap-web-release.hap` (116,529,450 B, sha256
+    `d37fae4dce6b3268c38160dd8dd98329d4e12f043fdfabeac100cbb5cfd54cd0`): minimal Kestrel
+    loopback app returned `X64_HAP_ASPNET_RESULT ok url=http://127.0.0.1:37625 ping=pong
+    echo=echo-ok sha=b5b36be420f09d78b9f09e7d7ed85540cb99a58ed3a5ac04df8101bde218aa08
+    framework=.NET 12.0.0-dev`; host `run_app exited: 0`. Not the full `hello-web` suite.
+  - **Real TLS/SslStream + trust/TZ** signed HAP `x64hap-tlsdiag-release3.hap` (99,684,880 B,
+    sha256 `a81810cec26b9e12eaa167768c4ec1b7d047cc223fe21ddd57b6176ee086b1`): local loopback
+    `SslStream` TLS 1.3 handshake custom/system `ok=True detail=Tls13`; self/expired/
+    wrong_host rejected with `AuthenticationException`; chain custom/system True, self
+    `UntrustedRoot`, expired `NotTimeValid`; `TZPROBE tzdir=.../files/tzdata
+    tzid=Europe/Berlin tzoffset=jan=01:00:00,jul=02:00:00 zones=419`; host `trust: mode=both
+    ... app=1 system=1`, `run_app exited: 0`. Loopback-only; no public network contact.
+  - **MAUI/x64 graphics/UI** signed HAP `x64hap-maui-release2.hap` (107,685,978 B, sha256
+    `09231a2161cf40eb76be382698fca94ac78592908c9542c780872e64798059dc`) built from net12
+    proposal-branch prebuilt MAUI slice assemblies + x64 runtime pack: clean install/start,
+    `X64_HAP_MAUI_RESULT state=drawn draws=2 events=surface:state=Created,frame:first,
+    run:starting-host,window-built,window-created,app-started,window-activated,
+    drawn:rect=420x140,settled,lifecycle:Background,lifecycle:Foreground last_extra=Foreground
+    framework=.NET 12.0.0-dev pid=4523`; host `window 'main' registered`, surface
+    `857x499`, `canvas 857x499 ready`/`canvas presented (857x499)`,
+    `window created (Window), content=ContentPage`,
+    `accessibility provider status=1`. Prebuilt slice feasibility only; no official x64 MAUI
+    workload pack and no screenshot/pixel readback (`snapshot_display` JPEG write failed).
+  - **createdump** staged as signed `libs/x86_64/createdump.so` and launched with `-d -n -f`,
+    but app sandbox procfs is `hidepid=invisible,gid=3009`: `/proc/<parent>/mem` is ENOENT and
+    `/proc/self/mem` denied, so `createdump` exits 255 with `Invalid process id:
+    open(/proc/3809/mem) FAILED No such file or directory (2)` and writes no dump. Scoped
+    platform limitation; not a pass.
+  - x64 Sdk template gap found: `packs/Microsoft.OpenHarmony.Sdk/1.0.9/templates/ets/pages/
+    Index.ets` `resolvePayloadDir` only probes `arm64-v8a`/`arm64`, so context publication can
+    leave `AppContext.BaseDirectory` at nonexistent `<filesDir>/dotnet` (observed boot17/
+    boot19; boot18 saw libs/x86_64) while `Assembly.Location` stays under bundle `libs/x86_64`.
+    Candidate workload fix; not changed in this validation round.
 - Remaining limits: QEMU TCG emulation with harness timing patches; physical/KVM stock-image
-  validation, x64 ASP.NET Core/live TLS handshake/diagnostics, MAUI/x64 graphics/ArkUI, and
-  long-running behavior are still pending. No x64 release/feed/GA claim; arm64 API 20/23/26
-  remains the primary release gate and 11.0.2 stays frozen.
+  validation; createdump/dump artifact blocked by app-sandbox procfs; full `hello-web` suite
+  and public-network TLS; official x64 MAUI workload/package + pixel readback; x64 SDK
+  `resolvePayloadDir` ABI gap; long-running behavior. No x64 release/feed/GA claim; arm64
+  API 20/23/26 remains the primary release gate and 11.0.2 stays frozen.
