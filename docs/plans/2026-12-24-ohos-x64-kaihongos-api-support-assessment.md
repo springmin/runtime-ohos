@@ -10,9 +10,14 @@ locally (2026-12-25). On 2026-12-26 signed JIT and NativeAOT x64 HAPs were insta
 on the official KaihongOS 6.1.2.00 x86 image in a QEMU TCG VM; clean uninstall/install
 (`rc=0`), managed globalization (`cultures=860`), TZDIR (`zones=419`, Europe/Berlin offsets),
 and local X.509 chain trust (`both` mode custom+system) probes passed, with test-image-only
-accommodations; physical x86_64/KVM validation and release gates remain pending. See
-`2026-12-24-ohos-x64-stage1-local-progress.md` and
-`2026-12-26-ohos-x64-qemu-tcg-kaihongos-stage2.md` for details.
+accommodations. On 2026-12-28 the same signed kit was validated on an **unmodified stock
+KaihongOS 6.1.2.00 x86_64 VMware VM**: all runtime checks passed (JIT/AOT/WebFull 23/23
+including HTTP/3, MAUI/input/801 subwindow, 10-minute stability, and all three capture
+methods), with `createdump` still blocked by the stock procfs boundary and the probe-local
+`system-root.pem` chain/TLS expected to be rejected (`PartialChain`/`AuthenticationException`)
+because that private fixture root is not in the stock system CA store; physical bare-metal/KVM
+and release gates remain pending. See `2026-12-24-ohos-x64-stage1-local-progress.md`,
+`2026-12-26-ohos-x64-qemu-tcg-kaihongos-stage2.md`, and section 2.7 below for details.
 **Related:** `2026-12-23-ohos-x64-and-upstream-ci-proposal.md` (L8),
 `2026-12-22-ohos-longterm-platform-schedule.md` (L8), `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`
 (L9), `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md`.
@@ -497,12 +502,79 @@ and workload packaging are proven.
       (216,242,983 B, sha256
       `340282f5ad67a2998d9e1c1b939acfba013dea5742ad237af2da68833185966f`).
     - Detailed logs/hashes are in the stage-2 note. No x64 release/feed/GA claim;
-      physical/KVM stock-image validation, public-network TLS and public-network HTTP/3,
-      official x64 MAUI pack and the createdump procfs/policy decision remain open; x64
-      multi-window is recorded unsupported on this image, presented-surface capture is
-      proven via `uitest screenCap` with the test-service permissions, and the x64
-      runtime-pack HTTP/3 client trim blocker was fixed in `d838dbe27cd` and validated
-      loopback on boot35 (`passed=23 failed=0`, `https-h3=ok(http/3)`).
+      public-network TLS and public-network HTTP/3, official x64 MAUI pack and the
+      createdump procfs/policy decision remain open; x64 multi-window is recorded
+      unsupported on stock 6.1.2.00, presented-surface capture works for all three
+      methods on the stock VMware image, and the x64 runtime-pack HTTP/3 client trim
+      blocker was fixed in `d838dbe27cd` and validated loopback on boot35 and on the
+      stock VMware VM (`passed=23 failed=0`, `https-h3=ok(http/3)`).
+
+### 2.7 2026-12-28 official stock KaihongOS 6.1.2.00 x86_64 VMware validation
+
+Unmodified official `KaihongOS 6.1.2.00` / `OpenHarmony-6.1.0.35` / API 23 /
+`x86_64_system` / `pc` / kernel `6.6.101` image on VMware Workstation Pro 17.6.4
+(Windows 11 host, UEFI, 8 vCPU, 16 GB RAM, 3D acceleration, 1280x800@1.00), using the
+signed HAPs from `x64-kaihongos-test-kit-20261226` (HAP binaries unchanged in the
+revised `x64-kaihongos-test-kit-20261228` manual-only revision):
+
+- **T0/T1 environment & packaging**: stock image, no test root CA or test-service
+  permissions injected; clean install/uninstall/start `rc=0` for all five HAPs; kit
+  SHA256 verification OK.
+- **T2 JIT / T3 NativeAOT**: `X64_HAP_RESULT ok culture=zh-Hans-CN cultures=860
+  framework=.NET 12.0.0-dev os=Linux 6.6.101 ...`, `BaseDirectory=/data/storage/el1/bundle/entry/libs/x86_64`,
+  ICU 74.2/app globalization, `run_app exited: 0`; AOT
+  `X64_HAP_AOT_RESULT ok ... dynamicCode=False`, `aot=1`, `aot entry rc=0`, `run_app exited: 0`.
+- **T4 TLS/trust/CRL/TZDIR/diagnostics**:
+  - `chain custom ok=True status=[]`, `tls custom ok=True detail=Tls13`;
+  - `chain self` (`UntrustedRoot`), `chain expired` (`NotTimeValid`),
+    `tls self/expired/wrong_host` correctly rejected;
+  - `chain system ok=False status=[PartialChain]` and `tls system ok=False
+    AuthenticationException` are the **expected stock-image negative result**: the
+    probe's `system-leaf.pem` is issued by private fixture `system-root.pem`
+    (`CN=Maui Trust Probe System Root`), which is not in the HAP `trust-ca.pem` and not
+    in the unmodified stock `/system/etc/security/certificates`. The QEMU test image
+    previously injected that fixture root; a stock image must reject it. This is not a
+    runtime regression. The manual was revised on 2026-12-28
+    (`ohos-workload` `d0e68c5` / mirrored `34c9c9e`) to state this stock/ injected
+    expectation and to require a separately declared injected test image for a positive
+    system-trust check.
+  - `REVOCATION ok=True`, `crl_requests=good=1,revoked=1`, revoked chain/TLS rejected;
+  - `TZPROBE ... zones=419`, Berlin `jan=01:00:00,jul=02:00:00`;
+  - `PROCDIAG proc_mount=proc /proc proc rw,relatime,gid=3009,hidepid=invisible 0 0`,
+    `dumpable_before=0`, `CREATEDUMP exit=255 ... open(/proc/25335/mem) FAILED No such
+    file or directory (2)`, `PROCBLOCK ... self_maps=ok(lines=4451,bytes=494403)`;
+    confirms the `createdump` procfs boundary on the stock image too.
+- **T5 ASP.NET Core loopback**: both runs `passed=23 failed=0`; run1
+  `dp-persist=ok(ok(new))`, run2 `ok(ok(reused))`; `https-h3=ok(ok(http/3))`,
+  `quic-loopback=ok(ok(loopback))`, `quic-kestrel=ok(ok(alpn=h3))`,
+  `diagnostics=ok(ok(quic=true,allowHttp3=true,isLinux=true,isOpenHarmony=true))`; status
+  `run_app exited: 0`. Existing console shutdown `ObjectDisposedException`/connection-abort
+  trace noise does not affect the result.
+- **T6/T7/T8 MAUI**: `state=drawn draws=2`, `nodes=9`
+  (`button=1+group=5+text=2+textInput=1`), `button=82,390`, `entry=66,340`,
+  `display=1280x800@1.00`, `announce=True`, `pixels:ok(fill=FF6B35FF,bg=FFFFFFFF)`;
+  system input produced tap/swipe-left/button-clicked and final `entry-text:x64probe`
+  (IME composition `向4`/`向` retry recorded in result), and `subwindow-open:...` then
+  `subwindow:Failed:surface=:id=0:bounds=0x0:code=801` followed by
+  Suspended/Resumed without crash.
+- **T9 capture/layout baseline**: on the stock image all three commands succeeded:
+  `uitest dumpLayout` JSON 23 nodes (`layout.json` 14,453 B, window `XComponent`
+  `[0,37][857,536]`, title `x64hap-maui`), `uitest screenCap` PNG 1280x800 RGBA
+  (`screen.png` 103,342 B, palette includes `#FF6B35`, `#FF4500`, `#483D8B`), and
+  `snapshot_display` JPEG 1280x800 (`snapshot.jpeg` 45,571 B).
+- **T10 stability/logs**: MAUI PID `25709` alive from 06:14:09 to 06:25:05
+  (~10m56s), `draws=32919`; hilog 6352 lines with zero `THREAD_BLOCK`, `AppFreeze`,
+  `LIFECYCLE_TIMEOUT`, fatal signals/segv/abort/crash markers.
+- **Artifacts**: full returned archive `x64-kit-results-20261228-062505.tar.gz` sha256
+  `6e966df9a26c0d41ebb044c4440706aacc99f8a68a9a3eb1ce9e7424a5b3b243`;
+  clean V6.1.2.00 archive `x64-kit-results-612-clean-20261228.tar.gz` sha256
+  `1cfa3437b97f76625e384e987efe4cb8b6d9ccf4e5d78f9e3a3e345cf0794865`;
+  verification report `V6.1.2.00-verification-report.md`. The report's strict
+  "not passed" label rests solely on the T4 system-fixture expectation corrected by the
+  2026-12-28 manual revision; runtime checks T0–T3, T4 custom/CRL/TZDIR/diagnostics,
+  T5–T11 all passed. Revised manual-only kit prerelease
+  `x64-kaihongos-test-kit-20261228` tarball sha256
+  `a580c5fe02aa97c8de0fe5670879646cb4dda62d8ebcb229464b1cd443025f28` (same HAP binaries).
 
 ## 3. What "start support" should mean (staged plan)
 
