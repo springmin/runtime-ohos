@@ -616,12 +616,48 @@ Same QEMU TCG VM and test-image-only timing accommodations:
   sha256 `340282f5ad67a2998d9e1c1b939acfba013dea5742ad237af2da68833185966f`) and
   `.sha256`. Physical x86_64/VMware stock-image verification remains the release gate.
 
+### Official stock KaihongOS 6.1.2.00 VMware validation (2026-12-28)
+
+The published kit was run on an unmodified stock `KaihongOS 6.1.2.00` x86_64 VMware VM
+(Windows 11 host, VMware Workstation Pro 17.6.4, UEFI, 8 vCPU/16 GB, 3D acceleration,
+1280x800@1.00; no QEMU test-image timing patches, test root CA or test-service permissions).
+Detailed artifacts and result hashes are recorded in the x64 assessment section 2.7.
+
+- All HAP clean install/uninstall/start operations succeeded (`rc=0`).
+- T2 JIT (`X64_HAP_RESULT ok ... cultures=860`, `BaseDirectory=.../libs/x86_64`, ICU 74.2,
+  `run_app exited: 0`) and T3 NativeAOT (`X64_HAP_AOT_RESULT ok ... dynamicCode=False`,
+  `aot=1`, `aot entry rc=0`, `run_app exited: 0`) passed.
+- T5 WebFull passed twice: `passed=23 failed=0`, run1 `dp-persist=ok(new)`, run2
+  `ok(reused)`, `https-h3=ok(http/3)`, QUIC loopback/Kestrel h3 and diagnostics ok,
+  `run_app exited: 0`.
+- T6/T7/T8 MAUI passed (`state=drawn`, `nodes=9`, `display=1280x800@1.00`,
+  `pixels:ok`, tap/swipe/button/entry final `x64probe`, subwindow guard `code=801` with
+  Suspended/Resumed and no crash).
+- T9 capture: unlike the QEMU test image, the stock official VM succeeded for all three
+  tools: `uitest dumpLayout` (23 nodes, 14,453 B JSON), `uitest screenCap` (1280x800 RGBA
+  PNG, 103,342 B) and `snapshot_display` (1280x800 JPEG, 45,571 B). The QEMU
+  `snapshot_display`/accessibility test-permission failures are therefore test-image
+  limitations, not stock-image limitations.
+- T4: custom chain/TLS (`Tls13`), negative self/expired/wrong_host, CRL good/revoked,
+  TZDIR `zones=419` offsets and procfs diagnostics passed. `chain system`/`tls system`
+  returned `PartialChain`/`AuthenticationException` **as expected on stock** because the
+  probe-local `system-root.pem` is not installed in `/system/etc/security/certificates`;
+  the QEMU test image had injected it. The manual was revised in `ohos-workload` `d0e68c5`
+  / mirrored `34c9c9e` and the manual-only kit prerelease `x64-kaihongos-test-kit-20261228`
+  (tarball sha256 `a580c5fe02aa97c8de0fe5670879646cb4dda62d8ebcb229464b1cd443025f28`,
+  same HAP binaries) records stock vs injected expectations.
+- `createdump` again failed with `open(/proc/25335/mem) ENOENT` under
+  `hidepid=invisible`/`dumpable=0`, confirming the platform boundary is present on stock too.
+- T10 stability: MAUI PID 25709 survived ~10m56s, `draws=32919`; hilog 6352 lines with no
+  `THREAD_BLOCK`/`AppFreeze`/`LIFECYCLE_TIMEOUT`/fatal crash markers. Full archive sha256
+  `6e966df9a26c0d41ebb044c4440706aacc99f8a68a9a3eb1ce9e7424a5b3b243`; clean archive
+  `1cfa3437b97f76625e384e987efe4cb8b6d9ccf4e5d78f9e3a3e345cf0794865`.
+
 ## Remaining limits
 
-- Emulated QEMU TCG only; no KVM x86 host and no physical x86_64 machine. Repeated/stock
-  behavior without the test-image timing patches (ability timeout ratio, app-freeze
-  watchdog, test root CA injection) still needs a KVM VM or physical KaihongOS x86_64
-  target.
+- QEMU TCG plus an unmodified stock KaihongOS 6.1.2.00 x86_64 VMware VM have been validated;
+  no KVM x86 host and no physical bare-metal x86_64 machine were used. Physical bare-metal
+  and host timing/performance behavior remain unvalidated.
 - Validated so far: signed JIT HAP and signed NativeAOT HAP install/launch; bundled ICU
   74.2 globalization; TZDIR bundle/timezone lookup/DST; local X.509 chain and real local
   `SslStream` TLS 1.3 handshakes (custom/system positive, self/expired/wrong-host
@@ -636,16 +672,17 @@ Same QEMU TCG VM and test-image-only timing accommodations:
   manifest 1.0.23 and offline Internal.Assets feed flow are published as fork prerelease r9;
   verified dev repack 1.0.24 / Sdk 1.0.11 adds the subwindow guard (53/53, 105/105
   selftests). The x64 probe HAP build gate is green in CI (`x64-probe-build`). Still
-  unvalidated or blocked: `createdump` dump output (app sandbox procfs `hidepid=invisible`,
-  dumpable=0; stock `createdump` is pid-less and a privileged helper cannot target the app
-  with it), automatic crash-dump path and dump analysis, production/public-network TLS and
-  public-network HTTP/3 beyond loopback (the runtime-pack HTTP/3 client trimming blocker
-  was fixed in `d838dbe27cd` and loopback `https-h3=ok(http/3)` passes on boot35 with the
-  rebuilt pack), shell subwindow/multi-window
-  (KaihongOS 6.1 x86
+  validated on both QEMU TCG and stock VMware. Still unvalidated or blocked: `createdump`
+  dump output (app sandbox procfs `hidepid=invisible`, dumpable=0; stock `createdump` is
+  pid-less and a privileged helper cannot target the app with it), automatic crash-dump
+  path and dump analysis, production/public-network TLS and public-network HTTP/3 beyond
+  loopback (the runtime-pack HTTP/3 client trimming blocker was fixed in `d838dbe27cd` and
+  loopback `https-h3=ok(http/3)` passes on boot35 and the stock VMware VM), shell
+  subwindow/multi-window (KaihongOS 6.1.2.00 stock x86
   `createSubWindowWithOptions` resolves `undefined`, `findWindow` 1300002; recorded
-  unsupported on this image, 1.0.11 guard reports 801), `snapshot_display` capture (DMS/RS
-  returns nullptr; `uitest screenCap` works with test permissions), official x64 MAUI
-  workload packs, long-running/stress behavior, and stock-image/KVM timing.
+  unsupported on this image, 1.0.11 guard reports 801), official x64 MAUI workload packs,
+  long-running/stress behavior, and physical bare-metal/KVM timing. `snapshot_display`,
+  `uitest dumpLayout` and `uitest screenCap` all work on the stock official image; the QEMU
+  capture limitations were test-image constraints.
 - No x64 release/feed/GA decision, no release tags, no change to frozen `11.0.2`; arm64
   API 20/23/26 remains the primary release gate.
