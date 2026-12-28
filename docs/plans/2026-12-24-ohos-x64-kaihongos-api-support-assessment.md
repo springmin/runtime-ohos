@@ -665,8 +665,13 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `65ec8cee0e533413c7ad3800aede89d93112f5fa13e46d07dd1210bf6c733a27`, fixed runtime DLL
   `6bfdb4d6...`, shell `32e40841...`; signed HAP 108,626,097 B sha256
   `943189bb468dff1c7ba4dc9b12eff7f1da1a93fec865d046dc488f0a0c2fafff`). Local feasibility
-  only (no templates/other TFMs, no official pack publish/tag); D1–D4/API board remains
-  pending.
+  only (no templates/other TFMs, no official pack publish/tag). Local QEMU TCG boot41
+  (disposable test image) ran the workload-built signed HAP to
+  `X64_HAP_MAUI_RESULT state=drawn draws=1 events=surface:state=Created,frame:first,run:starting-host,window-built,window-created,app-started,window-activated,drawn:rect=420x140`
+  with status `application handler attached`/`window created`/`canvas 857x499
+  ready/presented`/`accessibility provider status=1`; result file sha256
+  `aa26f0f9721aa5b2bc8d4c843ebf277cb120dc57ff364186fee74c84a0de3bff`. D1–D4/API board
+  remains pending.
 - **Local 12.0 dev repack refresh (2026-12-28)**: `ohos-workload` tracked runtime pack metadata
   was updated from the fixed packs (x64 repository commit `d838dbe27cd...`, `System.Net.Http.dll`
   sha256 `6bfdb4d6...`; arm64 repository commit `ba222af5...`, `System.Net.Http.dll` sha256
@@ -674,9 +679,10 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `dist/openharmony-workload-1.0.24.tar.gz` (93,646,325 B, sha256
   `c8c75f8e9e51a2efe7fdb143bde79897e734cc6b41be9be131fc634b689668c6`) was built and
   installed offline into a minimal-SDK copy (`openharmony 1.0.24/12.0.100`, Sdk pack 1.0.11
-  active, fixed DLL hashes preserved); no publish, tag, or CI pin change. x64 MAUI remains
-  without an official workload pack: the x64 MAUI probe still consumes prebuilt slice
-  assemblies via `X64_MAUI_LIBS`.
+  active, fixed DLL hashes preserved); no publish, tag, or CI pin change. x64 MAUI has a local
+  experimental `maui-openharmony` 12.0.0-dev workload pack (see bullet above) and passes
+  `UseMaui=true` probe build/run, but remains without an official Microsoft workload pack;
+  existing x64 kit probes still use `X64_MAUI_LIBS`.
 
 ### 2.9 2026-12-28 public-network capability track (separate from offline baseline)
 
@@ -686,9 +692,10 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
 - Probe: `ohos-workload/test/public-net-probe/` with read-only allowlisted checks (GET only,
   `UseProxy = false`, no credentials): DNS and system-trust TLS 1.2/1.3 to `api.github.com` and
   `cloudflare-quic.com`, HTTP/2 GET `https://api.github.com/` (with `User-Agent`), HTTP/3 GET
-  `https://cloudflare-quic.com/` via `System.Net.Quic` + bundled OHOS `libmsquic.so`, plus a
-  diagnostic-only online revocation chain build. Contract selftest
-  `ohos-workload/scripts/selftest-public-net-probe.sh` is 33/33.
+  `https://cloudflare-quic.com/` via `System.Net.Quic` + bundled OHOS `libmsquic.so`,
+  allowlisted negative `expired/self-signed/wrong.host/untrusted-root.badssl.com` TLS
+  endpoints (expected rejection), plus a diagnostic-only online revocation chain build.
+  Contract selftest `ohos-workload/scripts/selftest-public-net-probe.sh` is 33/33.
 - Arm64 real device (HAD-W32/HAD-W24 API 26, `demo.example.com`, fixed arm64 runtime pack):
   unsigned HAP 97,653,283 B sha256
   `bd0fa83c6c3401daa66a7b3456c987a069f0aef690859052901afca425c54173`; signed HAP 99,555,446 B
