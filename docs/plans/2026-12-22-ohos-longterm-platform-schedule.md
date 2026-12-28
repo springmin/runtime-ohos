@@ -396,11 +396,14 @@ fork/platform layer unless upstream policy changes explicitly.
   `revocation-api-github ok=True status=[]` (not a controlled CRL/OCSP test). HAP/result hashes
   and scope are in `2026-12-28-ohos-public-network-capability.md`; x64 public-net HAP was built
   locally (fixed x64 runtime pack `6bfdb4d6...`, x86_64 `libmsquic.so` `ff9d6417...`) and
-  local QEMU TCG boot38 (disposable stage-2 test image) returned
-  `PUBLICNET_RESULT ok passed=5 failed=0` (`Tls13` both hosts, HTTP/2 200, HTTP/3 200,
-  diagnostic revocation `ok=True status=[]`); boot36/37 transient cold TLS failures were
-  addressed with widened timeouts and a 3-attempt transient TLS retry (arm64 rerun 5/5).
-  Stock x64 public-network validation remains open.
+  local QEMU TCG boot38 (disposable stage-2 test image) returned positive-only 5/5;
+  after explicit user approval of badssl.com negative endpoints, the first arm64 9-check
+  run got 8/9 (transient wrong.host reset; retry added; clean arm64 rerun blocked by
+  locked device screen) and local QEMU TCG boot40 with the rebuilt x64 HAP returned
+  `PUBLICNET_RESULT ok passed=9 failed=0` (TLS 1.3 both hosts, HTTP/2 200, HTTP/3 200,
+  all four badssl endpoints rejected via AuthenticationException, diagnostic revocation
+  `ok=True status=[]`; result file sha256 `5465875d...6ca159b`). Stock x64 public-network
+  validation remains open.
 - Public-network track follow-through (2026-12-28): CI for `cd31992`/`2973cdd` is green
   (`ohos-workload-selftest` runs `52299428195`/`52299436152`; prior pushes also green); public
   evidence archived under `ohos-workload/dist/public-net-evidence-20261228/` and disposable

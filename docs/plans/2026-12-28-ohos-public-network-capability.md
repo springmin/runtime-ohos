@@ -1,9 +1,10 @@
 # 2026-12-28 OpenHarmony public-network capability track
 
-**Status:** separate capability track started; arm64 real-device public-network
-checks passed and x64 local QEMU TCG follow-up passed 5/5 (boot38; disposable
-test image, not stock VMware baseline). This is not part of the
-offline/local-loopback stock-image acceptance
+**Status:** separate capability track started; arm64 real-device positive checks
+passed 5/5 and x64 local QEMU TCG boot40 passed all 9/9 checks including the
+allowlisted badssl.com negative endpoints (disposable test image, not stock
+VMware baseline); clean arm64 9-check rerun is pending manual device unlock.
+This is not part of the offline/local-loopback stock-image acceptance
 gate and is not a product/public-network readiness or x64 release/GA claim.
 Release/freeze discipline is unchanged: `11.0.2` stays frozen, no new `-ohos`
 tags, historical releases/kit assets remain immutable, and stock system trust
@@ -178,18 +179,23 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   transport errors retried up to 3 attempts, with final transport rejection recorded as
   `ok(rejected:transport:...)`, never as accepted). The check count is 9 (5 positive +
   4 negative). No other third-party endpoint is enabled by default.
-- Allowlisted-negative result gap (to close on rerun): the first 9-check arm64 build/run
-  on 2026-12-28 produced `PUBLICNET_RESULT fail passed=8 failed=1` — expired/
-  self-signed/untrusted-root were rejected as expected while `wrong.host.badssl.com`
-  returned a transient `IOException` connection reset from the server; the probe now
-  retries that transient path. A clean arm64 rerun was blocked because the physical
-  device screen locked (`aa start` 10106102; requires manual unlock), and the rebuilt
-  arm64 HAP is unsigned-HAP 97,660,393 B sha256
-  `12a6bf6deebb1cd7fcbe8b28b5ecf41eb4848a1d3ead45e77d796ab9e6cacad8` / signed HAP
+- Allowlisted-negative results: the first 9-check arm64 build/run on 2026-12-28 produced
+  `PUBLICNET_RESULT fail passed=8 failed=1` — expired/self-signed/untrusted-root were
+  rejected as expected while `wrong.host.badssl.com` returned a transient `IOException`
+  connection reset; the probe now retries that transient path. The rebuilt arm64 HAP is
+  unsigned 97,660,393 B sha256
+  `12a6bf6deebb1cd7fcbe8b28b5ecf41eb4848a1d3ead45e77d796ab9e6cacad8` / signed
   99,562,278 B sha256
-  `18f4ab37e0a795af4a2b3a53053dc113bdb6b81fa4f43194ca3e9105f3f69dcc`. Local QEMU TCG
-  boot40 uses x64 HAP sha256 `de90ae9b307410c28cc8e813d2c82d95acf5237184ecebc3ac2362dc5f119ffc`;
-  update this entry with the final clean arm64/x64 9-check results when available.
+  `18f4ab37e0a795af4a2b3a53053dc113bdb6b81fa4f43194ca3e9105f3f69dcc`; a clean arm64
+  rerun is blocked because the physical device screen is locked (`aa start` 10106102;
+  manual unlock required). Local QEMU TCG boot40 with x64 HAP unsigned 104,270,020 B
+  sha256 `b91c11cf73929bf3de461ce8d105db8e89f37188047c04544c096c55456bff48` /
+  signed 106,168,796 B sha256
+  `de90ae9b307410c28cc8e813d2c82d95acf5237184ecebc3ac2362dc5f119ffc` passed all 9/9:
+  `PUBLICNET_RESULT ok passed=9 failed=0`, with all four badssl endpoints rejected by
+  `AuthenticationException` and diagnostic revocation `ok=True status=[]`; result file
+  sha256 `5465875db784c032820dcc48ea96b1bd448e5730872ef4943fa57687e6ca159b`. The x64
+  HAP/result evidence remains disposable-test-image feasibility only.
 - External validation handoff: physical arm64 API 20/23 validation remains the existing
   release gate (`2026-12-23-ohos-api20-api23-device-validation-plan.md`); optional stock
   VMware x64 public-network validation is an external follow-up using the signed x64
