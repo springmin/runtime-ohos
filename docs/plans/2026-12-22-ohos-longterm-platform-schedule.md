@@ -404,7 +404,9 @@ fork/platform layer unless upstream policy changes explicitly.
 - Public-network track follow-through (2026-12-28): CI for `cd31992`/`2973cdd` is green
   (`ohos-workload-selftest` runs `52299428195`/`52299436152`; prior pushes also green); public
   evidence archived under `ohos-workload/dist/public-net-evidence-20261228/` and disposable
-  QEMU disk copies removed. Controlled online-CRL fixture extended to API 26 arm64
+  QEMU disk copies removed. Trust-probe CRL commit `b2c7f75` / mirror `90fc9d0` CI also green:
+  `ohos-workload-selftest` runs `52301055207`/`52301064983` and `ohos-dockerharmony-matrix`
+  run `52301055214` (API 20/23/26 container trust chain `app`/`both` still pass). Controlled online-CRL fixture extended to API 26 arm64
   `test/trust-probe` (`app`/`both`): `revoc_good` chain/TLS pass, `revoc_revoked`
   chain/TLS fail with `[Revoked]`, `crl_requests good=1 revoked=1`; OCSP and
   unreachable/timeout CRL endpoint behavior remain pending, and no public negative endpoints
