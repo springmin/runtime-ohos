@@ -7,10 +7,12 @@ all three capture methods and ~10m56s stability passed; `createdump` procfs boun
 T4 system-fixture exception clarified as expected on stock; HTTP/3 ILLink trim fixed in
 `d838dbe27cd`, boot35/stock VMware both pass, fix promoted to `feature/openharmony`
 `04b86bc62b3`, and arm64 allpacks CI run `52188447643` built/packaged the arm64 runtime feed
-whose `System.Net.Http.dll` (sha256 `d2429330...`) retains `TrySendUsingHttp3Async`; revised
-manual-only kit `x64-kaihongos-test-kit-20261228` published; physical bare-metal/KVM,
-public-network TLS/HTTP3, official x64 MAUI pack and release decision remain open; L1/L4/L6
-decision packets and `dotnet/maui#42384` still pending; no frozen/release constraint changed)
+whose `System.Net.Http.dll` (sha256 `d2429330...`) retains `TrySendUsingHttp3Async`; arm64
+12.0 HAD-W32 API 26 device WebFull run1/run2 passed 23/23 with HTTP/3 and QUIC; runtime-pack
+HTTP/3 ILLink CI guards added (runs `52261863951`/`52261869584` green); revised manual-only
+kit `x64-kaihongos-test-kit-20261228` published; physical bare-metal/KVM, public-network
+TLS/HTTP3, official x64 MAUI pack and release decision remain open; L1/L4/L6 decision
+packets and `dotnet/maui#42384` still pending; no frozen/release constraint changed)
 **Status:** planning / scheduling record. No upstream PR, frozen branch, or release artifact is
 modified by this document.
 **Timeline assumption:** upstream .NET 12 is expected to release after **2027-10** (RTM/GA).
@@ -351,9 +353,28 @@ fork/platform layer unless upstream policy changes explicitly.
   packages but its optional consumer E2E failed on missing
   `Microsoft.AspNetCore.App.Runtime.openharmony-arm64` in the local feed (NU1101),
   unrelated to the fix. Arm64 device execution remains under existing arm64 release gates.
-- Scope: stock VMware VM validated; bare-metal/KVM timing, public-network TLS/HTTP3,
-  official x64 MAUI workload pack, createdump policy decision, and x64 release/GA decision
-  remain open; arm64 API 20/23/26 remains primary.
+- Arm64 12.0 device regression (2026-12-28): temporary arm64 WebFull probe HAP (signed
+  `demo.example.com` 122,604,739 B sha256
+  `5af31bf0a66aa6b6068839f0691c19bca2aaaad8cd8f8acd68908d1b1e2e298c`, fixed runtime-pack
+  `System.Net.Http.dll` sha256 `d2429330...`, arm64 libmsquic `d0eca6f0...`, Sdk 1.0.10 demo
+  shell 650,348 B sha256 `d5d4dc98...`) was clean-installed on HAD-W32/HAD-W24
+  (`HarmonyOS 7.0.0.136`, `OpenHarmony-7.0.0.130`, API 26, aarch64, 2in1) and returned
+  `X64_HAP_WEB_FULL_RESULT ok passed=23 failed=0` for run1
+  (`dp-persist=ok(ok(new))`, result sha256 `34d415dd...`) and after force-stop run2
+  (`dp-persist=ok(ok(reused))`, result sha256 `e2cf52b5...`), including
+  `https-h3=ok(ok(http/3))`, `quic-loopback=ok(loopback)`, `quic-kestrel=ok(alpn=h3)` and
+  diagnostics four true; test app uninstalled afterwards.
+- Runtime-pack CI guards (2026-12-28): commit `eedbd978aca` on feasibility / `6de59b5d3b8` on
+  `feature/openharmony` adds `scripts/check-openharmony-http3-il.cs` +
+  `scripts/check-openharmony-http3-pack.sh`; wired after x64 build in
+  `ohos-x64-feasibility.yml` and after package validation in `ohos-nativeaot-gate-probe.yml`.
+  Local positive/negative checks verified fixed packs (`6bfdb4d6...` x64, `d2429330...`
+  arm64) pass and trimmed old packs (`ccaabffb...` x64, `a64a9c72...` arm64) fail. CI runs
+  `52261863951` (x64 feasibility; guard step success) and `52261869584` (arm64 allpacks;
+  guard step success) are both green.
+- Scope: stock VMware VM and arm64 API 26 device loopback validated; bare-metal/KVM timing,
+  public-network TLS/HTTP3, official x64 MAUI workload pack, createdump policy decision, and
+  x64 release/GA decision remain open; arm64 API 20/23/26 remains primary.
 
 ## 6. Review cadence and evidence
 
