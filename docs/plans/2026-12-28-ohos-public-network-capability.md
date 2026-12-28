@@ -1,9 +1,9 @@
 # 2026-12-28 OpenHarmony public-network capability track
 
-**Status:** separate capability track started; arm64 real-device positive checks
-passed 5/5 and x64 local QEMU TCG boot40 passed all 9/9 checks including the
-allowlisted badssl.com negative endpoints (disposable test image, not stock
-VMware baseline); clean arm64 9-check rerun is pending manual device unlock.
+**Status:** separate capability track started; arm64 real-device clean 9-check run
+passed all 9/9 and x64 local QEMU TCG boot40 also passed all 9/9 checks
+including allowlisted badssl.com negative endpoints (x64 is disposable test
+image, not stock VMware baseline).
 This is not part of the offline/local-loopback stock-image acceptance
 gate and is not a product/public-network readiness or x64 release/GA claim.
 Release/freeze discipline is unchanged: `11.0.2` stays frozen, no new `-ohos`
@@ -168,10 +168,18 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   (AuthenticationException), `revocation crl_requests good=1 revoked=1`; full matrix
   passed (`trust-probe app/both OK`). Evidence archived under
   `ohos-workload/dist/trust-probe-crl-evidence-20261228/` (ignored local artifact).
-  This remains an offline/loopback controlled fixture, separate from public-network
-  endpoints. OCSP and unreachable/timeout CRL endpoint behavior are still uncovered and
-  remain pending; the public `revocation-api-github ok=True status=[]` diagnostic is not
-  a substitute.
+  Extended controlled fixture (2026-12-29, same API 26 arm64 device, `app`/`both`):
+  - missing CRL (HTTP 404 at port 58081): reject `[RevocationStatusUnknown,OfflineRevocation]`
+    with `crl_requests=1` (14–19 ms);
+  - stalled CRL endpoint (port 58082 accepts but never responds): reject
+    `[RevocationStatusUnknown,OfflineRevocation]` after ~5 s `UrlRetrievalTimeout`
+    (`timeout_accepts=1`);
+  - OCSP-only leaf (AIA `http://127.0.0.1:58081/ocsp`): runtime **does issue the OCSP
+    request** (`ocsp_requests=1`, 63–83 ms) and rejects when the responder returns 404
+    with `[RevocationStatusUnknown,OfflineRevocation]`. A positive OCSP responder fixture
+    is still not covered; the public `revocation-api-github ok=True status=[]` diagnostic
+    is not a substitute.
+  - `test/trust-probe/run-device.sh` now asserts all extended lines in both modes.
 - Third-party negative endpoint allowlist (2026-12-28): the user explicitly approved
   specific third-party test sites; the committed probe adds only
   `expired.badssl.com`, `self-signed.badssl.com`, `wrong.host.badssl.com` and
@@ -182,20 +190,22 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
 - Allowlisted-negative results: the first 9-check arm64 build/run on 2026-12-28 produced
   `PUBLICNET_RESULT fail passed=8 failed=1` — expired/self-signed/untrusted-root were
   rejected as expected while `wrong.host.badssl.com` returned a transient `IOException`
-  connection reset; the probe now retries that transient path. The rebuilt arm64 HAP is
-  unsigned 97,660,393 B sha256
-  `12a6bf6deebb1cd7fcbe8b28b5ecf41eb4848a1d3ead45e77d796ab9e6cacad8` / signed
-  99,562,278 B sha256
-  `18f4ab37e0a795af4a2b3a53053dc113bdb6b81fa4f43194ca3e9105f3f69dcc`; a clean arm64
-  rerun is blocked because the physical device screen is locked (`aa start` 10106102;
-  manual unlock required). Local QEMU TCG boot40 with x64 HAP unsigned 104,270,020 B
-  sha256 `b91c11cf73929bf3de461ce8d105db8e89f37188047c04544c096c55456bff48` /
-  signed 106,168,796 B sha256
-  `de90ae9b307410c28cc8e813d2c82d95acf5237184ecebc3ac2362dc5f119ffc` passed all 9/9:
-  `PUBLICNET_RESULT ok passed=9 failed=0`, with all four badssl endpoints rejected by
-  `AuthenticationException` and diagnostic revocation `ok=True status=[]`; result file
-  sha256 `5465875db784c032820dcc48ea96b1bd448e5730872ef4943fa57687e6ca159b`. The x64
-  HAP/result evidence remains disposable-test-image feasibility only.
+  connection reset; the probe now retries that transient path. After manual device unlock,
+  the clean arm64 9-check run on 2026-12-29 passed:
+  `PUBLICNET_RESULT ok passed=9 failed=0` (all four badssl endpoints rejected via
+  `AuthenticationException`; DNS/TLS 1.3/HTTP2/HTTP3 positive unchanged). Arm64 HAPs:
+  unsigned 97,660,397 B sha256
+  `85777ddcee5a113398db3a795a2a282f17c00cb88f46f52089ce88274412b36d`, signed
+  99,562,303 B sha256
+  `717ea35ea20af61ad766f6f0b37ca9fdbd438e27bd380529b1b0b821815c2ee2`; device hilog
+  dump sha256 `e37041e572089b24a76362504a6ddc1d8f6940b782068a5ee3f31fc0b3777f52`.
+  Local QEMU TCG boot40 with x64 HAP unsigned 104,270,020 B sha256
+  `b91c11cf73929bf3de461ce8d105db8e89f37188047c04544c096c55456bff48` / signed
+  106,168,796 B sha256
+  `de90ae9b307410c28cc8e813d2c82d95acf5237184ecebc3ac2362dc5f119ffc` also passed all 9/9
+  (`PUBLICNET_RESULT ok passed=9 failed=0`, result file sha256
+  `5465875db784c032820dcc48ea96b1bd448e5730872ef4943fa57687e6ca159b`). The x64 HAP/result
+  evidence remains disposable-test-image feasibility only.
 - External validation handoff: physical arm64 API 20/23 validation remains the existing
   release gate (`2026-12-23-ohos-api20-api23-device-validation-plan.md`); optional stock
   VMware x64 public-network validation is an external follow-up using the signed x64

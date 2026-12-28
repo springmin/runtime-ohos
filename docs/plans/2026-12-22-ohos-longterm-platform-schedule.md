@@ -398,8 +398,10 @@ fork/platform layer unless upstream policy changes explicitly.
   locally (fixed x64 runtime pack `6bfdb4d6...`, x86_64 `libmsquic.so` `ff9d6417...`) and
   local QEMU TCG boot38 (disposable stage-2 test image) returned positive-only 5/5;
   after explicit user approval of badssl.com negative endpoints, the first arm64 9-check
-  run got 8/9 (transient wrong.host reset; retry added; clean arm64 rerun blocked by
-  locked device screen) and local QEMU TCG boot40 with the rebuilt x64 HAP returned
+  run got 8/9 (transient wrong.host reset; retry added), then after device unlock the
+  clean arm64 9-check run passed `PUBLICNET_RESULT ok passed=9 failed=0` (HAP hashes
+  unsigned `85777ddc...12b36d` / signed `717ea35e...15c2ee2`; hilog sha256
+  `e37041e5...f7f52`) and local QEMU TCG boot40 with the rebuilt x64 HAP also returned
   `PUBLICNET_RESULT ok passed=9 failed=0` (TLS 1.3 both hosts, HTTP/2 200, HTTP/3 200,
   all four badssl endpoints rejected via AuthenticationException, diagnostic revocation
   `ok=True status=[]`; result file sha256 `5465875d...6ca159b`). Stock x64 public-network
@@ -411,11 +413,13 @@ fork/platform layer unless upstream policy changes explicitly.
   `ohos-workload-selftest` runs `52301055207`/`52301064983` and `ohos-dockerharmony-matrix`
   run `52301055214` (API 20/23/26 container trust chain `app`/`both` still pass). Controlled online-CRL fixture extended to API 26 arm64
   `test/trust-probe` (`app`/`both`): `revoc_good` chain/TLS pass, `revoc_revoked`
-  chain/TLS fail with `[Revoked]`, `crl_requests good=1 revoked=1`; OCSP and
-  unreachable/timeout CRL endpoint behavior remain pending. After explicit user approval of
-  specific third-party test sites, allowlisted `expired/self-signed/wrong.host/untrusted-root.badssl.com`
-  negative checks were added (33/33 selftest; x64 boot40 passed 9/9; arm64 clean rerun
-  pending manual device unlock).
+  chain/TLS fail with `[Revoked]`, `crl_requests good=1 revoked=1`; extended controlled
+  fixtures now cover missing CRL 404 (reject `[RevocationStatusUnknown,OfflineRevocation]`),
+  stalled CRL endpoint (5 s timeout, `timeout_accepts=1`), and OCSP AIA request attempt
+  (`ocsp_requests=1`; unavailable responder rejects; positive OCSP responder still not
+  covered). After explicit user approval of specific third-party test sites, allowlisted
+  `expired/self-signed/wrong.host/untrusted-root.badssl.com` negative checks were added
+  (33/33 selftest; x64 boot40 passed 9/9; arm64 clean 9/9 passed).
 - 11.0.2 pre-pack recheck (2026-12-28): `dotnet/runtime` `v11.0.2`, `dotnet/sdk`
   `v11.0.102` and `dotnet/aspnetcore` `v11.0.2` tags remain absent; expected window still
   2027-01-12. Candidates `sdk-ohos:prep/11.0.102` (`05ac6f76fc`) and
