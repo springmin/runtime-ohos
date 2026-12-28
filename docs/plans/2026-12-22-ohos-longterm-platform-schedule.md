@@ -418,6 +418,18 @@ fork/platform layer unless upstream policy changes explicitly.
   `prep/11.0.2` untouched; environment validation remains on host/device only for existing
   evidence, physical API 20/23 and optional stock x64 VMware public-network checks remain
   external follow-ups.
+- Local x64 MAUI workload pack (2026-12-28, user-approved local investment): added
+  `ohos-workload/scripts/make-maui-x64-workload-pack.py` and
+  `build-maui-x64-workload-smoke.sh`; assembled local, unpublished `maui-openharmony`
+  12.0.0-dev workload bundle from `maui-ohos` net12.0-openharmony23.0 artifacts +
+  `.buildtasks` + workload SDK/manifest sources (10 nupkgs under
+  `dist/maui-openharmony-x64-workload/feed/`). Installed into `sdk12-x64-test2`; `dotnet
+  workload list` shows `maui-openharmony 12.0.0-dev/12.0.100`; `UseMaui=true` probe publish
+  succeeded without `X64_MAUI_LIBS`/direct `<Reference>` (unsigned HAP 106,515,318 B sha256
+  `65ec8cee...733a27`, fixed runtime DLL `6bfdb4d6...`, 1.0.11 shell `32e40841...`,
+  signed HAP 108,626,097 B sha256 `943189bb...2fafff`). This is local feasibility only; no
+  official x64 MAUI workload pack, templates, publish, tag or CI pin; D1–D4 board decision
+  remains pending.
 - Local 12.0 dev repack refresh (2026-12-28): `ohos-workload` tracked runtime pack metadata
   refreshed to the HTTP/3-fixed builds (x64 repository commit
   `d838dbe27cd...`/`System.Net.Http.dll` `6bfdb4d6...`; arm64 repository commit
@@ -426,7 +438,7 @@ fork/platform layer unless upstream policy changes explicitly.
   `c8c75f8e9e51a2efe7fdb143bde79897e734cc6b41be9be131fc634b689668c6`) built and installed
   offline into a minimal-SDK copy (`openharmony 1.0.24/12.0.100`, Sdk pack 1.0.11 active);
   `selftest-12-workload.sh` 53/53, `selftest-x64-probes.sh` 105/105,
-  `selftest-public-net-probe.sh` 27/27, `sync-icu-assets.sh --check` and `lint-packs.sh`
+  `selftest-public-net-probe.sh` 33/33, `sync-icu-assets.sh --check` and `lint-packs.sh`
   pass; no publish/tag/CI-pin change.
 - Scope: stock VMware VM and arm64 API 26 device loopback validated; separate arm64 public-network
   checks passed and x64 local QEMU TCG public checks passed (boot38 5/5, disposable test image);
