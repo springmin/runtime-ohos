@@ -602,6 +602,37 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   HTTP/3 client path trimmed. Arm64 runtime device execution remains part of the existing
   arm64 release gates; this closes the build/pack IL regression check.
 
+- **Arm64 12.0 device regression (2026-12-28)**: built a temporary arm64 WebFull probe HAP
+  targeting `net12.0-openharmony26.0` (`bundle demo.example.com`, signed with the device
+  debug profile) embedding the fixed arm64 runtime pack (`System.Net.Http.dll` sha256
+  `d2429330...`), arm64 `libmsquic.so` (`d0eca6f0...`, ELF AArch64) and the Sdk 1.0.10 demo
+  UI shell (650,348 B, sha256 `d5d4dc984469c93090fb2ad4bcbfbd158906bf5381f4d609b40645dc61fe369b`);
+  signed HAP 122,604,739 B sha256
+  `5af31bf0a66aa6b6068839f0691c19bca2aaaad8cd8f8acd68908d1b1e2e298c`. On the
+  HAD-W32/HAD-W24 device (`HarmonyOS 7.0.0.136(SP7C00E100R13P5)`,
+  `OpenHarmony-7.0.0.130`, API 26, aarch64, 2in1; hdc `127.0.0.1:44041`), clean install and
+  `aa start` succeeded; WebFull run1 returned
+  `X64_HAP_WEB_FULL_RESULT ok passed=23 failed=0 ... dp-persist=ok(ok(new)) ...
+  https-h3=ok(ok(http/3)); quic-loopback=ok(ok(loopback)); quic-kestrel=ok(ok(alpn=h3));
+  diagnostics=ok(ok(quic=true,allowHttp3=true,isLinux=true,isOpenHarmony=true))
+  framework=.NET 12.0.0-dev` (result sha256
+  `34d415dda0f5f360971983f5f60f49128584b31823f6431b46c39ae51ea6337e`); force-stop and restart
+  without uninstall returned `passed=23 failed=0` with `dp-persist=ok(ok(reused))` (sha256
+  `e2cf52b59290099e90bcd11a33df35b65cc59b915a055bd5d26b4ba5aba733fd`). The test app was
+  uninstalled afterwards. (The temporary harness exposed the final result via a loopback
+  `/probe-result` endpoint and held the process briefly for host collection; the 23 checks
+  were unchanged.)
+- **Runtime-pack CI guards (2026-12-28)**: commit `eedbd978aca` on feasibility (mirrored as
+  `6de59b5d3b8` on `feature/openharmony`) adds
+  `scripts/check-openharmony-http3-il.cs` and `scripts/check-openharmony-http3-pack.sh`
+  verifying that `System.Net.Http.dll` keeps `TrySendUsingHttp3Async`, calls it from
+  `HttpConnectionPool` methods, and references `QuicConnection.get_IsSupported`. Wired into
+  `ohos-x64-feasibility.yml` after the x64 build and `ohos-nativeaot-gate-probe.yml` after
+  package validation. Local positive/negative checks pass/fail as expected (fixed x64
+  `6bfdb4d6...` and arm64 `d2429330...` pass; old trimmed x64 `ccaabffb...` and arm64
+  `a64a9c72...` fail). CI runs `52261863951` (x64 feasibility, all jobs + guard step
+  success) and `52261869584` (arm64 allpacks, guard step success) are both green.
+
 ## 3. What "start support" should mean (staged plan)
 
 | Stage | Scope | Exit criteria | Owner |
