@@ -709,8 +709,13 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `e0eded2b2a6f0dbefa147160a4c0c78de1f2451b08198e91561e95b3418637d8`). Earlier boot36/37
   failed only the first cold TLS attempt (15 s timeout / 39 s EOF) while HTTP/2 to the same
   host succeeded; the probe now widens timeouts and retries transient TLS failures up to 3
-  attempts (arm64 rerun 5/5). Stock x64 public-network validation remains an external
-  follow-up, with no x64 release/GA claim.
+  attempts (arm64 rerun 5/5). After explicit user approval of specific third-party test
+  sites, the probe added allowlisted `expired/self-signed/wrong.host/untrusted-root.badssl.com`
+  negative checks; local QEMU TCG boot40 with the rebuilt x64 HAP passed 9/9
+  (`PUBLICNET_RESULT ok passed=9 failed=0`, all four rejected via `AuthenticationException`,
+  result file sha256 `5465875d...6ca159b`). The clean arm64 9-check rerun is pending manual
+  device unlock (locked screen blocked `aa start` with 10106102). Stock x64 public-network
+  validation remains an external follow-up, with no x64 release/GA claim.
 
 ## 3. What "start support" should mean (staged plan)
 
