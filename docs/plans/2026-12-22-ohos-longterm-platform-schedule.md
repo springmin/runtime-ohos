@@ -5,10 +5,12 @@
 with the signed kit: JIT/AOT, WebFull 23/23 including HTTP/3, MAUI/input/801 subwindow,
 all three capture methods and ~10m56s stability passed; `createdump` procfs boundary remains;
 T4 system-fixture exception clarified as expected on stock; HTTP/3 ILLink trim fixed in
-`d838dbe27cd` and boot35/stock VMware both pass; revised manual-only kit
-`x64-kaihongos-test-kit-20261228` published; physical bare-metal/KVM, public-network TLS/HTTP3,
-official x64 MAUI pack and release decision remain open; L1/L4/L6 decision packets and
-`dotnet/maui#42384` still pending; no frozen/release constraint changed)
+`d838dbe27cd`, boot35/stock VMware both pass, fix promoted to `feature/openharmony`
+`04b86bc62b3`, and arm64 allpacks CI run `52188447643` built/packaged the arm64 runtime feed
+whose `System.Net.Http.dll` (sha256 `d2429330...`) retains `TrySendUsingHttp3Async`; revised
+manual-only kit `x64-kaihongos-test-kit-20261228` published; physical bare-metal/KVM,
+public-network TLS/HTTP3, official x64 MAUI pack and release decision remain open; L1/L4/L6
+decision packets and `dotnet/maui#42384` still pending; no frozen/release constraint changed)
 **Status:** planning / scheduling record. No upstream PR, frozen branch, or release artifact is
 modified by this document.
 **Timeline assumption:** upstream .NET 12 is expected to release after **2027-10** (RTM/GA).
@@ -336,6 +338,19 @@ fork/platform layer unless upstream policy changes explicitly.
   `a580c5fe02aa97c8de0fe5670879646cb4dda62d8ebcb229464b1cd443025f28`; HAP binaries
   identical to 20261226). Revised manual still requires a separately declared injected test
   image for any positive system-trust chain test; do not modify stock system cert store.
+- ILLink promotion/arm64 regression (2026-12-28): cherry-picked `d838dbe27cd` to
+  `feature/openharmony` as `04b86bc62b3`; `ohos-nativeaot-gate-probe.yml` run
+  `52188447643` (variant `allpacks`, subset `clr+libs+packs`, `run_consumer_e2e=false`)
+  succeeded and uploaded `ohos-nativeaot-runtime-feed-allpacks`. The arm64 runtime pack
+  `Microsoft.NETCore.App.Runtime.openharmony-arm64.12.0.0-dev.nupkg` (18,118,176 B, sha256
+  `964e91c82a1b17247fac6a6c13818d9015711f3ab1801101c353c3e111ba333d`) contains
+  `System.Net.Http.dll` (579,584 B, sha256
+  `d2429330fb2ad683e05eda0a726bd1342b2a17c257a79163e9416d8c8c70cdf2`) with
+  `TrySendUsingHttp3Async` present (IL verified; prior arm64 feasibility DLL
+  `a64a9c72...85623b6` had it trimmed). An initial run `52185340029` built/validated
+  packages but its optional consumer E2E failed on missing
+  `Microsoft.AspNetCore.App.Runtime.openharmony-arm64` in the local feed (NU1101),
+  unrelated to the fix. Arm64 device execution remains under existing arm64 release gates.
 - Scope: stock VMware VM validated; bare-metal/KVM timing, public-network TLS/HTTP3,
   official x64 MAUI workload pack, createdump policy decision, and x64 release/GA decision
   remain open; arm64 API 20/23/26 remains primary.

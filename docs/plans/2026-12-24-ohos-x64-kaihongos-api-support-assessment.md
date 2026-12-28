@@ -576,6 +576,32 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `x64-kaihongos-test-kit-20261228` tarball sha256
   `a580c5fe02aa97c8de0fe5670879646cb4dda62d8ebcb229464b1cd443025f28` (same HAP binaries).
 
+### 2.8 2026-12-28 ILLink HTTP/3 fix promoted to 12.0 dev and arm64 regression
+
+- The fork-local ILLink fix `d838dbe27cd` (`eng/illink.targets`
+  `_GetOpenHarmonyProjectWithBestTargetFrameworksForILLink`, resolving OpenHarmony
+  implementation refs via `net12.0-linux` -> `net12.0-unix`) was cherry-picked onto the
+  active 12.0 development branch `feature/openharmony` as commit `04b86bc62b3`
+  (HTTP/3 trim was previously confirmed in both x64 and arm64 12.0.0-dev feasibility
+  packs). The frozen `11.0.2` line and historical branches/tags were not modified.
+- Arm64 regression build: `ohos-nativeaot-gate-probe.yml` run `52188447643` on
+  `feature/openharmony` @ `ba222af572e` (variant `allpacks`, subset
+  `clr+libs+packs`, `run_consumer_e2e=false`) **succeeded**; OpenSSL 3.5.10 LTS static
+  build, arm64 bootstrap build, package validation and runtime-feed upload all passed.
+  (An initial run `52185340029` built and validated packages successfully but failed in
+  the optional consumer-E2E restore because the local feed did not contain
+  `Microsoft.AspNetCore.App.Runtime.openharmony-arm64` (NU1101), unrelated to the
+  ILLink change; the validation rerun skipped that consumer E2E step.)
+- Downloaded artifact `ohos-nativeaot-runtime-feed-allpacks` from run `52188447643`:
+  `Microsoft.NETCore.App.Runtime.openharmony-arm64.12.0.0-dev.nupkg` (18,118,176 B,
+  sha256 `964e91c82a1b17247fac6a6c13818d9015711f3ab1801101c353c3e111ba333d`);
+  its `runtimes/openharmony-arm64/lib/net12.0/System.Net.Http.dll` (579,584 B, sha256
+  `d2429330fb2ad683e05eda0a726bd1342b2a17c257a79163e9416d8c8c70cdf2`) **contains
+  `System.Net.Http.HttpConnectionPool.TrySendUsingHttp3Async`** (IL dump verified),
+  whereas the prior arm64 12.0.0-dev feasibility pack DLL (`a64a9c72...85623b6`) had the
+  HTTP/3 client path trimmed. Arm64 runtime device execution remains part of the existing
+  arm64 release gates; this closes the build/pack IL regression check.
+
 ## 3. What "start support" should mean (staged plan)
 
 | Stage | Scope | Exit criteria | Owner |
