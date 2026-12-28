@@ -158,9 +158,25 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   authorized here).
 - Public-network behavior on a stock VMware x64 image remains an external
   follow-up if desired; QEMU TCG results are bounded feasibility evidence only.
-- Controlled online CRL/OCSP positive/revoked tests and endpoint-failure/timeout
-  behavior remain separate work; the public revocation line above is not a
-  substitute.
+- Controlled online-CRL fixture advance (2026-12-28): `ohos-workload/test/trust-probe`
+  now embeds a controlled CRL fixture (loopback HTTP CRL server on port 58080, distinct
+  good/revoked CDP URLs) and runs it on the API 26 arm64 device in both `app` and `both`
+  modes. Observed: `chain revoc_good ok=True status=[]`, `case revoc_good ok=True`,
+  `chain revoc_revoked ok=False status=[Revoked]`, `case revoc_revoked ok=False`
+  (AuthenticationException), `revocation crl_requests good=1 revoked=1`; full matrix
+  passed (`trust-probe app/both OK`). Evidence archived under
+  `ohos-workload/dist/trust-probe-crl-evidence-20261228/` (ignored local artifact).
+  This remains an offline/loopback controlled fixture, separate from public-network
+  endpoints. OCSP and unreachable/timeout CRL endpoint behavior are still uncovered and
+  remain pending; the public `revocation-api-github ok=True status=[]` diagnostic is not
+  a substitute.
+- Public-network negative-endpoint allowlist decision is still pending: no third-party
+  expired/self-signed/wrong-host or revocation endpoint is added by default. If enabled
+  later, it must be an explicit allowlisted endpoint and recorded separately.
+- External validation handoff: physical arm64 API 20/23 validation remains the existing
+  release gate (`2026-12-23-ohos-api20-api23-device-validation-plan.md`); optional stock
+  VMware x64 public-network validation is an external follow-up using the signed x64
+  HAP in this plan, recorded separately from T0–T11 offline results.
 - No system trust store injection, no static OpenSSL default change (3.5.10 LTS
   + PIC stays default, `no-shared` remains forbidden), and no product/x64
   release claim are introduced by this track.
