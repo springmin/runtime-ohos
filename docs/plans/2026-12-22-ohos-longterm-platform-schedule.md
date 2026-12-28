@@ -401,6 +401,21 @@ fork/platform layer unless upstream policy changes explicitly.
   diagnostic revocation `ok=True status=[]`); boot36/37 transient cold TLS failures were
   addressed with widened timeouts and a 3-attempt transient TLS retry (arm64 rerun 5/5).
   Stock x64 public-network validation remains open.
+- Public-network track follow-through (2026-12-28): CI for `cd31992`/`2973cdd` is green
+  (`ohos-workload-selftest` runs `52299428195`/`52299436152`; prior pushes also green); public
+  evidence archived under `ohos-workload/dist/public-net-evidence-20261228/` and disposable
+  QEMU disk copies removed. Controlled online-CRL fixture extended to API 26 arm64
+  `test/trust-probe` (`app`/`both`): `revoc_good` chain/TLS pass, `revoc_revoked`
+  chain/TLS fail with `[Revoked]`, `crl_requests good=1 revoked=1`; OCSP and
+  unreachable/timeout CRL endpoint behavior remain pending, and no public negative endpoints
+  are added without explicit allowlist approval.
+- 11.0.2 pre-pack recheck (2026-12-28): `dotnet/runtime` `v11.0.2`, `dotnet/sdk`
+  `v11.0.102` and `dotnet/aspnetcore` `v11.0.2` tags remain absent; expected window still
+  2027-01-12. Candidates `sdk-ohos:prep/11.0.102` (`05ac6f76fc`) and
+  `ohos-workload:prep/11.0.102` (`712c28f`) remain prepared; frozen release branches/workload
+  `prep/11.0.2` untouched; environment validation remains on host/device only for existing
+  evidence, physical API 20/23 and optional stock x64 VMware public-network checks remain
+  external follow-ups.
 - Local 12.0 dev repack refresh (2026-12-28): `ohos-workload` tracked runtime pack metadata
   refreshed to the HTTP/3-fixed builds (x64 repository commit
   `d838dbe27cd...`/`System.Net.Http.dll` `6bfdb4d6...`; arm64 repository commit
