@@ -412,8 +412,10 @@ fork/platform layer unless upstream policy changes explicitly.
   run `52301055214` (API 20/23/26 container trust chain `app`/`both` still pass). Controlled online-CRL fixture extended to API 26 arm64
   `test/trust-probe` (`app`/`both`): `revoc_good` chain/TLS pass, `revoc_revoked`
   chain/TLS fail with `[Revoked]`, `crl_requests good=1 revoked=1`; OCSP and
-  unreachable/timeout CRL endpoint behavior remain pending, and no public negative endpoints
-  are added without explicit allowlist approval.
+  unreachable/timeout CRL endpoint behavior remain pending. After explicit user approval of
+  specific third-party test sites, allowlisted `expired/self-signed/wrong.host/untrusted-root.badssl.com`
+  negative checks were added (33/33 selftest; x64 boot40 passed 9/9; arm64 clean rerun
+  pending manual device unlock).
 - 11.0.2 pre-pack recheck (2026-12-28): `dotnet/runtime` `v11.0.2`, `dotnet/sdk`
   `v11.0.102` and `dotnet/aspnetcore` `v11.0.2` tags remain absent; expected window still
   2027-01-12. Candidates `sdk-ohos:prep/11.0.102` (`05ac6f76fc`) and
@@ -430,9 +432,14 @@ fork/platform layer unless upstream policy changes explicitly.
   workload list` shows `maui-openharmony 12.0.0-dev/12.0.100`; `UseMaui=true` probe publish
   succeeded without `X64_MAUI_LIBS`/direct `<Reference>` (unsigned HAP 106,515,318 B sha256
   `65ec8cee...733a27`, fixed runtime DLL `6bfdb4d6...`, 1.0.11 shell `32e40841...`,
-  signed HAP 108,626,097 B sha256 `943189bb...2fafff`). This is local feasibility only; no
-  official x64 MAUI workload pack, templates, publish, tag or CI pin; D1–D4 board decision
-  remains pending.
+  signed HAP 108,626,097 B sha256 `943189bb...2fafff`). Local QEMU TCG boot41
+  (disposable test image) ran the workload-built signed HAP to
+  `X64_HAP_MAUI_RESULT state=drawn draws=1 events=surface:state=Created,frame:first,run:starting-host,window-built,window-created,app-started,window-activated,drawn:rect=420x140`
+  with status `application handler attached`, `window created (Window)`,
+  `canvas 857x499 ready/presented`, `accessibility provider status=1`; result file sha256
+  `aa26f0f9721aa5b2bc8d4c843ebf277cb120dc57ff364186fee74c84a0de3bff`. This is local
+  feasibility only; no official x64 MAUI workload pack, templates, publish, tag or CI pin;
+  D1–D4 board decision remains pending.
 - Local 12.0 dev repack refresh (2026-12-28): `ohos-workload` tracked runtime pack metadata
   refreshed to the HTTP/3-fixed builds (x64 repository commit
   `d838dbe27cd...`/`System.Net.Http.dll` `6bfdb4d6...`; arm64 repository commit
