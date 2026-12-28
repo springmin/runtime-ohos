@@ -17,6 +17,7 @@ The probe performs read-only, unauthenticated checks against a small allowlist:
 |---|---|
 | `api.github.com` | DNS; system-trust TLS 1.2/1.3; HTTP/2 `GET /` with a `User-Agent`; diagnostic online-revocation chain status |
 | `cloudflare-quic.com` | DNS; system-trust TLS 1.2/1.3; HTTP/3 `GET /` through `System.Net.Quic` + bundled OHOS `libmsquic.so` |
+| `expired.badssl.com`, `self-signed.badssl.com`, `wrong.host.badssl.com`, `untrusted-root.badssl.com` | explicitly allowlisted negative TLS endpoints; expected system-trust/hostname rejection only |
 
 Constraints:
 
@@ -170,9 +171,25 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   endpoints. OCSP and unreachable/timeout CRL endpoint behavior are still uncovered and
   remain pending; the public `revocation-api-github ok=True status=[]` diagnostic is not
   a substitute.
-- Public-network negative-endpoint allowlist decision is still pending: no third-party
-  expired/self-signed/wrong-host or revocation endpoint is added by default. If enabled
-  later, it must be an explicit allowlisted endpoint and recorded separately.
+- Third-party negative endpoint allowlist (2026-12-28): the user explicitly approved
+  specific third-party test sites; the committed probe adds only
+  `expired.badssl.com`, `self-signed.badssl.com`, `wrong.host.badssl.com` and
+  `untrusted-root.badssl.com` via `TlsRejectedProbe` (expected rejection; transient
+  transport errors retried up to 3 attempts, with final transport rejection recorded as
+  `ok(rejected:transport:...)`, never as accepted). The check count is 9 (5 positive +
+  4 negative). No other third-party endpoint is enabled by default.
+- Allowlisted-negative result gap (to close on rerun): the first 9-check arm64 build/run
+  on 2026-12-28 produced `PUBLICNET_RESULT fail passed=8 failed=1` — expired/
+  self-signed/untrusted-root were rejected as expected while `wrong.host.badssl.com`
+  returned a transient `IOException` connection reset from the server; the probe now
+  retries that transient path. A clean arm64 rerun was blocked because the physical
+  device screen locked (`aa start` 10106102; requires manual unlock), and the rebuilt
+  arm64 HAP is unsigned-HAP 97,660,393 B sha256
+  `12a6bf6deebb1cd7fcbe8b28b5ecf41eb4848a1d3ead45e77d796ab9e6cacad8` / signed HAP
+  99,562,278 B sha256
+  `18f4ab37e0a795af4a2b3a53053dc113bdb6b81fa4f43194ca3e9105f3f69dcc`. Local QEMU TCG
+  boot40 uses x64 HAP sha256 `de90ae9b307410c28cc8e813d2c82d95acf5237184ecebc3ac2362dc5f119ffc`;
+  update this entry with the final clean arm64/x64 9-check results when available.
 - External validation handoff: physical arm64 API 20/23 validation remains the existing
   release gate (`2026-12-23-ohos-api20-api23-device-validation-plan.md`); optional stock
   VMware x64 public-network validation is an external follow-up using the signed x64

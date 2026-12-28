@@ -656,6 +656,17 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `a64a9c72...` fail). CI runs `52261863951` (x64 feasibility, all jobs + guard step
   success) and `52261869584` (arm64 allpacks, guard step success) are both green.
 
+- **Local x64 MAUI workload pack (2026-12-28)**: added local packaging/maintenance under
+  `ohos-workload/scripts/make-maui-x64-workload-pack.py` producing the unpublished
+  `maui-openharmony` 12.0.0-dev workload bundle (SDK + 9 library packs from `maui-ohos`
+  net12.0-openharmony23.0 artifacts + `.buildtasks` + workload SDK/manifest sources). Local
+  install into `sdk12-x64-test2` and `UseMaui=true` x64 probe publish succeeded with no
+  `X64_MAUI_LIBS` or direct assembly references (unsigned HAP 106,515,318 B sha256
+  `65ec8cee0e533413c7ad3800aede89d93112f5fa13e46d07dd1210bf6c733a27`, fixed runtime DLL
+  `6bfdb4d6...`, shell `32e40841...`; signed HAP 108,626,097 B sha256
+  `943189bb468dff1c7ba4dc9b12eff7f1da1a93fec865d046dc488f0a0c2fafff`). Local feasibility
+  only (no templates/other TFMs, no official pack publish/tag); D1–D4/API board remains
+  pending.
 - **Local 12.0 dev repack refresh (2026-12-28)**: `ohos-workload` tracked runtime pack metadata
   was updated from the fixed packs (x64 repository commit `d838dbe27cd...`, `System.Net.Http.dll`
   sha256 `6bfdb4d6...`; arm64 repository commit `ba222af5...`, `System.Net.Http.dll` sha256
@@ -677,7 +688,7 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `cloudflare-quic.com`, HTTP/2 GET `https://api.github.com/` (with `User-Agent`), HTTP/3 GET
   `https://cloudflare-quic.com/` via `System.Net.Quic` + bundled OHOS `libmsquic.so`, plus a
   diagnostic-only online revocation chain build. Contract selftest
-  `ohos-workload/scripts/selftest-public-net-probe.sh` is 27/27.
+  `ohos-workload/scripts/selftest-public-net-probe.sh` is 33/33.
 - Arm64 real device (HAD-W32/HAD-W24 API 26, `demo.example.com`, fixed arm64 runtime pack):
   unsigned HAP 97,653,283 B sha256
   `bd0fa83c6c3401daa66a7b3456c987a069f0aef690859052901afca425c54173`; signed HAP 99,555,446 B
