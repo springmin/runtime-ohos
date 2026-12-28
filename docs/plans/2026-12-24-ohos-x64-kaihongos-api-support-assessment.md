@@ -720,9 +720,12 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   sites, the probe added allowlisted `expired/self-signed/wrong.host/untrusted-root.badssl.com`
   negative checks; local QEMU TCG boot40 with the rebuilt x64 HAP passed 9/9
   (`PUBLICNET_RESULT ok passed=9 failed=0`, all four rejected via `AuthenticationException`,
-  result file sha256 `5465875d...6ca159b`). The clean arm64 9-check rerun is pending manual
-  device unlock (locked screen blocked `aa start` with 10106102). Stock x64 public-network
-  validation remains an external follow-up, with no x64 release/GA claim.
+  result file sha256 `5465875d...6ca159b`) and after manual device unlock the clean arm64
+  9-check run also passed 9/9 (HAP hashes unsigned `85777ddc...12b36d` / signed
+  `717ea35e...15c2ee2`; hilog sha256 `e37041e5...f7f52`). Extended controlled revocation
+  fixtures cover missing CRL 404, stalled CRL 5 s timeout, and OCSP AIA request attempt
+  (unavailable responder rejects; positive OCSP responder still not covered). Stock x64
+  public-network validation remains an external follow-up, with no x64 release/GA claim.
 
 ## 3. What "start support" should mean (staged plan)
 
