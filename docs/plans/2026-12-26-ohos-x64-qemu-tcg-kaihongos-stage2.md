@@ -653,6 +653,31 @@ Detailed artifacts and result hashes are recorded in the x64 assessment section 
   `6e966df9a26c0d41ebb044c4440706aacc99f8a68a9a3eb1ce9e7424a5b3b243`; clean archive
   `1cfa3437b97f76625e384e987efe4cb8b6d9ccf4e5d78f9e3a3e345cf0794865`.
 
+### Public-network capability follow-up (boot36-boot38, 2026-12-28, separate track)
+
+The separate public-network probe (`ohos-workload/test/public-net-probe/`; read-only allowlist
+`api.github.com` TLS/HTTP2 + diagnostic revocation, `cloudflare-quic.com` TLS/HTTP3; no proxy,
+no credentials, no trust-store change) was also exercised on the same disposable QEMU TCG test
+image with an x64 HAP using the fixed x64 runtime pack (`System.Net.Http.dll` `6bfdb4d6...`),
+x86_64 `libmsquic.so` (`ff9d6417...`) and the 1.0.11 guard shell (`32e40841...`), signed with
+the release test profile (`mauidemo.dotnet.springmin.com`):
+
+- boot36: `PUBLICNET_RESULT fail passed=4 failed=1`; first cold `tls-api-github` hit the 15 s
+  timeout while the subsequent HTTP/2 request to the same host succeeded.
+- boot37 (after widening timeouts to TLS 45 s / HTTP2 30 s / HTTP3 45 s / revocation 20 s):
+  `fail passed=4 failed=1`; first cold `tls-api-github` direct `SslStream` got a transient
+  ~39 s `IOException` EOF while `http2-api-github` again completed TLS + HTTP/2 200.
+- boot38 (probe now retries transient TLS IO/timeout failures up to 3 attempts; arm64 device
+  rerun 5/5): signed x64 HAP 106,165,996 B sha256
+  `914c2dc598cc674f2226f9725e0c02ff9feff287b3b409d3b4dd3f760620c10b` returned
+  `PUBLICNET_RESULT ok passed=5 failed=0` — both hosts `Tls13`, HTTP/2 200, HTTP/3 200,
+  diagnostic `revocation-api-github ok=True status=[]`; result file sha256
+  `e0eded2b2a6f0dbefa147160a4c0c78de1f2451b08198e91561e95b3418637d8`.
+
+This is bounded local QEMU test-image evidence only; the stock VMware x64 public-network
+follow-up remains open and the public track stays separate from the offline loopback baseline.
+Full scope/hashes are in `2026-12-28-ohos-public-network-capability.md`.
+
 ## Remaining limits
 
 - QEMU TCG plus an unmodified stock KaihongOS 6.1.2.00 x86_64 VMware VM have been validated;
@@ -675,10 +700,10 @@ Detailed artifacts and result hashes are recorded in the x64 assessment section 
   validated on both QEMU TCG and stock VMware. Still unvalidated or blocked: `createdump`
   dump output (app sandbox procfs `hidepid=invisible`, dumpable=0; stock `createdump` is
   pid-less and a privileged helper cannot target the app with it), automatic crash-dump
-  path and dump analysis, production/public-network TLS and public-network HTTP/3 beyond
-  loopback (the runtime-pack HTTP/3 client trimming blocker was fixed in `d838dbe27cd` and
-  loopback `https-h3=ok(http/3)` passes on boot35 and the stock VMware VM), shell
-  subwindow/multi-window (KaihongOS 6.1.2.00 stock x86
+  path and dump analysis, stock-VMware x64 public-network validation (the separate public
+  track passed arm64 device and local QEMU x64 boot38, and loopback `https-h3=ok(http/3)`
+  passes on boot35 and the stock VMware VM; the runtime-pack HTTP/3 client trimming blocker
+  was fixed in `d838dbe27cd`), shell subwindow/multi-window (KaihongOS 6.1.2.00 stock x86
   `createSubWindowWithOptions` resolves `undefined`, `findWindow` 1300002; recorded
   unsupported on this image, 1.0.11 guard reports 801), official x64 MAUI workload packs,
   long-running/stress behavior, and physical bare-metal/KVM timing. `snapshot_display`,

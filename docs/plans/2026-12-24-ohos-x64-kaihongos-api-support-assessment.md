@@ -16,7 +16,9 @@ including HTTP/3, MAUI/input/801 subwindow, 10-minute stability, and all three c
 methods), with `createdump` still blocked by the stock procfs boundary and the probe-local
 `system-root.pem` chain/TLS expected to be rejected (`PartialChain`/`AuthenticationException`)
 because that private fixture root is not in the stock system CA store; physical bare-metal/KVM
-and release gates remain pending. See `2026-12-24-ohos-x64-stage1-local-progress.md`,
+and release gates remain pending. A separate public-network capability track passed on the
+arm64 API 26 device and local x64 QEMU TCG boot38 (section 2.9; disposable test image, not the
+stock VMware baseline). See `2026-12-24-ohos-x64-stage1-local-progress.md`,
 `2026-12-26-ohos-x64-qemu-tcg-kaihongos-stage2.md`, and section 2.7 below for details.
 **Related:** `2026-12-23-ohos-x64-and-upstream-ci-proposal.md` (L8),
 `2026-12-22-ohos-longterm-platform-schedule.md` (L8), `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`
@@ -575,6 +577,27 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   T5–T11 all passed. Revised manual-only kit prerelease
   `x64-kaihongos-test-kit-20261228` tarball sha256
   `a580c5fe02aa97c8de0fe5670879646cb4dda62d8ebcb229464b1cd443025f28` (same HAP binaries).
+- **Revised-kit clean rerun (2026-12-28)**: the same stock V6.1.2.00 VMware VM was
+  re-run with the `x64-kaihongos-test-kit-20261228` manual revision (`TEST-PLAN.md`
+  sha256 `8f805ebe6d877fe4d01d14b68642ce664a18849e097cd677375768af9ec9aea2`,
+  HAP/scripts identical to 20261226 and guest `verify-x64-kit.sh` all OK). Under the
+  revised stock criteria T0–T11 all passed and the second report records **通过**:
+  baseline JIT/AOT `ok` (`run_app exited: 0`), T4 custom/TLS pass + stock system
+  `PartialChain`/`AuthenticationException` expected negative + CRL/TZDIR pass +
+  createdump `exit=255` boundary, WebFull run1/run2 `passed=23 failed=0` with
+  `dp-persist=ok(ok(new))` → `ok(ok(reused))` and `https-h3=ok(ok(http/3))`, MAUI
+  `state=drawn`/`nodes=9`/pixels/`tapped`/`swiped:Left`/`button-clicked` with clean
+  `entry-text:x64probe` (no IME noise) and subwindow `code=801`, capture all three
+  files (layout 23 nodes, PNG/JPEG 1280x800), and MAUI PID 2678 alive 17:09:54–17:20:38
+  (~10m44s, `draws=11606`) with hilog 5950 lines and zero fatal/freeze/crash markers.
+  Note: the report text says final `last_extra=x64probe`, but the final saved
+  `maui-result-172038.txt` has `last_extra=Failed:surface=:id=0:bounds=0x0:code=801`
+  because the subwindow event appends after input; the `entry-text` sequence is clean
+  and ends at `x64probe` (functional pass, wording correction only).
+  Result archive sha256: clean `x64-kit-results-20261228-170915-clean.tar.gz`
+  `c30c98a9fcc54a59fe5bf902faebf2bbd6f52b4d69ae6a30382bf07664318e71`; full
+  `x64-kit-results-20261228-172038.tar.gz`
+  `eac13bef47f550553cb5c2a2f13de290087ce6b32c550dbef98755db2e298841`.
 
 ### 2.8 2026-12-28 ILLink HTTP/3 fix promoted to 12.0 dev and arm64 regression
 
@@ -632,6 +655,51 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `6bfdb4d6...` and arm64 `d2429330...` pass; old trimmed x64 `ccaabffb...` and arm64
   `a64a9c72...` fail). CI runs `52261863951` (x64 feasibility, all jobs + guard step
   success) and `52261869584` (arm64 allpacks, guard step success) are both green.
+
+- **Local 12.0 dev repack refresh (2026-12-28)**: `ohos-workload` tracked runtime pack metadata
+  was updated from the fixed packs (x64 repository commit `d838dbe27cd...`, `System.Net.Http.dll`
+  sha256 `6bfdb4d6...`; arm64 repository commit `ba222af5...`, `System.Net.Http.dll` sha256
+  `d2429330...`; payloads remain git-ignored) and the local unpublished bundle
+  `dist/openharmony-workload-1.0.24.tar.gz` (93,646,325 B, sha256
+  `c8c75f8e9e51a2efe7fdb143bde79897e734cc6b41be9be131fc634b689668c6`) was built and
+  installed offline into a minimal-SDK copy (`openharmony 1.0.24/12.0.100`, Sdk pack 1.0.11
+  active, fixed DLL hashes preserved); no publish, tag, or CI pin change. x64 MAUI remains
+  without an official workload pack: the x64 MAUI probe still consumes prebuilt slice
+  assemblies via `X64_MAUI_LIBS`.
+
+### 2.9 2026-12-28 public-network capability track (separate from offline baseline)
+
+- The explicit public-network capability request is advanced as a separate track documented in
+  `2026-12-28-ohos-public-network-capability.md`; it is not mixed into the stock offline/loopback
+  acceptance baseline and does not modify system trust stores, release assets, or frozen lines.
+- Probe: `ohos-workload/test/public-net-probe/` with read-only allowlisted checks (GET only,
+  `UseProxy = false`, no credentials): DNS and system-trust TLS 1.2/1.3 to `api.github.com` and
+  `cloudflare-quic.com`, HTTP/2 GET `https://api.github.com/` (with `User-Agent`), HTTP/3 GET
+  `https://cloudflare-quic.com/` via `System.Net.Quic` + bundled OHOS `libmsquic.so`, plus a
+  diagnostic-only online revocation chain build. Contract selftest
+  `ohos-workload/scripts/selftest-public-net-probe.sh` is 27/27.
+- Arm64 real device (HAD-W32/HAD-W24 API 26, `demo.example.com`, fixed arm64 runtime pack):
+  unsigned HAP 97,653,283 B sha256
+  `bd0fa83c6c3401daa66a7b3456c987a069f0aef690859052901afca425c54173`; signed HAP 99,555,446 B
+  sha256 `565c390ff8306f580a0bda5d9cda29c2f52d6ce43d01076630ee905a2061e6b4`; result
+  `PUBLICNET_RESULT ok passed=5 failed=0` with `Tls13` on both hosts, `http2-api-github=ok(http/2
+  status=200)`, `http3-cloudflare-quic=ok(http/3 status=200)`; diagnostic
+  `revocation-api-github ok=True status=[]` (not proof of CRL/OCSP fetching or revoked-leaf
+  handling). Device hilog dump sha256
+  `1aa2834beccaef770d29385eb08929e3064bfe5a2b532b8f870cbddddbf5c035`.
+- x64 follow-up: an x64 public-net HAP (release test profile, bundle
+  `mauidemo.dotnet.springmin.com`) was built with the fixed x64 runtime pack
+  (`System.Net.Http.dll` sha256 `6bfdb4d6...`) and x86_64 `libmsquic.so` (`ff9d6417...`); signed
+  HAP 106,165,996 B sha256
+  `914c2dc598cc674f2226f9725e0c02ff9feff287b3b409d3b4dd3f760620c10b`. Local QEMU TCG boot38
+  (disposable stage-2 test image, not stock baseline) returned
+  `PUBLICNET_RESULT ok passed=5 failed=0` with `Tls13` on both hosts, HTTP/2 200, HTTP/3 200
+  and diagnostic revocation `ok=True status=[]` (result file sha256
+  `e0eded2b2a6f0dbefa147160a4c0c78de1f2451b08198e91561e95b3418637d8`). Earlier boot36/37
+  failed only the first cold TLS attempt (15 s timeout / 39 s EOF) while HTTP/2 to the same
+  host succeeded; the probe now widens timeouts and retries transient TLS failures up to 3
+  attempts (arm64 rerun 5/5). Stock x64 public-network validation remains an external
+  follow-up, with no x64 release/GA claim.
 
 ## 3. What "start support" should mean (staged plan)
 
