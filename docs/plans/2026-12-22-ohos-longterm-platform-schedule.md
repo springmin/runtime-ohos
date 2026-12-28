@@ -10,9 +10,12 @@ T4 system-fixture exception clarified as expected on stock; HTTP/3 ILLink trim f
 whose `System.Net.Http.dll` (sha256 `d2429330...`) retains `TrySendUsingHttp3Async`; arm64
 12.0 HAD-W32 API 26 device WebFull run1/run2 passed 23/23 with HTTP/3 and QUIC; runtime-pack
 HTTP/3 ILLink CI guards added (runs `52261863951`/`52261869584` green); revised manual-only
-kit `x64-kaihongos-test-kit-20261228` published; physical bare-metal/KVM, public-network
-TLS/HTTP3, official x64 MAUI pack and release decision remain open; L1/L4/L6 decision
-packets and `dotnet/maui#42384` still pending; no frozen/release constraint changed)
+kit `x64-kaihongos-test-kit-20261228` published; separate public-network capability track
+started and arm64 API 26 public TLS/HTTP2/HTTP3 checks passed; x64 local QEMU TCG follow-up
+passed 5/5 (boot38, disposable test image; stock x64 public validation open), kept separate
+from the stock offline baseline; physical bare-metal/KVM, x64 public stock-image validation,
+official x64 MAUI pack and release decision remain open; L1/L4/L6
+decision packets and `dotnet/maui#42384` still pending; no frozen/release constraint changed)
 **Status:** planning / scheduling record. No upstream PR, frozen branch, or release artifact is
 modified by this document.
 **Timeline assumption:** upstream .NET 12 is expected to release after **2027-10** (RTM/GA).
@@ -353,6 +356,16 @@ fork/platform layer unless upstream policy changes explicitly.
   packages but its optional consumer E2E failed on missing
   `Microsoft.AspNetCore.App.Runtime.openharmony-arm64` in the local feed (NU1101),
   unrelated to the fix. Arm64 device execution remains under existing arm64 release gates.
+- Revised-kit rerun (2026-12-28): `x64-kaihongos-test-kit-20261228` (manual-only
+  update; `TEST-PLAN.md` sha256 `8f805ebe...9aea2`; HAP/scripts identical, guest
+  `verify-x64-kit.sh` all OK) rerun on the same stock V6.1.2.00 VMware VM passed
+  T0–T11 under the revised stock baseline; report conclusion **通过**. T4 system remains
+  `PartialChain`/`AuthenticationException` expected negative; WebFull run1/run2 both
+  `passed=23 failed=0` with HTTP/3 and `new`→`reused`; MAUI input clean
+  `entry-text:x64probe` (report's `last_extra=x64probe` wording should read subwindow
+  `code=801` as the final event), capture all three succeed, PID 2678 alive ~10m44s
+  (`draws=11606`, hilog 5950 lines, zero fatal markers). Artifact sha256: clean
+  `c30c98a9...18e71`; full `eac13bef...298841`.
 - Arm64 12.0 device regression (2026-12-28): temporary arm64 WebFull probe HAP (signed
   `demo.example.com` 122,604,739 B sha256
   `5af31bf0a66aa6b6068839f0691c19bca2aaaad8cd8f8acd68908d1b1e2e298c`, fixed runtime-pack
@@ -372,9 +385,37 @@ fork/platform layer unless upstream policy changes explicitly.
   arm64) pass and trimmed old packs (`ccaabffb...` x64, `a64a9c72...` arm64) fail. CI runs
   `52261863951` (x64 feasibility; guard step success) and `52261869584` (arm64 allpacks;
   guard step success) are both green.
-- Scope: stock VMware VM and arm64 API 26 device loopback validated; bare-metal/KVM timing,
-  public-network TLS/HTTP3, official x64 MAUI workload pack, createdump policy decision, and
-  x64 release/GA decision remain open; arm64 API 20/23/26 remains primary.
+- Separate public-network capability track (2026-12-28): `ohos-workload/test/public-net-probe`
+  (read-only allowlist: `api.github.com` DNS/system-trust TLS/HTTP2 + diagnostic online
+  revocation, `cloudflare-quic.com` DNS/TLS/HTTP3 via bundled `libmsquic.so`; `UseProxy=false`,
+  no credentials, no system trust store changes, separate from the stock offline baseline).
+  On the HAD-W32/HAD-W24 API 26 arm64 device with the fixed runtime pack (`System.Net.Http.dll`
+  sha256 `d2429330...`) and arm64 `libmsquic.so` (`d0eca6f0...`), the signed HAP ran
+  `PUBLICNET_RESULT ok passed=5 failed=0`: both hosts `Tls13`, `http2-api-github=ok(http/2
+  status=200)`, `http3-cloudflare-quic=ok(http/3 status=200)`; diagnostic
+  `revocation-api-github ok=True status=[]` (not a controlled CRL/OCSP test). HAP/result hashes
+  and scope are in `2026-12-28-ohos-public-network-capability.md`; x64 public-net HAP was built
+  locally (fixed x64 runtime pack `6bfdb4d6...`, x86_64 `libmsquic.so` `ff9d6417...`) and
+  local QEMU TCG boot38 (disposable stage-2 test image) returned
+  `PUBLICNET_RESULT ok passed=5 failed=0` (`Tls13` both hosts, HTTP/2 200, HTTP/3 200,
+  diagnostic revocation `ok=True status=[]`); boot36/37 transient cold TLS failures were
+  addressed with widened timeouts and a 3-attempt transient TLS retry (arm64 rerun 5/5).
+  Stock x64 public-network validation remains open.
+- Local 12.0 dev repack refresh (2026-12-28): `ohos-workload` tracked runtime pack metadata
+  refreshed to the HTTP/3-fixed builds (x64 repository commit
+  `d838dbe27cd...`/`System.Net.Http.dll` `6bfdb4d6...`; arm64 repository commit
+  `ba222af5...`/`System.Net.Http.dll` `d2429330...`); local unpublished bundle
+  `dist/openharmony-workload-1.0.24.tar.gz` (93,646,325 B, sha256
+  `c8c75f8e9e51a2efe7fdb143bde79897e734cc6b41be9be131fc634b689668c6`) built and installed
+  offline into a minimal-SDK copy (`openharmony 1.0.24/12.0.100`, Sdk pack 1.0.11 active);
+  `selftest-12-workload.sh` 53/53, `selftest-x64-probes.sh` 105/105,
+  `selftest-public-net-probe.sh` 27/27, `sync-icu-assets.sh --check` and `lint-packs.sh`
+  pass; no publish/tag/CI-pin change.
+- Scope: stock VMware VM and arm64 API 26 device loopback validated; separate arm64 public-network
+  checks passed and x64 local QEMU TCG public checks passed (boot38 5/5, disposable test image);
+  bare-metal/KVM timing, x64 stock public-network validation, official x64 MAUI workload pack,
+  createdump policy decision, and x64 release/GA decision remain open; arm64 API 20/23/26 remains
+  primary.
 
 ## 6. Review cadence and evidence
 
