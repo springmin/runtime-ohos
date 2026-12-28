@@ -347,6 +347,22 @@ jobs:
           fi
           cat probe-out/package-checks.txt
 
+      - name: Verify arm64 runtime pack keeps HTTP/3 client path
+        if: success()
+        run: |
+          set -euo pipefail
+          packs="$(ls artifacts/packages/Release/Shipping/Microsoft.NETCore.App.Runtime.openharmony-arm64.*.nupkg 2>/dev/null || true)"
+          if [ -z "$packs" ]; then
+            if [ "${PROBE_VARIANT:-}" = "allpacks" ]; then
+              echo "ERROR: allpacks build produced no arm64 runtime pack" >&2
+              exit 1
+            fi
+            echo "No arm64 runtime pack in ${PROBE_VARIANT:-} variant; skipping HTTP/3 pack check"
+            exit 0
+          fi
+          # shellcheck disable=SC2086
+          sh scripts/check-openharmony-http3-pack.sh openharmony-arm64 $packs
+
       - name: Clean local-feed consumer E2E (PublishAot)
         if: success() && env.PROBE_VARIANT == 'allpacks' && env.PROBE_RUN_CONSUMER_E2E == 'true'
         run: |
