@@ -165,3 +165,37 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   `1d2636d5f`. No new release tags/artifacts.
 - Official 11.0.2 watcher on 2026-12-29: `latest-release='11.0.1'`, tag/ref-pack absent,
   `sdk-source=11.0.1xx(patch=1)` (exit 0); expected 2027-01-12.
+
+## 2026-12-29 later update (CI green, upstream merge/review, #1863 storage freeze)
+
+- **CI checks for latest pushed work:** `ohos-workload-selftest` run `52517421001` success on
+  `45a8aa64` (strict rerun docs), run `52514650333` success on `7d7db574`, run `52514242601`
+  success on `1e2278cb`; `ohos-dockerharmony-matrix` run `52456354681` success on `cb71e885`
+  (push containing trust-probe positive OCSP fixture); `runtime-ohos`
+  `ohos-nativeaot-gate-guard` run `52517447120` success on `c11bf017`; `sdk-ohos`
+  `ohos-install-tests` run `52446607643` success and `ohos-nativeaot-gate-guard` run
+  `52446607566` success on `76024a33e8`.
+- `dotnet/arcade#17963`: **MERGED** 2026-12-29T03:50:12Z by `jkotas` (approved; merge commit
+  `4196914442d7e31825ac24408f100a0af201b2a5`). Local arcade `fix/nativeaot-openharmony-cross`
+  `1128eeb61` and 11 prep/release `1d2636d5f` already carry the equivalent change.
+- `dotnet/sdk#57753`: new head `142aace30430b5a234e6d05f0a7920d762ece206` (04:55:56Z);
+  commits include `4c9bea61609b` (narrow `win` prefix), merge of main (`254a82f370a1`), and
+  `142aace30430` (exact equality `targetOS == "win"`). Copilot review at 04:55:56Z says ready
+  for human approval; current check rollup has 3 known failures (`Build Insights`,
+  `dotnet-sdk-public-ci`, `dotnet-sdk-public-ci (Build Monitor Helix Jobs)`; 14 success,
+  1 neutral). Downstream ported exact equality: sdk feature `18efeb2517`, prep `4352e9d95d`,
+  release `32491c991a`; 30/30 tests on feature/release, prep/release trees identical.
+- `dotnet/runtime#139965`: unchanged head `c71af06abeee`, open/blocked, no new comments.
+- `dotnet/runtime#139424`: head `186acef41a8` (trimmed ValidOS-only), open/blocked; Copilot
+  review at 2026-12-29T05:58:04Z recommends approval with no open issues; awaits human.
+- `dotnet/dotnet-buildtools-prereqs-docker#1863`: `dkurepa` replied 2026-12-29T07:35:00Z
+  (`https://github.com/dotnet/dotnet-buildtools-prereqs-docker/pull/1863#issuecomment-8178224826`):
+  internal discussions are underway about upcoming repository changes; they cannot add
+  anything to `netcorenativeassets` during this period and expect something after the
+  holiday season. PR remains open/blocked with the same 12 unrelated graph failures;
+  mirror upload/rebuild is paused externally until after holidays.
+- `dotnet/maui#42384`: still open with 0 comments/labels/assignees; `jkotas` subscribed
+  2026-12-29T01:33:42Z; no disposition yet.
+- x64 optional tracks unchanged: badssl strict rerun already completed and archived;
+  bare-metal/KVM timing, `createdump` policy, and official x64 MAUI workload pack remain
+  external/open decisions.
