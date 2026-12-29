@@ -1,7 +1,11 @@
 # Draft: dotnet/arcade NativeAotSupported OpenHarmony removal PR
 
-**Status:** **submitted** as https://github.com/dotnet/arcade/pull/17948
-(opened 2026-12-20 UTC).
+**Status:** **MERGED** 2026-12-27T22:42:57Z by `jkotas` at
+`2b0d61eb66f76dd74841d6e7a6449eed87cfdf30`
+(https://github.com/dotnet/arcade/pull/17948, opened 2026-12-20 UTC).
+Post-merge verification (2026-12-29): merged props SHA-256
+`52b3c1289e99533b0c55786566b70302bd0018570ab1133e28a15fb4cc852b40`; rollout checker
+**11 PASS / 0 FAIL**.
 `dotnet/runtime#139497` was closed on 2026-12-20T07:30:06Z and its OpenHarmony
 direct-archive reuse and static OpenSSL policy are handled downstream/fork-only;
 no upstream runtime PR dependency remains.
@@ -108,8 +112,12 @@ OpenHarmony NativeAOT is now functional, so remove the temporary
    Done: 18/18 matrix assertions PASS; four repos' gate-guard scripts PASS.
 4. ~~Open a single one-line PR after explicit user confirmation.~~ Done:
    https://github.com/dotnet/arcade/pull/17948.
-5. Follow up on maintainer review/CI answers. If the branch needs a refresh,
-   merge current main rather than rewriting history and keep the one-line diff.
-6. After merge, let Arcade `eng/common` sync flow to the consumer repos; keep
+5. ~~Follow up on maintainer review/CI answers.~~ Done: reviewed and **merged**
+   2026-12-27T22:42:57Z by `jkotas` at `2b0d61eb66f76dd74841d6e7a6449eed87cfdf30`
+   without needing another refresh; one-line diff preserved.
+6. ~~After merge, let Arcade `eng/common` sync flow to the consumer repos; keep
    the OpenHarmony gate-guard checks and leave frozen 11.0.2/service branches
-   untouched.
+   untouched.~~ Done: merged upstream props content SHA
+   `52b3c1289e99533b0c55786566b70302bd0018570ab1133e28a15fb4cc852b40` matches runtime/sdk/
+   aspnetcore vendored files (maui keeps its documented `browser`/`wasm` difference);
+   `scripts/check-arcade-removal-rollout.sh` passes 11/11; frozen branches untouched.

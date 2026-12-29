@@ -1,8 +1,14 @@
 # Post-Arcade rollout, #17948 review replies, and upstream/fork prep
 
 **Date:** 2026-12-20
-**Scope:** read-only preparation while `dotnet/arcade#17948` waits for review/CI.
-No upstream PR/comment action is taken by this document.
+**Post-merge update (2026-12-29):** `dotnet/arcade#17948` merged 2026-12-27 at
+`2b0d61eb66f76dd74841d6e7a6449eed87cfdf30`; merged props content SHA
+`52b3c1289e99533b0c55786566b70302bd0018570ab1133e28a15fb4cc852b40` already matches
+runtime/sdk/aspnetcore vendored files (maui intentional `browser`/`wasm` difference);
+rollout check re-run **11 PASS / 0 FAIL**. 2026-12-29 status comment posted on
+`dotnet/runtime#132866` (`#issuecomment-8169913300`) after user confirmation.
+**Scope:** preparation/rollout record while `dotnet/arcade#17948` waited for review/CI (now
+merged); no upstream PR/comment action was taken by this document itself.
 
 ## 1. Post-Arcade-merge rollout check
 
@@ -33,19 +39,21 @@ The script checks:
 4. The fork-only runtime direct-archive hook and build configuration remain
    present in `Microsoft.NETCore.Native.Unix.targets` and `build-native.sh`.
 
-Current run result (2026-12-20): **11 PASS / 0 FAIL** (`rollout check OK`).
+Current run result (2026-12-20): **11 PASS / 0 FAIL** (`rollout check OK`); post-merge
+re-run (2026-12-29) remains **11 PASS / 0 FAIL**.
 Note: `maui-ohos` keeps its legitimate `browser`/`wasm` differences, so the
 script checks semantic OpenHarmony rejection patterns rather than comparing
 all four files byte-for-byte.
 
-### Manual follow-up after Arcade merge
+### Manual follow-up after Arcade merge (completed 2026-12-29)
 
-- Confirm the merged Arcade props SHA in `eng/common` and let normal codeflow
-  sync (or sync manually in a history-preserving commit if needed).
-- Re-run the checker above.
-- Do not modify frozen 11.0.2/service branches during the 12.x rollout.
-- Update the runtime ledger/plan and the Arcade PR draft record to mark
-  `dotnet/arcade#17948` merged.
+- [x] Confirmed merged Arcade props SHA `52b3c1289e99533b0c55786566b70302bd0018570ab1133e28a15fb4cc852b40`
+  matches runtime/sdk/aspnetcore vendored files; no further history-preserving sync commit
+  needed.
+- [x] Re-ran the checker above: **11 PASS / 0 FAIL** (`rollout check OK`).
+- [x] Did not modify frozen 11.0.2/service branches during the 12.x rollout.
+- [x] Updated runtime monitor, schedule tracker, fork-only ledger and Arcade PR draft record
+  to mark `dotnet/arcade#17948` merged.
 
 ## 2. `dotnet/arcade#17948` review reply templates
 
