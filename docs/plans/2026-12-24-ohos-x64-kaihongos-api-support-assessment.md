@@ -672,6 +672,31 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   ready/presented`/`accessibility provider status=1`; result file sha256
   `aa26f0f9721aa5b2bc8d4c843ebf277cb120dc57ff364186fee74c84a0de3bff`. D1–D4/API board
   remains pending.
+- **Local x64 MAUI workload pack maintenance refresh (2026-12-29)**: added
+  `ohos-workload/scripts/build-maui-x64-slice.sh` to build the six slice projects and six
+  netstandard2.0 build-task projects from source (`_MauiBuildTasksLocation` staging,
+  `BuildTaskOnlyBuild=true`, atomic `.buildtasks` replacement, 85 files) and extended
+  `make-maui-x64-workload-pack.py` provenance with `SOURCE.txt` (maui commit
+  `f61ccb1d5e...`, dirty=false, artifact/`.buildtasks`/feed SHA256s). Clean uninstall/reinstall
+  into `sdk12-x64-test2` used the refreshed 10-package bundle; the workload-built unsigned
+  probe HAP is 106,520,438 B sha256
+  `aa0f56a29d0e66b5aaeefe0d37e972879387b479564c39462f9cd5fa84d936c6` (signed SDK test release
+  profile: 108,630,704 B sha256
+  `c3c287eed496c59975f7596c3dd280638512a773b9cd20ffdd4c6a6354bcd1ff`, `verify-app` success)
+  with fresh `Microsoft.Maui.dll`/`Microsoft.Maui.Controls.dll` (`44e552df...`/`895e443f...`),
+  fixed runtime DLL `6bfdb4d6...`, shell `32e40841...`; `selftest-maui-x64-workload.sh` is
+  25/25.
+- **Local x64 MAUI workload pack full probe (boot44, 2026-12-29)**: on the disposable QEMU TCG
+  test image the signed refreshed workload HAP returned
+  `X64_HAP_MAUI_RESULT state=drawn draws=611 events=surface:state=Created,frame:first,run:starting-host,window-built,window-created,app-started,window-activated,drawn:rect=420x140,settled,a11y:nodes=9;roles=button=1+group=5+text=2+textInput=1;button=82,390;entry=66,340;display=1280x800@1.00;announce=True,pixels:ok(fill=FF6B35FF,bg=FFFFFFFF),touch-down:381/183,tapped,touch-up:381/183,touch-down:241/83,tapped,touch-up:241/83,touch-down:400/250,tapped,touch-up:400/250,touch-down:650/450,swiped:Left,touch-up:150/450,touch-down:82/390,button-clicked,tapped,touch-up:82/390,touch-down:66/340,tapped,touch-up:66/340,touch-down:66/340,tapped,touch-up:66/340,entry-text:x64probe,entry-text:x64probet,entry-text:x64probetype,entry-text:x64probetyped,subwindow-open:requested,subwindow-open:returned,subwindow:Failed:surface=:id=0:bounds=0x0:code=801 last_extra=Failed:surface=:id=0:bounds=0x0:code=801 framework=.NET 12.0.0-dev pid=4398`;
+  status recorded `application handler attached`, `window created (Window), content=ContentPage`,
+  `canvas 857x499 ready`/`presented`, `accessibility provider status=1`, per-window action
+  listener, `OpenWindow requested subwindow surface 'sub-1' from the shell` and `subwindow
+  Failed ... code=801` with no crash. Result sha256 `f63ef7b4...578b52e`, status sha256
+  `6a7d9f4d...ff00527c`, log sha256 `3ffa49cf...aac192`; this aligns with the existing
+  `X64_MAUI_LIBS`/stock MAUI probe expectations (9-node a11y roles, pixel fill, tap/swipe/button/
+  entry input, primary window lifecycle, honest subwindow guard) and remains local feasibility
+  only. Evidence: `ohos-workload/dist/maui-x64-workload-evidence-20261229/`.
 - **Local 12.0 dev repack refresh (2026-12-28)**: `ohos-workload` tracked runtime pack metadata
   was updated from the fixed packs (x64 repository commit `d838dbe27cd...`, `System.Net.Http.dll`
   sha256 `6bfdb4d6...`; arm64 repository commit `ba222af5...`, `System.Net.Http.dll` sha256
@@ -680,8 +705,8 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `c8c75f8e9e51a2efe7fdb143bde79897e734cc6b41be9be131fc634b689668c6`) was built and
   installed offline into a minimal-SDK copy (`openharmony 1.0.24/12.0.100`, Sdk pack 1.0.11
   active, fixed DLL hashes preserved); no publish, tag, or CI pin change. x64 MAUI has a local
-  experimental `maui-openharmony` 12.0.0-dev workload pack (see bullet above) and passes
-  `UseMaui=true` probe build/run, but remains without an official Microsoft workload pack;
+  experimental `maui-openharmony` 12.0.0-dev workload pack (see bullets above) and passes
+  `UseMaui=true` full probe build/run, but remains without an official Microsoft workload pack;
   existing x64 kit probes still use `X64_MAUI_LIBS`.
 
 ### 2.9 2026-12-28 public-network capability track (separate from offline baseline)
