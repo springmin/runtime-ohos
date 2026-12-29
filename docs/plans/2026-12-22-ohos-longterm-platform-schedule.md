@@ -3,9 +3,14 @@
 **Date:** 2026-12-22
 **Updated (2026-12-29):** stock VMware x64 public-network 9-check completed on stock KaihongOS
 6.1.2.00 x86_64/API 23 with `PUBLICNET_RESULT ok passed=9 failed=0` (tarball sha256
-`aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`; caveat: `tls-expired-badssl`
-was transport rejection, not certificate-expiry `AuthenticationException`); positive OCSP
-fixture validated on API 26 arm64 (`revoc_ocsp_good ok=True status=[]`, `ocsp_good_requests=1`).
+`aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`; first-run
+`tls-expired-badssl` was transport rejection). Strict rerun on 2026-12-29 obtained
+`tls-expired-badssl ok(rejected:Authentication failed, see inner exception.)` with full 9/9
+(tarball sha256 `e7d44fe75cdd3afe6b1eb6e0e1f160ce9ae56e623e24ea1b682b17fd282f2fa5`); rerun
+self-signed/untrusted-root were transport rejections, so across both runs each badssl endpoint
+has at least one strict `AuthenticationException` (no single run all four strict; both contract
+PASS). Positive OCSP fixture validated on API 26 arm64 (`revoc_ocsp_good ok=True status=[]`,
+`ocsp_good_requests=1`).
 **Updated:** 2026-12-28 (L8: stock KaihongOS 6.1.2.00 x86_64 VMware validation completed
 with the signed kit: JIT/AOT, WebFull 23/23 including HTTP/3, MAUI/input/801 subwindow,
 all three capture methods and ~10m56s stability passed; `createdump` procfs boundary remains;
@@ -420,11 +425,18 @@ fork/platform layer unless upstream policy changes explicitly.
   public-network validation completed on 2026-12-29: stock KaihongOS 6.1.2.00 x86_64/API 23,
   `PUBLICNET_RESULT ok passed=9 failed=0` with the signed x64 HAP
   `de90ae9b307410c28cc8e813d2c82d95acf5237184ecebc3ac2362dc5f119ffc` (tarball sha256
-  `aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`); per contract
-  `tls-expired-badssl` was a transport rejection, not certificate-expiry
-  `AuthenticationException`. Runbook:
-  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8; evidence:
-  `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/`.
+  `aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`); first-run
+  `tls-expired-badssl` was a transport rejection. Strict rerun on 2026-12-29 obtained
+  `tls-expired-badssl ok(rejected:Authentication failed, see inner exception.)` with
+  `PUBLICNET_RESULT ok passed=9 failed=0` (tarball sha256
+  `e7d44fe75cdd3afe6b1eb6e0e1f160ce9ae56e623e24ea1b682b17fd282f2fa5`); rerun
+  self-signed/untrusted-root were transport rejections, so across two runs each badssl endpoint
+  has at least one strict `AuthenticationException`, no single run all four strict, both runs
+  contract PASS. Runbook:
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8 and
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-expired-badssl-rerun.md` §6;
+  evidence: `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/` and
+  `ohos-workload/dist/expired-badssl-rerun-evidence-20261229/`.
 - Public-network track follow-through (2026-12-28): CI for `cd31992`/`2973cdd` is green
   (`ohos-workload-selftest` runs `52299428195`/`52299436152`; prior pushes also green); public
   evidence archived under `ohos-workload/dist/public-net-evidence-20261228/` and disposable

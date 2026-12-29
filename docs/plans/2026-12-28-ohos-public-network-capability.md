@@ -3,8 +3,14 @@
 **Status:** separate capability track; arm64 real-device clean 9-check run passed all 9/9,
 x64 local QEMU TCG boot40 passed 9/9, and stock VMware x64 validation completed on
 2026-12-29 with `PUBLICNET_RESULT ok passed=9 failed=0` on stock KaihongOS 6.1.2.00
-x86_64/API 23 (probe-contract PASS; `tls-expired-badssl` was a transport rejection, not a
-certificate-expiry `AuthenticationException`; QEMU remains disposable-test-image evidence).
+x86_64/API 23. The stock first run's `tls-expired-badssl` was a transport rejection; a
+follow-up strict rerun on 2026-12-29 obtained
+`ok(rejected:Authentication failed, see inner exception.)` with the full 9/9 result
+(tarball sha256 `e7d44fe75cdd3afe6b1eb6e0e1f160ce9ae56e623e24ea1b682b17fd282f2fa5`).
+Rerun `self-signed`/`untrusted-root` were transport rejections, so across both runs each
+badssl endpoint has at least one strict `AuthenticationException` but no single run has all
+four strict at once; both runs satisfy probe contract. QEMU remains disposable-test-image
+evidence.
 This is not part of the offline/local-loopback stock-image acceptance
 gate and is not a product/public-network readiness or x64 release/GA claim.
 Release/freeze discipline is unchanged: `11.0.2` stays frozen, no new `-ohos`
@@ -165,12 +171,19 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   `x64-kaihongos-publicnet-probe-20261229` for the external stock-VMware handoff; it is
   not an offline kit or product release.
 - Public-network behavior on a stock VMware x64 image was validated externally on 2026-12-29
-  in stock KaihongOS 6.1.2.00 x86_64/API 23: `PUBLICNET_RESULT ok passed=9 failed=0`;
-  `tls-expired-badssl` ended as `ok(rejected:transport:...)` after retries (contract PASS,
-  but not a certificate-expiry authentication rejection). QEMU TCG results remain bounded
-  feasibility evidence only. Runbook:
-  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8; evidence archive
-  `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/`.
+  in stock KaihongOS 6.1.2.00 x86_64/API 23: `PUBLICNET_RESULT ok passed=9 failed=0`.
+  First run `tls-expired-badssl` was `ok(rejected:transport:...)` after retries; a focused
+  strict rerun obtained `ok(rejected:Authentication failed, see inner exception.)` with
+  `PUBLICNET_RESULT ok passed=9 failed=0` (tarball sha256
+  `e7d44fe75cdd3afe6b1eb6e0e1f160ce9ae56e623e24ea1b682b17fd282f2fa5`). Rerun
+  `self-signed`/`untrusted-root` were transport rejections; across both runs each badssl
+  endpoint has at least one strict `AuthenticationException`, but no single run has all four
+  strict. Both runs satisfy probe contract. QEMU TCG results remain bounded feasibility
+  evidence only. Runbook:
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8 and rerun guide
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-expired-badssl-rerun.md`;
+  evidence archives `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/` and
+  `ohos-workload/dist/expired-badssl-rerun-evidence-20261229/`.
 - Controlled online-CRL fixture advance (2026-12-28): `ohos-workload/test/trust-probe`
   now embeds a controlled CRL fixture (loopback HTTP CRL server on port 58080, distinct
   good/revoked CDP URLs) and runs it on the API 26 arm64 device in both `app` and `both`
@@ -233,13 +246,20 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   `PUBLICNET_RESULT ok passed=9 failed=0` on stock KaihongOS 6.1.2.00 x86_64/API 23,
   tarball sha256 `aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`.
   `tls-expired-badssl` was a transport rejection (not certificate-expiry `AuthenticationException`)
-  after retries; optional focused rerun procedure for strict `AuthenticationException` evidence:
-  `ohos-workload/docs/openharmony-x64-vmware-public-network-expired-badssl-rerun.md`.
-  Diagnostic `revocation-api-github ok=True status=[]` is not a controlled
-  CRL/OCSP fixture. The tarball reports no stock-image/cert-store/permission modifications but
-  contains no independent cert-store audit listing. Detailed runbook:
-  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8; evidence archive
-  `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/`. Recorded separately from
+  after retries. The focused rerun guide (`ohos-workload/docs/openharmony-x64-vmware-public-network-expired-badssl-rerun.md`)
+  was executed on 2026-12-29: attempt1 obtained strict
+  `tls-expired-badssl ok(rejected:Authentication failed, see inner exception.)` and
+  `PUBLICNET_RESULT ok passed=9 failed=0` (tarball sha256
+  `e7d44fe75cdd3afe6b1eb6e0e1f160ce9ae56e623e24ea1b682b17fd282f2fa5`), while rerun
+  `self-signed`/`untrusted-root` were transport rejections. Combined with the first run, each
+  badssl endpoint has at least one strict `AuthenticationException` (expired rerun;
+  self-signed/untrusted-root first run; wrong-host both), but no single run had all four
+  strict at once. Diagnostic `revocation-api-github ok=True status=[]` is not a controlled
+  CRL/OCSP fixture. The tarballs report no stock-image/cert-store/permission modifications but
+  contain no independent cert-store audit listing. Detailed runbook:
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8; evidence archives
+  `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/` and
+  `ohos-workload/dist/expired-badssl-rerun-evidence-20261229/`. Recorded separately from
   T0–T11 offline results.
 - No system trust store injection, no static OpenSSL default change (3.5.10 LTS
   + PIC stays default, `no-shared` remains forbidden), and no product/x64
