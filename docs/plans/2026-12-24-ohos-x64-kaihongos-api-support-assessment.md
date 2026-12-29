@@ -17,8 +17,10 @@ methods), with `createdump` still blocked by the stock procfs boundary and the p
 `system-root.pem` chain/TLS expected to be rejected (`PartialChain`/`AuthenticationException`)
 because that private fixture root is not in the stock system CA store; physical bare-metal/KVM
 and release gates remain pending. A separate public-network capability track passed on the
-arm64 API 26 device and local x64 QEMU TCG boot38 (section 2.9; disposable test image, not the
-stock VMware baseline). See `2026-12-24-ohos-x64-stage1-local-progress.md`,
+arm64 API 26 device and local x64 QEMU TCG boot38, and on 2026-12-29 the stock VMware x64
+9-check public-network run passed 9/9 per probe contract (with `tls-expired-badssl` recorded
+as transport rejection rather than certificate-expiry authentication rejection; section 2.9).
+See `2026-12-24-ohos-x64-stage1-local-progress.md`,
 `2026-12-26-ohos-x64-qemu-tcg-kaihongos-stage2.md`, and section 2.7 below for details.
 **Related:** `2026-12-23-ohos-x64-and-upstream-ci-proposal.md` (L8),
 `2026-12-22-ohos-longterm-platform-schedule.md` (L8), `2026-12-24-ohos-l9-l2-pr-ready-drafts.md`
@@ -751,10 +753,15 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   fixtures cover missing CRL 404, stalled CRL 5 s timeout, OCSP AIA request attempt
   (unavailable responder rejects), and the positive OCSP fixture validated on 2026-12-29 in
   both modes (`chain revoc_ocsp_good ok=True status=[]`, `case revoc_ocsp_good ok=True`,
-  `ocsp_good_requests=1`). Stock x64 public-network validation remains external pending;
-  runbook `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` and signed
-  probe asset `x64-kaihongos-publicnet-probe-20261229` are prepared, with no x64 release/GA
-  claim.
+  `ocsp_good_requests=1`). Stock x64 public-network validation completed on 2026-12-29 on
+  stock KaihongOS 6.1.2.00 x86_64/API 23 using signed HAP
+  `x64hap-publicnet.hap` from prerelease `x64-kaihongos-publicnet-probe-20261229`:
+  `PUBLICNET_RESULT ok passed=9 failed=0` (tarball sha256
+  `aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`); per contract
+  `tls-expired-badssl` was `ok(rejected:transport:...)` after retries, not certificate-expiry
+  `AuthenticationException`. See runbook
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8 and evidence
+  `dist/public-net-evidence-20261229-stock-vmware/`; no x64 release/GA claim.
 
 ## 3. What "start support" should mean (staged plan)
 

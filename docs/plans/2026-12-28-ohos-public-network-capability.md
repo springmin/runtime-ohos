@@ -1,9 +1,10 @@
 # 2026-12-28 OpenHarmony public-network capability track
 
-**Status:** separate capability track started; arm64 real-device clean 9-check run
-passed all 9/9 and x64 local QEMU TCG boot40 also passed all 9/9 checks
-including allowlisted badssl.com negative endpoints (x64 is disposable test
-image, not stock VMware baseline).
+**Status:** separate capability track; arm64 real-device clean 9-check run passed all 9/9,
+x64 local QEMU TCG boot40 passed 9/9, and stock VMware x64 validation completed on
+2026-12-29 with `PUBLICNET_RESULT ok passed=9 failed=0` on stock KaihongOS 6.1.2.00
+x86_64/API 23 (probe-contract PASS; `tls-expired-badssl` was a transport rejection, not a
+certificate-expiry `AuthenticationException`; QEMU remains disposable-test-image evidence).
 This is not part of the offline/local-loopback stock-image acceptance
 gate and is not a product/public-network readiness or x64 release/GA claim.
 Release/freeze discipline is unchanged: `11.0.2` stays frozen, no new `-ohos`
@@ -163,9 +164,13 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   The dedicated signed x64 9-check probe HAP is published as prerelease asset
   `x64-kaihongos-publicnet-probe-20261229` for the external stock-VMware handoff; it is
   not an offline kit or product release.
-- Public-network behavior on a stock VMware x64 image remains an external
-  follow-up; QEMU TCG results are bounded feasibility evidence only. The detailed
-  validator runbook is `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md`.
+- Public-network behavior on a stock VMware x64 image was validated externally on 2026-12-29
+  in stock KaihongOS 6.1.2.00 x86_64/API 23: `PUBLICNET_RESULT ok passed=9 failed=0`;
+  `tls-expired-badssl` ended as `ok(rejected:transport:...)` after retries (contract PASS,
+  but not a certificate-expiry authentication rejection). QEMU TCG results remain bounded
+  feasibility evidence only. Runbook:
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8; evidence archive
+  `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/`.
 - Controlled online-CRL fixture advance (2026-12-28): `ohos-workload/test/trust-probe`
   now embeds a controlled CRL fixture (loopback HTTP CRL server on port 58080, distinct
   good/revoked CDP URLs) and runs it on the API 26 arm64 device in both `app` and `both`
@@ -220,13 +225,20 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   `5465875db784c032820dcc48ea96b1bd448e5730872ef4943fa57687e6ca159b`). The x64 HAP/result
   evidence remains disposable-test-image feasibility only.
 - External validation handoff: physical arm64 API 20/23 validation remains the existing
-  release gate (`2026-12-23-ohos-api20-api23-device-validation-plan.md`); the optional stock
-  VMware x64 public-network 9-check validation uses the signed probe HAP
+  release gate (`2026-12-23-ohos-api20-api23-device-validation-plan.md`). The stock VMware
+  x64 public-network 9-check validation completed on 2026-12-29 using the signed probe HAP
   `x64hap-publicnet.hap` (106,168,796 B, sha256
   `de90ae9b307410c28cc8e813d2c82d95acf5237184ecebc3ac2362dc5f119ffc`) from prerelease
-  `x64-kaihongos-publicnet-probe-20261229`, with the detailed runbook at
-  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md`. It is recorded
-  separately from T0–T11 offline results and remains pending external x86 validation.
+  `x64-kaihongos-publicnet-probe-20261229`: result
+  `PUBLICNET_RESULT ok passed=9 failed=0` on stock KaihongOS 6.1.2.00 x86_64/API 23,
+  tarball sha256 `aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`.
+  `tls-expired-badssl` was a transport rejection (not certificate-expiry `AuthenticationException`)
+  after retries; diagnostic `revocation-api-github ok=True status=[]` is not a controlled
+  CRL/OCSP fixture. The tarball reports no stock-image/cert-store/permission modifications but
+  contains no independent cert-store audit listing. Detailed runbook:
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8; evidence archive
+  `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/`. Recorded separately from
+  T0–T11 offline results.
 - No system trust store injection, no static OpenSSL default change (3.5.10 LTS
   + PIC stays default, `no-shared` remains forbidden), and no product/x64
   release claim are introduced by this track.

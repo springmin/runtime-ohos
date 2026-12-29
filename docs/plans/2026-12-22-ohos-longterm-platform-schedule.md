@@ -1,6 +1,11 @@
 # OpenHarmony .NET long-term platform work schedule
 
 **Date:** 2026-12-22
+**Updated (2026-12-29):** stock VMware x64 public-network 9-check completed on stock KaihongOS
+6.1.2.00 x86_64/API 23 with `PUBLICNET_RESULT ok passed=9 failed=0` (tarball sha256
+`aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`; caveat: `tls-expired-badssl`
+was transport rejection, not certificate-expiry `AuthenticationException`); positive OCSP
+fixture validated on API 26 arm64 (`revoc_ocsp_good ok=True status=[]`, `ocsp_good_requests=1`).
 **Updated:** 2026-12-28 (L8: stock KaihongOS 6.1.2.00 x86_64 VMware validation completed
 with the signed kit: JIT/AOT, WebFull 23/23 including HTTP/3, MAUI/input/801 subwindow,
 all three capture methods and ~10m56s stability passed; `createdump` procfs boundary remains;
@@ -411,11 +416,15 @@ fork/platform layer unless upstream policy changes explicitly.
   `e37041e5...f7f52`) and local QEMU TCG boot40 with the rebuilt x64 HAP also returned
   `PUBLICNET_RESULT ok passed=9 failed=0` (TLS 1.3 both hosts, HTTP/2 200, HTTP/3 200,
   all four badssl endpoints rejected via AuthenticationException, diagnostic revocation
-  `ok=True status=[]`; result file sha256 `5465875d...6ca159b`). Stock x64 public-network
-  validation remains external pending; detailed runbook
-  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` and prerelease probe
-  asset `x64-kaihongos-publicnet-probe-20261229` (`x64hap-publicnet.hap` sha256 `de90ae9b...`)
-  are prepared.
+  `ok=True status=[]`; result file sha256 `5465875d...6ca159b`). Stock VMware x64
+  public-network validation completed on 2026-12-29: stock KaihongOS 6.1.2.00 x86_64/API 23,
+  `PUBLICNET_RESULT ok passed=9 failed=0` with the signed x64 HAP
+  `de90ae9b307410c28cc8e813d2c82d95acf5237184ecebc3ac2362dc5f119ffc` (tarball sha256
+  `aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`); per contract
+  `tls-expired-badssl` was a transport rejection, not certificate-expiry
+  `AuthenticationException`. Runbook:
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8; evidence:
+  `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/`.
 - Public-network track follow-through (2026-12-28): CI for `cd31992`/`2973cdd` is green
   (`ohos-workload-selftest` runs `52299428195`/`52299436152`; prior pushes also green); public
   evidence archived under `ohos-workload/dist/public-net-evidence-20261228/` and disposable
@@ -487,13 +496,25 @@ fork/platform layer unless upstream policy changes explicitly.
   `selftest-12-workload.sh` 53/53, `selftest-x64-probes.sh` 105/105,
   `selftest-public-net-probe.sh` 33/33, `sync-icu-assets.sh --check` and `lint-packs.sh`
   pass; no publish/tag/CI-pin change.
+- Stock VMware x64 public-network 9-check validation (2026-12-29): completed on stock
+  KaihongOS 6.1.2.00 x86_64/API 23 (VMware NAT) with tarball sha256
+  `aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`:
+  `PUBLICNET_RESULT ok passed=9 failed=0`; HAP sha256 `de90ae9b...` matched; DNS/TLS/HTTP2/
+  HTTP3 positive checks and self-signed/wrong-host/untrusted-root badssl rejection passed,
+  diagnostic revocation `ok=True status=[]`; `tls-expired-badssl` was
+  `ok(rejected:transport:...)` after retries (contract PASS, but not certificate-expiry
+  `AuthenticationException`). Report's "36 秒内" note is inaccurate; actual first-check to
+  final span was 83.46 s. Evidence archived at
+  `ohos-workload/dist/public-net-evidence-20261229-stock-vmware/`; detailed runbook
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8.
 - Scope: stock VMware VM and arm64 API 26 device loopback validated; separate arm64 public-network
-  checks passed (clean 9/9) and x64 local QEMU TCG public checks passed (boot38 5/5 and boot40
-  9/9, disposable test image); local experimental x64 MAUI workload pack full probe passed on
-  QEMU TCG boot44 (not official, no templates, not published/tagged/CI-pinned);
-  bare-metal/KVM timing, x64 stock public-network validation, official x64 MAUI workload pack,
-  createdump policy decision, and x64 release/GA decision remain open; arm64 API 20/23/26 remains
-  primary.
+  checks passed (clean 9/9), x64 local QEMU TCG public checks passed (boot38 5/5 and boot40
+  9/9, disposable test image), and stock VMware x64 public-network 9-check passed 9/9 per
+  contract on 2026-12-29 (with `tls-expired-badssl` transport-rejection caveat); local
+  experimental x64 MAUI workload pack full probe passed on QEMU TCG boot44 (not official, no
+  templates, not published/tagged/CI-pinned); bare-metal/KVM timing, official x64 MAUI
+  workload pack, createdump policy decision, and x64 release/GA decision remain open; arm64
+  API 20/23/26 remains primary.
 
 ## 6. Review cadence and evidence
 
