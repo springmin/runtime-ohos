@@ -444,6 +444,27 @@ fork/platform layer unless upstream policy changes explicitly.
   `aa26f0f9721aa5b2bc8d4c843ebf277cb120dc57ff364186fee74c84a0de3bff`. This is local
   feasibility only; no official x64 MAUI workload pack, templates, publish, tag or CI pin;
   D1–D4 board decision remains pending.
+- Local x64 MAUI workload pack maintenance refresh (2026-12-29): added
+  `ohos-workload/scripts/build-maui-x64-slice.sh` to build the six
+  `net12.0-openharmony23.0` slice projects and six netstandard2.0 build-task projects
+  (`BuildTaskOnlyBuild=true`) into a fresh `_MauiBuildTasksLocation` staging directory and
+  atomically replace `.buildtasks` (85 files; no manual cache dependency). The generator now
+  filters non-x64 platform dirs and writes `SOURCE.txt` provenance (current
+  `maui-ohos` commit `f61ccb1d5ef940cb177fd5bf138cea4645f08a09`, `maui_dirty=false`, slice
+  artifact/`.buildtasks`/feed SHA256s); refreshed unpublished bundle cleanly uninstalled and
+  reinstalled into `sdk12-x64-test2` (`maui-openharmony 12.0.0-dev/12.0.100`), with
+  `selftest-maui-x64-workload.sh` 25/25. New workload-built unsigned probe HAP 106,520,438 B
+  sha256 `aa0f56a29d0e66b5aaeefe0d37e972879387b479564c39462f9cd5fa84d936c6` embedded the fresh
+  `Microsoft.Maui.dll` (`44e552df...fa72b8`) / `Microsoft.Maui.Controls.dll`
+  (`895e443f...6b17`), fixed `System.Net.Http.dll` `6bfdb4d6...` and 1.0.11 guard shell
+  `32e40841...`; signed with the SDK OpenHarmony test release profile as 108,630,704 B sha256
+  `c3c287eed496c59975f7596c3dd280638512a773b9cd20ffdd4c6a6354bcd1ff`. Full x64 MAUI probe
+  boot44 (disposable QEMU TCG test image) returned `state=drawn draws=611`, primary window
+  lifecycle, `settled`, 9-node accessibility roles, `pixels:ok`, tap/swipe/button/`entry-text:
+  x64probe`, and `subwindow-open:requested/returned` then `subwindow:Failed:...code=801` without
+  a crash; result sha256 `f63ef7b4...578b52e`, status sha256 `6a7d9f4d...ff00527c`, log sha256
+  `3ffa49cf...aac192`; evidence under `ohos-workload/dist/maui-x64-workload-evidence-20261229/`.
+  Detail is recorded in the x64 assessment below.
 - Local 12.0 dev repack refresh (2026-12-28): `ohos-workload` tracked runtime pack metadata
   refreshed to the HTTP/3-fixed builds (x64 repository commit
   `d838dbe27cd...`/`System.Net.Http.dll` `6bfdb4d6...`; arm64 repository commit
@@ -455,7 +476,9 @@ fork/platform layer unless upstream policy changes explicitly.
   `selftest-public-net-probe.sh` 33/33, `sync-icu-assets.sh --check` and `lint-packs.sh`
   pass; no publish/tag/CI-pin change.
 - Scope: stock VMware VM and arm64 API 26 device loopback validated; separate arm64 public-network
-  checks passed and x64 local QEMU TCG public checks passed (boot38 5/5, disposable test image);
+  checks passed (clean 9/9) and x64 local QEMU TCG public checks passed (boot38 5/5 and boot40
+  9/9, disposable test image); local experimental x64 MAUI workload pack full probe passed on
+  QEMU TCG boot44 (not official, no templates, not published/tagged/CI-pinned);
   bare-metal/KVM timing, x64 stock public-network validation, official x64 MAUI workload pack,
   createdump policy decision, and x64 release/GA decision remain open; arm64 API 20/23/26 remains
   primary.

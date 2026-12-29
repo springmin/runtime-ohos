@@ -676,7 +676,36 @@ the release test profile (`mauidemo.dotnet.springmin.com`):
 
 This is bounded local QEMU test-image evidence only; the stock VMware x64 public-network
 follow-up remains open and the public track stays separate from the offline loopback baseline.
+A later clean arm64 device rerun passed 9/9, and local QEMU TCG boot40 with the rebuilt 9-check
+x64 HAP also passed `PUBLICNET_RESULT ok passed=9 failed=0` (result sha256
+`5465875db784c032820dcc48ea96b1bd448e5730872ef4943fa57687e6ca159b`).
 Full scope/hashes are in `2026-12-28-ohos-public-network-capability.md`.
+
+### Local x64 MAUI workload pack full probe (2026-12-29)
+
+The source-built local `maui-openharmony` workload pack (maui-ohos commit
+`f61ccb1d5ef940cb177fd5bf138cea4645f08a09`, `maui_dirty=false`, 85 generated `.buildtasks`
+files, 10 local nupkgs) was signed with the SDK OpenHarmony test release profile
+(108,630,704 B sha256
+`c3c287eed496c59975f7596c3dd280638512a773b9cd20ffdd4c6a6354bcd1ff`, `verify-app` success) and
+run on the disposable QEMU TCG test image (boot44; not stock VMware):
+
+```text
+X64_HAP_MAUI_RESULT state=drawn draws=611 events=surface:state=Created,frame:first,run:starting-host,window-built,window-created,app-started,window-activated,drawn:rect=420x140,settled,a11y:nodes=9;roles=button=1+group=5+text=2+textInput=1;button=82,390;entry=66,340;display=1280x800@1.00;announce=True,pixels:ok(fill=FF6B35FF,bg=FFFFFFFF),touch-down:381/183,tapped,touch-up:381/183,touch-down:241/83,tapped,touch-up:241/83,touch-down:400/250,tapped,touch-up:400/250,touch-down:650/450,swiped:Left,touch-up:150/450,touch-down:82/390,button-clicked,tapped,touch-up:82/390,touch-down:66/340,tapped,touch-up:66/340,touch-down:66/340,tapped,touch-up:66/340,entry-text:x64probe,entry-text:x64probet,entry-text:x64probetype,entry-text:x64probetyped,subwindow-open:requested,subwindow-open:returned,subwindow:Failed:surface=:id=0:bounds=0x0:code=801 last_extra=Failed:surface=:id=0:bounds=0x0:code=801 framework=.NET 12.0.0-dev pid=4398
+```
+
+Status included application handler attach, primary window create, canvas `857x499`
+ready/presented, accessibility provider status 1, per-window action listener, and
+`OpenWindow requested subwindow surface 'sub-1' from the shell` followed by `subwindow
+Failed ... code=801` without a crash. Result sha256
+`f63ef7b4abee33a19d52871086bd2b536aeed6ba99e3ee500bde65b5b578b52e`, status sha256
+`6a7d9f4d245bf33087b6d73fa915459289099564d1e55fa144ed42eeef00527c`, log sha256
+`3ffa49cf7ccf7855103c89c306b61c025fbd453a5410e14cdc8cc22a14aac192`; local evidence is
+under `ohos-workload/dist/maui-x64-workload-evidence-20261229/`. The earlier boot43 run with
+the same HAP also completed `state=drawn`, a11y, pixels and input; boot42 rejected an unsigned
+HAP (`code: 9568320 / no signature file`), so this test image requires signing. This aligns with
+the existing `X64_MAUI_LIBS`/stock probe expectations and remains local feasibility only (no
+templates, no official x64 MAUI workload pack, no publish/tag/CI pin; D1–D4 board pending).
 
 ## Remaining limits
 
@@ -701,12 +730,14 @@ Full scope/hashes are in `2026-12-28-ohos-public-network-capability.md`.
   dump output (app sandbox procfs `hidepid=invisible`, dumpable=0; stock `createdump` is
   pid-less and a privileged helper cannot target the app with it), automatic crash-dump
   path and dump analysis, stock-VMware x64 public-network validation (the separate public
-  track passed arm64 device and local QEMU x64 boot38, and loopback `https-h3=ok(http/3)`
-  passes on boot35 and the stock VMware VM; the runtime-pack HTTP/3 client trimming blocker
-  was fixed in `d838dbe27cd`), shell subwindow/multi-window (KaihongOS 6.1.2.00 stock x86
-  `createSubWindowWithOptions` resolves `undefined`, `findWindow` 1300002; recorded
-  unsupported on this image, 1.0.11 guard reports 801), official x64 MAUI workload packs,
-  long-running/stress behavior, and physical bare-metal/KVM timing. `snapshot_display`,
+  track passed arm64 device clean 9/9 and local QEMU x64 boot38 5/5 / boot40 9/9, and loopback
+  `https-h3=ok(http/3)` passes on boot35 and the stock VMware VM; the runtime-pack HTTP/3 client
+  trimming blocker was fixed in `d838dbe27cd`), shell subwindow/multi-window (KaihongOS 6.1.2.00
+  stock x86 `createSubWindowWithOptions` resolves `undefined`, `findWindow` 1300002; recorded
+  unsupported on this image, 1.0.11 guard reports 801), official x64 MAUI workload packs (the
+  local experimental workload-built probe full pass is recorded above, but there are still no
+  templates/official pack/tags), long-running/stress behavior, and physical bare-metal/KVM
+  timing. `snapshot_display`,
   `uitest dumpLayout` and `uitest screenCap` all work on the stock official image; the QEMU
   capture limitations were test-image constraints.
 - No x64 release/feed/GA decision, no release tags, no change to frozen `11.0.2`; arm64

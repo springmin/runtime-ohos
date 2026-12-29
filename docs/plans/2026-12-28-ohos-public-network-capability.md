@@ -29,6 +29,9 @@ Constraints:
   system trust directory (`/system/etc/security/certificates`).
 - Public-network checks are kept separate from the stock offline/loopback
   validation baseline (T0–T11); they do not replace or relax that baseline.
+- Any new third-party host/endpoint requires explicit approval and an allowlist
+  update here and in `ohos-workload/test/public-net-probe/README.md` before use;
+  no ad-hoc endpoint expansion.
 - Probe source lives in `ohos-workload/test/public-net-probe/` with contract
   checks in `ohos-workload/scripts/selftest-public-net-probe.sh`.
 
