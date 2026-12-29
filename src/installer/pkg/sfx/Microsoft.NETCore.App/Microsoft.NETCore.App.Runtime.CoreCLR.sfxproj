@@ -43,8 +43,8 @@
          overlay ships the R2R images). Set OpenHarmonyInTreeR2R=true to use the
          in-build crossgen2 path (A/B); the in-build tool is probe-verified. -->
     <PublishReadyToRun Condition="'$(TargetsOpenHarmony)' == 'true' and '$(OpenHarmonyInTreeR2R)' != 'true'">false</PublishReadyToRun>
-    <!-- WASM: browser framework R2R runs through the SDK pipeline (upstream #133111); wasi and wasm64 stay off. -->
-    <PublishReadyToRun Condition="'$(TargetOS)' == 'wasi' or '$(TargetsWasm64)' == 'true'">false</PublishReadyToRun>
+    <!-- WASM: browser framework R2R runs through the SDK pipeline (upstream #133111); wasi stays off. -->
+    <PublishReadyToRun Condition="'$(TargetOS)' == 'wasi'">false</PublishReadyToRun>
     <PublishReadyToRun Condition="'$(StageTwoBuild)'=='true'">false</PublishReadyToRun>
     <UsesMuxerHostModel Condition="'$(TargetsMobile)' != 'true'">true</UsesMuxerHostModel>
     <IncludeDiaSymReaderNative Condition="'$(TargetOS)' == 'windows'">true</IncludeDiaSymReaderNative>

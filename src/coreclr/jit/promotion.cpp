@@ -3369,12 +3369,7 @@ bool Promotion::MapsToParameterRegister(
             continue;
         }
 
-        if (!genIsValidIntReg(seg.GetRegister()) && varTypeUsesFloatReg(accessType))
-        {
-            continue;
-        }
-
-        if (genIsValidFloatReg(seg.GetRegister()) && (offset != seg.Offset))
+        if (!Compiler::gtCanExtractRegisterField(seg.GetRegisterType(), accessType, offset - seg.Offset))
         {
             continue;
         }

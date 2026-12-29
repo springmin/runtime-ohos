@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.Build.NoTargets">
 
   <Import Project="$(WasmPInvokeModulesPropsPath)"
-          Condition="'$(TargetArchitecture)' == 'wasm'" />
+          Condition="'$(TargetsWasmArch)' == 'true'" />
 
   <ItemGroup>
     <ProjectReference Include="$(CoreClrProjectRoot)runtime.proj"
@@ -50,8 +50,6 @@
     <!-- OpenHarmony CoreLib stays IL-only in the runtime build; the R2R image is produced
          by the SDK build. -->
     <PublishReadyToRun Condition="'$(TargetsOpenHarmony)' == 'true'">false</PublishReadyToRun>
-    <!-- wasm64 runs on the interpreter until ReadyToRun support is added. -->
-    <PublishReadyToRun Condition="'$(TargetsWasm64)' == 'true'">false</PublishReadyToRun>
 
     <!-- crossgen2 only knows base OS names; OpenHarmony R2R images are Linux ELF, so use the
          linux token for the crossgen2 target OS (same mapping as the NativeAOT SingleEntry
