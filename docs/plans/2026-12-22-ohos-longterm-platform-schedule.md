@@ -16,6 +16,11 @@ passed 5/5 (boot38, disposable test image; stock x64 public validation open), ke
 from the stock offline baseline; physical bare-metal/KVM, x64 public stock-image validation,
 official x64 MAUI pack and release decision remain open; L1/L4/L6
 decision packets and `dotnet/maui#42384` still pending; no frozen/release constraint changed)
+**Upstream update (2026-12-29):** `dotnet/arcade#17948` merged 2026-12-27
+(`2b0d61eb66f7`); merged props SHA matches consumer repos and rollout check is 11/11 PASS.
+`#139424`/`sdk#57618` overlap with `am11` replacement PRs (`arcade#17963`, `sdk#57753`,
+`runtime#139965`) and await maintainer direction. 2026-12-29 status comment posted on
+`dotnet/runtime#132866` with explicit user confirmation.
 **Status:** planning / scheduling record. No upstream PR, frozen branch, or release artifact is
 modified by this document.
 **Timeline assumption:** upstream .NET 12 is expected to release after **2027-10** (RTM/GA).
@@ -83,9 +88,9 @@ counts, review/comment counts, and post-merge sequence). PAL/syscall audit detai
 
 | Upstream item | Owner (role) | Current state | Target window | Next action / exit |
 | --- | --- | --- | --- | --- |
-| `dotnet/arcade#17948` (`NativeAotSupported` removal) | arcade-upstream + fork maintainer | open, CI 10/10 green, mergeable clean, awaiting review | 2026-12 – 2027-01 | Obtain review/merge; sync `eng/common`; run `scripts/check-arcade-removal-rollout.sh` (11 PASS); update ledger |
-| `dotnet/runtime#139424` (Crossgen2Tasks target OS list) | runtime-upstream | open; CI red = unrelated Wasm/Helix; head has full target OS list | 2026-12 – 2027-02 | Maintainer rerun/triage/review; merge; then proceed L7 cleanup |
-| `dotnet/sdk#57618` (ReadyToRun target OS list) | sdk-upstream | open; build legs pass; failures = locale/timing/signal CLI tests + Helix | 2026-12 – 2027-02 | Maintainer rerun/review; merge; then proceed L7 cleanup |
+| `dotnet/arcade#17948` (`NativeAotSupported` removal) | arcade-upstream + fork maintainer | **MERGED** 2026-12-27 (`2b0d61eb66f7`); merged props SHA matches consumer repos; rollout check 11 PASS / 0 FAIL | done | Keep gate-guard checks; frozen branches untouched; records updated in monitor/ledger |
+| `dotnet/runtime#139424` (Crossgen2Tasks target OS list) | runtime-upstream | open; 2026-12-28 review preferred deleting OS list via RID/Crossgen2TargetOS; `am11` replacement PR `#139965` (plus `arcade#17963`, `sdk#57753`) open; CI failures unchanged | 2026-12 – 2027-02 | Wait maintainer decision on replacement/closure; do not rebase/rewrite; then L7 cleanup |
+| `dotnet/sdk#57618` (ReadyToRun target OS list) | sdk-upstream | open; 2026-12-29 Copilot review = 1 comment-only blocker + overlap with `sdk#57753`; failures unchanged | 2026-12 – 2027-02 | Wait maintainer direction; if retained fix comment; then L7 cleanup |
 | `dotnet/dotnet-buildtools-prereqs-docker#1863` (OpenSSL 3.5.10/PIC mirror) | prereqs/infra + fork maintainer | open; `openssl-3.5.10.tar.gz` mirror 404; graph legs red on Alpine `apk-tools-static`/codeflow | Wait 2026-12 – 2027-02; cleanup after image digest | Wait external mirror upload/rebuild/digest; then update runtime CI digest and clean fork 3.6.5 image/assertions |
 | New: in-tree R2R/Crossgen2 default/overlay cleanup (runtime/sdk) | runtime-upstream + sdk-upstream | Not yet submitted; depends #139424/sdk#57618 | 2027-02 – 2027-04 | PR(s) after upstream merges: remove RID graph mirror/stock-crossgen2 overlay; validate API26/22/containers + startup/perf |
 | New: `dotnet-aot` SDK layout support for OpenHarmony | sdk-upstream | Not started; `_DotnetAotTargetOSSupported` excludes openharmony | 2027-02 – 2027-04 | Small SDK layout PR (`src/Layout/Directory.Build.props`) + publish validation; optional/non-blocking |
@@ -126,12 +131,14 @@ fork/platform layer unless upstream policy changes explicitly.
 - Complete/record 11.0.2 backport after official packs (expected 2027-01-12); finish CVE
   rehearsal and docs/ledger updates; keep 12.0 dev validation green (r8/full build evidence
   recorded; do **not** cut official 12.0 or flip product pins).
-- Drive existing upstream PRs (`#17948`, `#139424`, `sdk#57618`) and monitor `#1863`.
+- Track `#139424`/`sdk#57618` and their `am11` replacement PRs (`arcade#17963`,
+  `sdk#57753`, `runtime#139965`); `#17948` is merged and monitored `#1863` remains blocked.
 - Start L2 audit, L3 revalidation, MAUI API packet, device procurement, decision packets.
 
 ### Phase 1 — 2027-02 to 2027-04: main upstreamization window
 
-- Land `#17948`/`#139424`/`sdk#57618`; merge and validate **L7** in-tree R2R/Crossgen2 cleanup.
+- Land `#139424`/`sdk#57618` or the replacement `am11` PRs (`#17963`/`#57753`/`#139965`);
+  merge and validate **L7** in-tree R2R/Crossgen2 cleanup.
 - Submit `dotnet-aot` layout PR, PAL/syscall generic fixes/tests, upstream CI/test leg proposals.
 - Submit MAUI API packet/board decisions; start PR prep after dispositions.
 - Keep 12.0 dev rolling sync with upstream main; run API26/22/container regression; evaluate
@@ -490,6 +497,7 @@ fork/platform layer unless upstream policy changes explicitly.
 - Every long-term item moving from plan to code must have: existing evidence/decision record,
   minimal patch scope, gate/test command, rollback/fallback story, and owner.
 - Keep release-blocking evidence (11.0.2 official packs, physical API20/23 devices, upstream
-  PRs #17948/#139424/#57618/#1863, upstream 12 RTM) separate from opportunistic long-term work.
+  PRs #139424/#57618/#139965/#17963/#57753/#1863, upstream 12 RTM) separate from opportunistic
+  long-term work.
 - Do not create new `-ohos` tags, rewrite frozen/history branches, or alter upstream PRs or
   branches without explicit user confirmation.

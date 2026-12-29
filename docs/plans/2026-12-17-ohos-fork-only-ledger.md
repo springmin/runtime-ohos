@@ -9,7 +9,7 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
 | --- | --- | --- | --- | --- |
 | Portable RID graph canonical copy and byte-synced mirrors | runtime `PortableRuntimeIdentifierGraph.json`; sdk `eng/PortableRuntimeIdentifierGraph.openharmony.json`; workload pack `ridgraph/` | upstream-ready | dotnet/runtime#139424, dotnet/sdk#57618 | Delete workload/sdk mirrors when the upstream SDK/portable graph ships the OpenHarmony RIDs; keep `scripts/sync-ridgraph.sh` byte-identical until then. |
 | OpenHarmony ICU backend (`libhmicuuc.z.so`/`libhmicui18n.z.so`, versioned symbols, `ICU_DATA`) | runtime `src/native/libs/System.Globalization.Native/{pal_icushim.c,CMakeLists.txt,configure.cmake}` | upstream-ready platform enablement | Minimal runtime-only patch MERGED upstream as dotnet/runtime#139493 (merge commit `926e92a13d`, 2026-12-18); review follow-up adds generic ICU probe + `DOTNET_ICU_VERSION_OVERRIDE` fallback. Fork PR branch `pr/ohos-icu-loader` deleted. See `2026-12-17-ohos-upstream-icu-pr.md` and `2026-12-18-ohos-icu-review-validation.md`. | Keep workload/SDK asset staging out of upstream; track any future upstream follow-ups separately. |
-| NativeAOT BuildIntegration static crypto archive input and OpenHarmony direct-archive build mode | fork/downstream (permanent): runtime `Microsoft.NETCore.Native.Unix.targets` reusing the runtime-pack direct archive on OpenHarmony + fork `build-native.sh` / `System.Security.Cryptography.Native` direct OpenSSL build (`FEATURE_DISTRO_AGNOSTIC_SSL=0`, `_STATIC=0`, static OpenSSL/exclude-libs) + `StaticOpenSslCryptoArchive` matched-archive override, `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` explicit legacy split, `-linkstaticopenssl` compatibility switch | upstream generic path: dotnet/runtime#139498 (ILCompiler native sources for non-mobile ELF hosts, **MERGED** 2026-12-18 at `8208034bef8b`; fork PR branch deleted); downstream-only PR: dotnet/runtime#139497 (**CLOSED** 2026-12-20T07:30:06Z; reply `discussion_r4990385635`) | Retain direct-archive build config and fork-only runtime-pack reuse hook in fork; upstream OpenHarmony static linking uses #139498 generic `build-local.sh`; no upstream PR depends on #139497; use split `runtime.Microsoft.DotNet.ILCompiler.proj` on upstream sync; keep `NativeAotSupported=false` gate removal unblocked; Arcade removal PR opened as dotnet/arcade#17948. |
+| NativeAOT BuildIntegration static crypto archive input and OpenHarmony direct-archive build mode | fork/downstream (permanent): runtime `Microsoft.NETCore.Native.Unix.targets` reusing the runtime-pack direct archive on OpenHarmony + fork `build-native.sh` / `System.Security.Cryptography.Native` direct OpenSSL build (`FEATURE_DISTRO_AGNOSTIC_SSL=0`, `_STATIC=0`, static OpenSSL/exclude-libs) + `StaticOpenSslCryptoArchive` matched-archive override, `FEATURE_DISTRO_AGNOSTIC_SSL_STATIC` explicit legacy split, `-linkstaticopenssl` compatibility switch | upstream generic path: dotnet/runtime#139498 (ILCompiler native sources for non-mobile ELF hosts, **MERGED** 2026-12-18 at `8208034bef8b`; fork PR branch deleted); downstream-only PR: dotnet/runtime#139497 (**CLOSED** 2026-12-20T07:30:06Z; reply `discussion_r4990385635`) | Retain direct-archive build config and fork-only runtime-pack reuse hook in fork; upstream OpenHarmony static linking uses #139498 generic `build-local.sh`; no upstream PR depends on #139497; use split `runtime.Microsoft.DotNet.ILCompiler.proj` on upstream sync; keep `NativeAotSupported=false` gate removal unblocked; Arcade removal PR **MERGED** as dotnet/arcade#17948 on 2026-12-27 at `2b0d61eb66f76dd74841d6e7a6449eed87cfdf30`. |
 | Static OpenSSL 3.5.10 LTS + PIC security baseline | runtime build assets, workload `OpenHarmonyStaticOpenSsl*` aliases to `StaticOpenSslLinking`; SDK install selfsign | fork/product security decision | dotnet/dotnet-buildtools-prereqs-docker#1863 (blocked on mirror/rebuild); boundary decision in `2026-12-17-ohos-openssl-boundary-decision.md` | Upstream prereqs image publishes the static OpenSSL/PIC assets; workload aliases can then be reduced to documentation/deprecation. 11.x stays static; dynamic app-local is opt-in only after a confirmed trigger and maintainer/product decision. |
 | Opt-in device X.509 / `PalTls` experiments | runtime `System.Security.Cryptography.Native/openharmony_x509.*`, `pal_x509.c`, `pal_tls.*` | fork-only, opt-in | No upstream PR; proposal tracked by `2026-12-11-ohos-x509-api20-optin-plan.md` and issue #132866 | Use the ICU-style boundary: runtime keeps only the generic internal loader/hook side; move platform X.509/TLS policy or retirement to the appropriate layer; no new fork-only public ABI. |
 | Host sandbox environment and `APP_CONTEXT_BASE_DIRECTORY` contract | workload `src/OpenHarmonyHost/host_environment.*`, `openharmony_host.c`, `templates/OpenHarmonyAppContextInitializer.cs`, templates | platform layer (workload) | Follows upstream CoreLib host/app-context contract; dotnet/sdk#56733 decided these stay in workload | Migrates with the OpenHarmony workload to the OpenHarmony organization; no platform policy in runtime/sdk. |
@@ -286,3 +286,27 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   11.0.2 official packs (expected 2027-01-12) remain pending; no upstream PR/branch/tag
   modified and frozen branches untouched. See `2026-12-22-ohos-longterm-platform-schedule.md`
   for the long-term platform roadmap.
+
+## 2026-12-29 upstream closeout update
+
+- `dotnet/arcade#17948` **merged** 2026-12-27T22:42:57Z by `jkotas` at
+  `2b0d61eb66f76dd74841d6e7a6449eed87cfdf30`. Merged
+  `eng/common/native/NativeAotSupported.props` SHA-256 is
+  `52b3c1289e99533b0c55786566b70302bd0018570ab1133e28a15fb4cc852b40`, matching the vendored
+  files in runtime-ohos (`feature/openharmony`, `feasibility/openharmony-x64-20261224`,
+  `fix/nativeaot-gate-p0`), sdk-ohos (`feature/openharmony`) and aspnetcore-ohos
+  (`feature/openharmony`); maui-ohos keeps its documented `browser`/`wasm` difference
+  (`d845e169...`). No further `eng/common` content sync was needed for this file.
+  `sh scripts/check-arcade-removal-rollout.sh` passed **11 PASS / 0 FAIL**; frozen
+  11.0.2/service branches untouched.
+- `dotnet/runtime#139424` and `dotnet/sdk#57618` remain open but moved toward `am11`'s
+  replacement design (no hardcoded OS list; `Crossgen2TargetOS`/RID derivation): open PRs
+  `dotnet/arcade#17963`, `dotnet/sdk#57753`, `dotnet/runtime#139965`; `jkotas` endorsed the
+  direction. `#57618` also has a 2026-12-29 Copilot review comment-only fix + overlap note.
+  Wait for maintainer decision before any upstream action; do not rewrite branches.
+- `dotnet/dotnet-buildtools-prereqs-docker#1863` unchanged/blocked; external
+  `openssl-3.5.10.tar.gz` mirror still 404 on 2026-12-29. `dotnet/runtime#132866` 2026-12-29
+  status update posted after explicit user confirmation:
+  `https://github.com/dotnet/runtime/issues/132866#issuecomment-8169913300`.
+  `dotnet/maui#42384` remains open awaiting API board; `duckdb#27882/#27884` remain open with
+  stale-bot warnings/review blockers. No upstream branch/tag/history was modified.

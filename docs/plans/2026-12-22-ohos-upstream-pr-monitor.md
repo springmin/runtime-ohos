@@ -88,3 +88,42 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   404. Still waiting for official 11.0.2 (expected 2027-01-12).
 - OpenSSL: latest 3.5-series release remains `openssl-3.5.10` (2026-12-01); no `3.5.11` tag.
 - No upstream PR, branch, tag, comment, review or check was modified by this pass.
+
+## 2026-12-29 post-merge recheck and #17948 closeout
+
+- `dotnet/arcade#17948` — **MERGED** 2026-12-27T22:42:57Z by `jkotas`; head
+  `42f4020043f5`, merge commit `2b0d61eb66f76dd74841d6e7a6449eed87cfdf30`.
+  The merged `eng/common/native/NativeAotSupported.props` content (API `ref=2b0d61eb66f7`)
+  has SHA-256 `52b3c1289e99533b0c55786566b70302bd0018570ab1133e28a15fb4cc852b40`, identical to
+  `arcade` fork branches `fix/nativeaot-openharmony-cross` /
+  `fix/nativeaot-openharmony-removal-upstream` and the vendored files on `runtime-ohos`
+  (`feature/openharmony`, `feasibility/openharmony-x64-20261224`, `fix/nativeaot-gate-p0`),
+  `sdk-ohos` (`feature/openharmony`) and `aspnetcore-ohos` (`feature/openharmony`).
+  `maui-ohos` retains its intentional `browser`/`wasm` exclusions (hash
+  `d845e169...`), still with no OpenHarmony rejection entry. No additional `eng/common`
+  content sync commit is required for this file.
+- Ran `sh scripts/check-arcade-removal-rollout.sh`: **11 PASS / 0 FAIL**
+  (`Arcade NativeAotSupported OpenHarmony removal rollout check OK`). Frozen 11.0.2/service
+  branches were not modified.
+- `dotnet/runtime#139424`: still open (head `04b1b8a19a23`, updated 2026-12-28,
+  `mergeable_state=unstable`; same 3 unrelated CI failures). New review discussion on
+  2026-12-28 converged on removing hardcoded target-OS lists: derive crossgen2 target OS from
+  RID, add `Crossgen2TargetOS`, delete runtime `ResolveReadyToRunCompilers` copy; `jkotas`
+  replied "Yes, that looks great!". `am11` opened replacement PRs `dotnet/arcade#17963`,
+  `dotnet/sdk#57753`, `dotnet/runtime#139965` (all open on 2026-12-28; `#17963` goes first).
+- `dotnet/sdk#57618`: still open (head `3a1458a41e98`, updated 2026-12-29,
+  `mergeable_state=unstable`, same 2 CI failures). New Copilot review from `MiYanni` notes one
+  comment-only blocking fix (remove the list-sync comment line) and overlap with the
+  replacement PR direction; awaits maintainer decision.
+- `dotnet/dotnet-buildtools-prereqs-docker#1863`: still open, no new activity since
+  2026-12-19; the 12 graph failures are unchanged. `openssl-3.5.10.tar.gz` under the
+  `netcorenativeassets` external path still returns HTTP 404 on 2026-12-29.
+- `dotnet/runtime#132866`: latest issue activity before this pass was the author's
+  2026-12-27 status update (16 comments). Posted the 2026-12-29 status update after explicit
+  user confirmation: `https://github.com/dotnet/runtime/issues/132866#issuecomment-8169913300`
+  (records `#17948` merged, replacement PR direction for `#139424`/`sdk#57618`, `#1863`
+  blocked, `#42384` pending, and downstream rollout check PASS).
+- Other OpenHarmony-related open items: `dotnet/maui#42384` remains open with 0 comments
+  awaiting the MAUI API board; `duckdb/duckdb#27882` and `#27884` remain open with
+  2026-12-20 stale-bot warnings and bot review blockers. No other upstream PR/issue/branch/tag
+  was modified by this pass.
