@@ -2,6 +2,9 @@
 
 **Date:** 2026-12-23
 **Status:** local preparation/runbook; physical API 20 and API 23 devices are still absent.
+**2026-12-29 device inventory:** `hdc list targets` shows only API 22 (`DEL-AL20`,
+OpenHarmony-6.0.2.130, arm64) and API 26 (`HAD-W32`/`HAD-W24`, 7.0.0.136, arm64); neither is a
+substitute for the physical API 20/23 release gate.
 **Related:** `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md`,
 `2026-12-19-ohos-dockerharmony-api-matrix.md`,
 `2026-09-29-ohos-local-device-test-runbook.md`,
@@ -111,4 +114,77 @@ Procurement/borrow actions:
 ## 4. Execution trigger
 
 Start the matrix as soon as either physical device is available; do not block other local
-work on procurement. Keep frozen 11.0.2 release branches untouched while preparing this plan.
+work on procurement. Preserve 11.0.2 release branch history; do not force-push or rewrite it
+while preparing or executing this plan.
+
+## 5. 2026-12-29 11.0.2 arm64 release-gate preparation
+
+**Readiness:** prepared and blocked on physical API 20/23 hardware. On 2026-12-29
+`hdc list targets` reports only API 22 (`DEL-AL20`, OpenHarmony-6.0.2.130, arm64) and
+API 26 (`HAD-W32`/`HAD-W24`, 7.0.0.136, arm64); API 22/26 runs provide band/regression
+evidence only and cannot close this gate. Official 11.0.2 runtime/aspnetcore packs are still
+awaited (expected 2027-01-12).
+
+### 5.1 Preconditions and artifact record
+
+- [ ] Confirm official 11.0.2 packs and final signed SDK/workload/HAP/CLI artifacts; record
+      source branch commits and SHA-256 for SDK tarball, workload bundle, runtime packs,
+      HostApp/CLI HAPs and self-sign payloads.
+- [ ] For each device, record model, UDID, API (`const.ohos.apiversion`), full OS build,
+      architecture, signing profile/fingerprint, free storage and screen-unlock state:
+      ```sh
+      hdc list targets
+      hdc -t <id> shell param get const.ohos.apiversion
+      hdc -t <id> shell param get const.product.model
+      hdc -t <id> shell param get const.ohos.fullname
+      hdc -t <id> shell uname -m
+      ```
+- [ ] Install the signed HostApp/CLI HAP with a clean bundle identity; verify first launch
+      and `hdc` log capture before running the matrix.
+
+### 5.2 Gate A — static OpenSSL 3.5.10 LTS + PIC
+
+- [ ] Installed shim reports `OpenSSL 3.5.10` and `$compiler:` contains `-DOPENSSL_PIC`;
+      `sh eng/ohos-install/tests/test-openssl-pic-guard.sh` PASS; no `no-shared` build.
+- [ ] From `sdk-ohos`, run the parallel probe on the installed root:
+      ```sh
+      sh eng/ohos-install/tests/crypto-probes/run-crypto-probes.sh \
+        --dotnet-root <installed-root> --workers 8 --iterations 8
+      ```
+      Require parallel `exportpar`/`keygenpar`/`x509par` passes twice (and TLS 1.3 +
+      system-CA positive check when network is available; `--no-tls` for offline labs).
+- [ ] Record shim path/hash, probe counts, failure logs and device network state.
+
+### 5.3 Gate B — R2R / crossgen2
+
+- [ ] Publish/ReadyToRun-build a device-targeted sample for the API band with
+      `PublishReadyToRun=true`; verify build log/target metadata resolves
+      `Crossgen2Tool.TargetOS=openharmony` and `TargetArch=arm64`, and source-only override
+      propagation (`TargetOS=linux-musl` -> `Crossgen2TargetOS=linux`) where applicable.
+      Full compile still waits for the official 11.0.2 crossgen2 pack; the SDK
+      `ResolveReadyToRunCompilers` tests/target harness already cover property derivation.
+- [ ] Install/launch the R2R HAP; capture `hdc hilog` and check startup/R2R execution with no
+      fallback errors; record assembly/R2R metadata and cold-start observations.
+
+### 5.4 Gate C — NativeAOT / static archive
+
+- [ ] Clean-publish a NativeAOT sample with official 11.0.2 packs; verify expected
+      `libs/arm64-v8a` payload shape, static OpenSSL archive linkage (`readelf`/NEEDED) and no
+      unintended dynamic CoreCLR dependency.
+- [ ] Install/launch; capture TLS/HTTP smoke and `hdc` logs; record HAP/payload SHA-256.
+
+### 5.5 Gate D — runtime/platform matrix
+
+- [ ] Execute §2 B/C on both API 20 and API 23: ICU band (72.1 vs 74.2), `TZDIR` 419 zones,
+      trust `app`/`both` positive+negative, X.509 fallback, MTP/Kestrel JIT, NativeAOT,
+      permissions/clipboard/filesystem/window lifecycle.
+- [ ] Record unsupported platform services explicitly as `未测/不支持`, never as pass.
+
+### 5.6 Evidence and sign-off
+
+- [ ] Create `docs/plans/<date>-ohos-api20-api23-device-results.md` with one row per device
+      check: command, expected, actual, pass/fail/unmeasured, artifact path, timestamp.
+- [ ] Keep failures as separate minimal repros/owners; do not mix device acceptance failures
+      with code changes in the same commit.
+- [ ] Gate closes only after both physical API 20 and API 23 arm64 devices pass; container,
+      API 22 band-compat and API 26 evidence cannot substitute.

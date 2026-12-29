@@ -127,3 +127,34 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   awaiting the MAUI API board; `duckdb/duckdb#27882` and `#27884` remain open with
   2026-12-20 stale-bot warnings and bot review blockers. No other upstream PR/issue/branch/tag
   was modified by this pass.
+
+## 2026-12-29 follow-up recheck, upstream comments, and downstream sync
+
+- `dotnet/arcade#17963`: head `a81fdd8a135b`, open/mergeable/blocked, 10/10 check-runs
+  success, 0 reviews/comments (updated 2026-12-28). Posted downstream validation comment:
+  `https://github.com/dotnet/arcade/pull/17963#issuecomment-8173135331`.
+- `dotnet/sdk#57753`: head `4146a70f03cf` (updated 2026-12-29T03:02:49Z), open/blocked.
+  MiYanni Copilot review at 02:33 flagged that `Crossgen2TargetOS=linux-musl` was not
+  normalized; am11 fixed it in `4146a70f03` (move `linux-*` handling out of the empty
+  override branch; add `linux-musl` override row and `openbsd-x64`/`browser-wasm`/
+  `wasi-wasm` rows). Latest check rollup: 11 success, 1 neutral, 2 skipped, 7 no conclusion.
+  Downstream ported the fix (`7124dec36e`, `f628ef60b0`, `6ef19a9a83`), 30/30 tests pass.
+  Posted downstream validation comment:
+  `https://github.com/dotnet/sdk/pull/57753#issuecomment-8173136094`.
+- `dotnet/runtime#139965`: head `c71af06abeee` (merge of `main`; functional diff unchanged
+  from `d63ab615e7b8`), open/blocked; Copilot review recommends approval (COMMENTED),
+  0 review comments; latest check rollup: 3 success, 11 neutral, 7 no conclusion.
+  Downstream build/override-path verification passed. Posted downstream validation comment:
+  `https://github.com/dotnet/runtime/pull/139965#issuecomment-8173136795`.
+- Superseded PRs: `dotnet/runtime#139424` (updated 2026-12-29T03:04Z) and `dotnet/sdk#57618`
+  (updated 2026-12-29T03:02Z) received am11 notes that the resolver copy is deleted / the OS
+  list is removed; both remain open pending maintainer action.
+- Other upstream state: `dotnet/arcade#17948` merged 2026-12-27; `dotnet/runtime#132866` has
+  17 comments with the author's 2026-12-29 status update; `dotnet-buildtools-prereqs-docker#1863`
+  unchanged since 2026-12-19; `dotnet/maui#42384` open with 0 comments (updated 2026-12-24).
+- Downstream synced and pushed: `sdk-ohos` feature `7124dec36e`, prep `f628ef60b0`, release
+  `6ef19a9a83` (prep/release trees identical); runtime feature `06f4bdaa290`, feasibility
+  `ca17d272ec6`, prep/release `6c0f48c5b1b`; arcade fix `1128eeb61`, prep/release
+  `1d2636d5f`. No new release tags/artifacts.
+- Official 11.0.2 watcher on 2026-12-29: `latest-release='11.0.1'`, tag/ref-pack absent,
+  `sdk-source=11.0.1xx(patch=1)` (exit 0); expected 2027-01-12.
