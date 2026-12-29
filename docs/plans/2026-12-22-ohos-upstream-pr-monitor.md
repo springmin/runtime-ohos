@@ -155,7 +155,10 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
     `https://github.com/dotnet/runtime/pull/139424#issuecomment-8173848829`.
 - Other upstream state: `dotnet/arcade#17948` merged 2026-12-27; `dotnet/runtime#132866` has
   17 comments with the author's 2026-12-29 status update; `dotnet-buildtools-prereqs-docker#1863`
-  unchanged since 2026-12-19; `dotnet/maui#42384` open with 0 comments (updated 2026-12-24).
+  had no maintainer reply since 2026-12-19, so posted a 2026-12-29 follow-up tagging `@dkurepa`
+  (previous mirror uploader) with the `openssl-3.5.10.tar.gz` upload request:
+  `https://github.com/dotnet/dotnet-buildtools-prereqs-docker/pull/1863#issuecomment-8175148531`;
+  `dotnet/maui#42384` open with 0 comments (updated 2026-12-24; `jkotas` subscribed 2026-12-29).
 - Downstream synced and pushed: `sdk-ohos` feature `7124dec36e`, prep `f628ef60b0`, release
   `6ef19a9a83` (prep/release trees identical); runtime feature `06f4bdaa290`, feasibility
   `ca17d272ec6`, prep/release `6c0f48c5b1b`; arcade fix `1128eeb61`, prep/release
