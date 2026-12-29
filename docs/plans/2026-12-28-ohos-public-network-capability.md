@@ -159,10 +159,13 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
 ## Limits and next steps
 
 - Keep this track separate from the stock offline baseline and from the
-  x64 `x64-kaihongos-test-kit-*` release assets (immutable; no new tags/releases
-  authorized here).
+  x64 `x64-kaihongos-test-kit-*` release assets (historical assets remain immutable).
+  The dedicated signed x64 9-check probe HAP is published as prerelease asset
+  `x64-kaihongos-publicnet-probe-20261229` for the external stock-VMware handoff; it is
+  not an offline kit or product release.
 - Public-network behavior on a stock VMware x64 image remains an external
-  follow-up if desired; QEMU TCG results are bounded feasibility evidence only.
+  follow-up; QEMU TCG results are bounded feasibility evidence only. The detailed
+  validator runbook is `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md`.
 - Controlled online-CRL fixture advance (2026-12-28): `ohos-workload/test/trust-probe`
   now embeds a controlled CRL fixture (loopback HTTP CRL server on port 58080, distinct
   good/revoked CDP URLs) and runs it on the API 26 arm64 device in both `app` and `both`
@@ -179,10 +182,17 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
     (`timeout_accepts=1`);
   - OCSP-only leaf (AIA `http://127.0.0.1:58081/ocsp`): runtime **does issue the OCSP
     request** (`ocsp_requests=1`, 63–83 ms) and rejects when the responder returns 404
-    with `[RevocationStatusUnknown,OfflineRevocation]`. A positive OCSP responder fixture
-    is still not covered; the public `revocation-api-github ok=True status=[]` diagnostic
-    is not a substitute.
-  - `test/trust-probe/run-device.sh` now asserts all extended lines in both modes.
+    with `[RevocationStatusUnknown,OfflineRevocation]`.
+  - Positive OCSP fixture (2026-12-29, same API 26 arm64 device, `app`/`both`): new leaf
+    `revoc-ocsp-good-leaf` (AIA `http://127.0.0.1:58083/ocsp`, issued by the same controlled
+    root) fetches the embedded signed OCSP `good` response `revoc-ocsp-good.ocsp` served by
+    the in-process loopback responder. Observed in both modes:
+    `chain revoc_ocsp_good ok=True status=[]`, `case revoc_ocsp_good ok=True err=-`, and
+    `revocation extended missing_crl_requests=1 timeout_accepts=1 ocsp_requests=1
+    ocsp_good_requests=1`; full matrix `trust-probe matrix (app both) OK`. The public
+    `revocation-api-github ok=True status=[]` diagnostic is not a substitute.
+  - `test/trust-probe/run-device.sh` now asserts all extended lines including positive OCSP
+    in both modes.
 - Third-party negative endpoint allowlist (2026-12-28): the user explicitly approved
   specific third-party test sites; the committed probe adds only
   `expired.badssl.com`, `self-signed.badssl.com`, `wrong.host.badssl.com` and
@@ -210,9 +220,13 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   `5465875db784c032820dcc48ea96b1bd448e5730872ef4943fa57687e6ca159b`). The x64 HAP/result
   evidence remains disposable-test-image feasibility only.
 - External validation handoff: physical arm64 API 20/23 validation remains the existing
-  release gate (`2026-12-23-ohos-api20-api23-device-validation-plan.md`); optional stock
-  VMware x64 public-network validation is an external follow-up using the signed x64
-  HAP in this plan, recorded separately from T0–T11 offline results.
+  release gate (`2026-12-23-ohos-api20-api23-device-validation-plan.md`); the optional stock
+  VMware x64 public-network 9-check validation uses the signed probe HAP
+  `x64hap-publicnet.hap` (106,168,796 B, sha256
+  `de90ae9b307410c28cc8e813d2c82d95acf5237184ecebc3ac2362dc5f119ffc`) from prerelease
+  `x64-kaihongos-publicnet-probe-20261229`, with the detailed runbook at
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md`. It is recorded
+  separately from T0–T11 offline results and remains pending external x86 validation.
 - No system trust store injection, no static OpenSSL default change (3.5.10 LTS
   + PIC stays default, `no-shared` remains forbidden), and no product/x64
   release claim are introduced by this track.

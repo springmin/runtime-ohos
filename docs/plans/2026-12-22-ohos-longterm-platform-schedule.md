@@ -412,7 +412,10 @@ fork/platform layer unless upstream policy changes explicitly.
   `PUBLICNET_RESULT ok passed=9 failed=0` (TLS 1.3 both hosts, HTTP/2 200, HTTP/3 200,
   all four badssl endpoints rejected via AuthenticationException, diagnostic revocation
   `ok=True status=[]`; result file sha256 `5465875d...6ca159b`). Stock x64 public-network
-  validation remains open.
+  validation remains external pending; detailed runbook
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` and prerelease probe
+  asset `x64-kaihongos-publicnet-probe-20261229` (`x64hap-publicnet.hap` sha256 `de90ae9b...`)
+  are prepared.
 - Public-network track follow-through (2026-12-28): CI for `cd31992`/`2973cdd` is green
   (`ohos-workload-selftest` runs `52299428195`/`52299436152`; prior pushes also green); public
   evidence archived under `ohos-workload/dist/public-net-evidence-20261228/` and disposable
@@ -422,9 +425,11 @@ fork/platform layer unless upstream policy changes explicitly.
   `test/trust-probe` (`app`/`both`): `revoc_good` chain/TLS pass, `revoc_revoked`
   chain/TLS fail with `[Revoked]`, `crl_requests good=1 revoked=1`; extended controlled
   fixtures now cover missing CRL 404 (reject `[RevocationStatusUnknown,OfflineRevocation]`),
-  stalled CRL endpoint (5 s timeout, `timeout_accepts=1`), and OCSP AIA request attempt
-  (`ocsp_requests=1`; unavailable responder rejects; positive OCSP responder still not
-  covered). After explicit user approval of specific third-party test sites, allowlisted
+  stalled CRL endpoint (5 s timeout, `timeout_accepts=1`), OCSP AIA request attempt
+  (`ocsp_requests=1`; unavailable responder rejects), and positive OCSP fixture (2026-12-29,
+  both `app`/`both`: `chain revoc_ocsp_good ok=True status=[]`, `case revoc_ocsp_good
+  ok=True`, `ocsp_good_requests=1`). After explicit user approval of specific third-party
+  test sites, allowlisted
   `expired/self-signed/wrong.host/untrusted-root.badssl.com` negative checks were added
   (33/33 selftest; x64 boot40 passed 9/9; arm64 clean 9/9 passed).
 - 11.0.2 pre-pack recheck (2026-12-28): `dotnet/runtime` `v11.0.2`, `dotnet/sdk`

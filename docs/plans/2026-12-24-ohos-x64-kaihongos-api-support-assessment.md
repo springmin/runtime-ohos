@@ -748,9 +748,13 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   result file sha256 `5465875d...6ca159b`) and after manual device unlock the clean arm64
   9-check run also passed 9/9 (HAP hashes unsigned `85777ddc...12b36d` / signed
   `717ea35e...15c2ee2`; hilog sha256 `e37041e5...f7f52`). Extended controlled revocation
-  fixtures cover missing CRL 404, stalled CRL 5 s timeout, and OCSP AIA request attempt
-  (unavailable responder rejects; positive OCSP responder still not covered). Stock x64
-  public-network validation remains an external follow-up, with no x64 release/GA claim.
+  fixtures cover missing CRL 404, stalled CRL 5 s timeout, OCSP AIA request attempt
+  (unavailable responder rejects), and the positive OCSP fixture validated on 2026-12-29 in
+  both modes (`chain revoc_ocsp_good ok=True status=[]`, `case revoc_ocsp_good ok=True`,
+  `ocsp_good_requests=1`). Stock x64 public-network validation remains external pending;
+  runbook `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` and signed
+  probe asset `x64-kaihongos-publicnet-probe-20261229` are prepared, with no x64 release/GA
+  claim.
 
 ## 3. What "start support" should mean (staged plan)
 
