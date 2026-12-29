@@ -146,9 +146,13 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   0 review comments; latest check rollup: 3 success, 11 neutral, 7 no conclusion.
   Downstream build/override-path verification passed. Posted downstream validation comment:
   `https://github.com/dotnet/runtime/pull/139965#issuecomment-8173136795`.
-- Superseded PRs: `dotnet/runtime#139424` (updated 2026-12-29T03:04Z) and `dotnet/sdk#57618`
-  (updated 2026-12-29T03:02Z) received am11 notes that the resolver copy is deleted / the OS
-  list is removed; both remain open pending maintainer action.
+- PR cleanup per review (2026-12-29):
+  - `dotnet/sdk#57618` closed as superseded by `dotnet/sdk#57753` (closed
+    2026-12-29T04:09:35Z): `https://github.com/dotnet/sdk/pull/57618#issuecomment-8173849505`.
+  - `dotnet/runtime#139424` was trimmed to only the `CommandLineHelpers.ValidOS` update
+    (`main` list + `openharmony`, sync comment removed; head `186acef41a8`, title
+    "Add openharmony to Crossgen2Tasks ValidOS") and remains open for review:
+    `https://github.com/dotnet/runtime/pull/139424#issuecomment-8173848829`.
 - Other upstream state: `dotnet/arcade#17948` merged 2026-12-27; `dotnet/runtime#132866` has
   17 comments with the author's 2026-12-29 status update; `dotnet-buildtools-prereqs-docker#1863`
   unchanged since 2026-12-19; `dotnet/maui#42384` open with 0 comments (updated 2026-12-24).
