@@ -233,7 +233,9 @@ baseline; test-image accommodations unchanged) exercised the same checks on x64:
   `PUBLICNET_RESULT ok passed=9 failed=0` on stock KaihongOS 6.1.2.00 x86_64/API 23,
   tarball sha256 `aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`.
   `tls-expired-badssl` was a transport rejection (not certificate-expiry `AuthenticationException`)
-  after retries; diagnostic `revocation-api-github ok=True status=[]` is not a controlled
+  after retries; optional focused rerun procedure for strict `AuthenticationException` evidence:
+  `ohos-workload/docs/openharmony-x64-vmware-public-network-expired-badssl-rerun.md`.
+  Diagnostic `revocation-api-github ok=True status=[]` is not a controlled
   CRL/OCSP fixture. The tarball reports no stock-image/cert-store/permission modifications but
   contains no independent cert-store audit listing. Detailed runbook:
   `ohos-workload/docs/openharmony-x64-vmware-public-network-9check.md` §8; evidence archive
