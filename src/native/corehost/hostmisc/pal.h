@@ -554,7 +554,6 @@ namespace pal
     {
         arm,
         arm64,
-        armv6,
         loongarch64,
         ppc64le,
         riscv64,
