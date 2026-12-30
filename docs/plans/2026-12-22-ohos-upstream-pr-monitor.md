@@ -262,6 +262,21 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   `BOOTSTRAP_SDK_VERSION`/`BOOTSTRAP_RUNTIME_VERSION` and host-pack pins in
   `sdk/eng/ohos-install/versions.env`, then re-dispatch. No R2R build/device evidence yet;
   RID graph mirrors and stock-crossgen2 remain.
+- L7 reference validation on 11.0.1 bootstrap (temporary branches
+  `test/l7-intree-r2r-20261230` in runtime-ohos/sdk-ohos): dispatched `ohos-full-build`
+  run `52852790072` with `runtime_ref=test/l7-intree-r2r-20261230` (release/ohos-11.0.1 +
+  `#139424`/`#139965`), `aspnetcore_ref=release/ohos-11.0.1`, `sdk_ref=test/l7-intree-r2r-20261230`
+  (release/ohos-11.0.101-r8 + `#57753`), `buildid=20261113.1`, `in_tree_r2r=true`,
+  `upload_release=false`. Run completed **success** (artifact id `18286014131`, 466,835,068 B)
+  and `sdk-artifact: PASS`, with in-tree markers (`PGO mibc seeded`, sfxproj crossgen2,
+  out-of-tree runtime framework overlay skipped, crossgen2 probe OK). However the runtime
+  framework stayed **PureIL**: the aspnetcore R2R ref scan found all 180 runtime DLLs non-R2R
+  (`framework R2R: total=312 compiled=132 failed=180`), and the runtime pack nupkg is
+  31,119,553 B vs the 39,940,025 B overlay baseline (tarball 17,503,042 B vs 35,244,169 B).
+  In-tree R2R defaulting is therefore **not validated**; keep RID graph mirrors and
+  stock-crossgen2 overlay/switch. Investigate runtime `CoreCLR.sfxproj` in-tree R2R packaging
+  (and the `crossgen-framework.py` refs-vs-libdir loop) before cleanup; re-run on 11.0.2 after
+  official packs.
 - `dotnet/runtime#132866` — posted 2026-12-30 status update after explicit user confirmation:
   `https://github.com/dotnet/runtime/issues/132866#issuecomment-8222198175` (records the
   four merges, downstream sync, L7 gate, and #1863/#42384 status).
