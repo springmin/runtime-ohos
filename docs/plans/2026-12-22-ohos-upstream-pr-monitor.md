@@ -229,3 +229,34 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   request a sponsor/SIG technical review meeting; watch for review comments and approval.
   No further `start build` retrigger is needed unless the RFC is amended; frozen branches
   and tags remain untouched.
+
+## 2026-12-30 upstream merge sweep, runtime sync, and L7 cleanup status
+
+- `dotnet/runtime#139424` — **MERGED** 2026-12-29T23:32:34Z at
+  `473acbb20b5203ea98b1035eeaf661d70e2acc8b` (add `openharmony` to
+  `CommandLineHelpers.ValidOS`). Synced to runtime fork branches preserving history:
+  `feature/openharmony` (`62cbc7a8c9b`), `feasibility/openharmony-x64-20261224`
+  (`e9142407577`), `prep/11.0.2` (`cf0b423a0d7`), `release/ohos-11.0.2` (`41a715672af`).
+- `dotnet/runtime#139965` — **MERGED** 2026-12-29T22:32:26Z
+  (`Delete the ResolveReadyToRunCompilers copy from Crossgen2Tasks`); already present on
+  all four runtime fork branches (`06f4bdaa290`/`ca17d272ec6`/`6c0f48c5b1b`).
+- `dotnet/sdk#57753` — **MERGED** 2026-12-30T01:13:18Z at
+  `233f8204131275d789a424784d967962baaf1fea`; sdk fork `feature/openharmony`,
+  `prep/11.0.102`, and `release/ohos-11.0.102` already carry the adapted target-OS
+  derivation (30/30 resolver tests recorded). `dotnet/sdk#57618` closed superseded; no port.
+- `dotnet/arcade#17963` — **MERGED** 2026-12-29T03:50:12Z at
+  `4196914442d7e31825ac24408f100a0af201b2a5`; local arcade branches equivalent
+  (`TargetingPacks.BeforeCommonTargets.targets`). `#17948` rollout check remains
+  11 PASS / 0 FAIL.
+- L7 cleanup is intentionally not deleting overlays yet: `sdk-ohos/eng/PortableRuntimeIdentifierGraph.openharmony.json`
+  and `ohos-workload/packs/.../ridgraph/` mirrors plus the `stock-crossgen2` overlay/switch
+  in `sdk-ohos/eng/ohos-install/build/build-ohos-all.sh` remain until in-tree R2R/Crossgen2
+  defaulting is validated on API 26 / API 22 / containers (R2R header, startup/perf,
+  regression). No force-push/rebase/rewrite was performed.
+- `dotnet/runtime#132866` — posted 2026-12-30 status update after explicit user confirmation:
+  `https://github.com/dotnet/runtime/issues/132866#issuecomment-8222198175` (records the
+  four merges, downstream sync, L7 gate, and #1863/#42384 status).
+- `dotnet/dotnet-buildtools-prereqs-docker#1863` remains open/blocked: `openssl-3.5.10.tar.gz`
+  mirror still 404 and maintainers paused `netcorenativeassets` uploads until after holidays;
+  12 red graph legs are unrelated `apk-tools-static`/codeflow failures.
+- `dotnet/maui#42384` remains open with 0 comments awaiting the MAUI API board.
