@@ -1,8 +1,8 @@
 - 创建时间: 2026-12-29
-- RFC（请求评论） PR: 待提交（目标仓 `openharmony/community/rfcs`）
+- RFC（请求评论） PR: https://gitcode.com/openharmony/community/pull/1831
 - Issue: 待关联（`dotnet/runtime#132866`、`dotnet/maui#42384`）
 - 发起人: 待招募（需要对应领域 SIG/PMC 的 Committer 或 Leader）
-- 状态: 草案（未提交 OpenHarmony 社区）
+- 状态: 草案（已提交 OpenHarmony 社区 RFC PR，待评审）
 
 # OpenHarmony 上的 .NET runtime / SDK / ASP.NET Core / MAUI 支持与社区维护
 
