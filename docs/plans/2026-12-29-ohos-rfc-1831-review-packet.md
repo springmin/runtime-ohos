@@ -3,8 +3,9 @@
 **Date:** 2026-12-29  
 **RFC PR:** https://gitcode.com/openharmony/community/pull/1831  
 **RFC file:** `rfcs/20261229-dotnet-openharmony-support.md`  
-**Status:** PR open; DCO passed; linked Issue/sponsor/SIG review pending (`waiting_on_author`;
-`start build` requires an associated Issue).  
+**Status:** PR open; DCO/静态检查/格式化检查 passed (gate `6b34e63c64650f998bf0de9e`,
+2026-12-30 19:23 +08:00; codeCheck 0 issues, format_check success); linked Issue `#369`;
+`waiting_on_author` removed; sponsor/SIG review pending.
 **Purpose:** one-page decision summary for reviewers and a paste-ready PR comment. This is an
 internal preparation document; it does not replace the RFC file or the OpenHarmony review.
 

@@ -206,20 +206,26 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   (`springmin/community:rfc-dotnet-openharmony-support` → `openharmony/community:master`,
   based on `31b3ddc5c421`; fork branch commits `76a48c5`, `fb403a4`, `8b3fa33`).
   File: `rfcs/20261229-dotnet-openharmony-support.md` (3 commits, 1 added file / 467 lines).
-- PR state: open; DCO check passed after `check dco` (`dco检查成功`, `waiting_on_author`);
-  `start build` was initially rejected because the PR had no associated Issue; companion Issue
-  `#369` was created and linked (`https://gitcode.com/openharmony/community/issues/369`),
-  and the RFC file was updated (`9a46fda`). Auto-assignees: `dong_jinguang`,
+- PR state: open; companion Issue `#369` linked
+  (`https://gitcode.com/openharmony/community/issues/369`); gate passed on 2026-12-30:
+  `codeCheck` pass (0 issues), `format_check` success (`docs_check`/`DocCodeCheck`/
+  `gn_format_check`/`api_check` all success), labels `dco检查成功`/`静态检查成功`/
+  `格式化检查成功`; `waiting_on_author` removed (gate event
+  `6b34e63c64650f998bf0de9e`, runlist
+  `https://dcp.openharmony.cn/workbench/cicd/detail/6b34e63c64650f998bf0de9e/runlist`).
+  Fix commits on fork branch: `4d3da9f` (cleared all 29 initial Minor WordsTool findings
+  and normalized Markdown headings/paragraphs/bare URLs) and `9361e70` (cleared remaining
+  `WordsTool.doc1` “认证” finding). Auto-assignees: `dong_jinguang`,
   `im-off-this-week`; Approver/Tester/Reviewer/Merger still unassigned; sponsor/SIG
-  assignment pending. The PAT cannot write `openharmony/community` PR comments (403), so
-  the `start build` comment must be posted from the web UI.
+  assignment and review/approval pending. The PAT cannot write `openharmony/community`
+  PR comments (403), so any further PR comment must be posted from the web UI.
 - Prepared one-page reviewer summary and paste-ready PR comment:
   `docs/plans/2026-12-29-ohos-rfc-1831-review-packet.md`. It summarizes the decisions
   requested (community home/sponsor, workload/feed/signing ownership, D5 support matrix,
   platform API/sandbox contracts, packaging/security assets, MAUI D3/D4 OpenHarmony-side
   commitments, device/CI resources, release policy) and proposes an umbrella RFC plus focused
   follow-up issues/RFCs if reviewers prefer a narrower scope.
-- Next: create a companion Issue in `openharmony/community`, link it to PR `#1831`, update the
-  RFC `Issue:` field, comment `start build`; send `[RFC]` email to `dev@openharmony.io` /
-  CPF PMC and request a sponsor/SIG technical review meeting. No further PR/comment or code
-  PR was created in this pass; frozen branches and tags untouched.
+- Next: send `[RFC]` email to `dev@openharmony.io` / CPF PMC (if not already sent) and
+  request a sponsor/SIG technical review meeting; watch for review comments and approval.
+  No further `start build` retrigger is needed unless the RFC is amended; frozen branches
+  and tags remain untouched.
