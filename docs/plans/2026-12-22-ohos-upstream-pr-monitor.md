@@ -207,9 +207,12 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   based on `31b3ddc5c421`; fork branch commits `76a48c5`, `fb403a4`, `8b3fa33`).
   File: `rfcs/20261229-dotnet-openharmony-support.md` (3 commits, 1 added file / 467 lines).
 - PR state: open; DCO check passed after `check dco` (`dco检查成功`, `waiting_on_author`);
-  `start build` was rejected by CI because the PR has no associated Issue. Auto-assignees:
-  `dong_jinguang`, `im-off-this-week`; Approver/Tester/Reviewer/Merger still unassigned;
-  sponsor/SIG assignment pending.
+  `start build` was initially rejected because the PR had no associated Issue; companion Issue
+  `#369` was created and linked (`https://gitcode.com/openharmony/community/issues/369`),
+  and the RFC file was updated (`9a46fda`). Auto-assignees: `dong_jinguang`,
+  `im-off-this-week`; Approver/Tester/Reviewer/Merger still unassigned; sponsor/SIG
+  assignment pending. The PAT cannot write `openharmony/community` PR comments (403), so
+  the `start build` comment must be posted from the web UI.
 - Prepared one-page reviewer summary and paste-ready PR comment:
   `docs/plans/2026-12-29-ohos-rfc-1831-review-packet.md`. It summarizes the decisions
   requested (community home/sponsor, workload/feed/signing ownership, D5 support matrix,

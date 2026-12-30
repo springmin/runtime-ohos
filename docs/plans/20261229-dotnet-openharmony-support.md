@@ -1,6 +1,6 @@
 - 创建时间: 2026-12-29
 - RFC（请求评论） PR: https://gitcode.com/openharmony/community/pull/1831
-- Issue: 待关联（`dotnet/runtime#132866`、`dotnet/maui#42384`）
+- Issue: openharmony/community#369（https://gitcode.com/openharmony/community/issues/369）
 - 发起人: 待招募（需要对应领域 SIG/PMC 的 Committer 或 Leader）
 - 状态: 草案（已提交 OpenHarmony 社区 RFC PR，待评审）
 
