@@ -199,3 +199,24 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
 - x64 optional tracks unchanged: badssl strict rerun already completed and archived;
   bare-metal/KVM timing, `createdump` policy, and official x64 MAUI workload pack remain
   external/open decisions.
+
+## 2026-12-29 OpenHarmony community RFC submission
+
+- Submitted OpenHarmony RFC PR: https://gitcode.com/openharmony/community/pull/1831
+  (`springmin/community:rfc-dotnet-openharmony-support` → `openharmony/community:master`,
+  based on `31b3ddc5c421`; fork branch commits `76a48c5`, `fb403a4`, `8b3fa33`).
+  File: `rfcs/20261229-dotnet-openharmony-support.md` (3 commits, 1 added file / 467 lines).
+- PR state: open; DCO check passed after `check dco` (`dco检查成功`, `waiting_on_author`);
+  `start build` was rejected by CI because the PR has no associated Issue. Auto-assignees:
+  `dong_jinguang`, `im-off-this-week`; Approver/Tester/Reviewer/Merger still unassigned;
+  sponsor/SIG assignment pending.
+- Prepared one-page reviewer summary and paste-ready PR comment:
+  `docs/plans/2026-12-29-ohos-rfc-1831-review-packet.md`. It summarizes the decisions
+  requested (community home/sponsor, workload/feed/signing ownership, D5 support matrix,
+  platform API/sandbox contracts, packaging/security assets, MAUI D3/D4 OpenHarmony-side
+  commitments, device/CI resources, release policy) and proposes an umbrella RFC plus focused
+  follow-up issues/RFCs if reviewers prefer a narrower scope.
+- Next: create a companion Issue in `openharmony/community`, link it to PR `#1831`, update the
+  RFC `Issue:` field, comment `start build`; send `[RFC]` email to `dev@openharmony.io` /
+  CPF PMC and request a sponsor/SIG technical review meeting. No further PR/comment or code
+  PR was created in this pass; frozen branches and tags untouched.
