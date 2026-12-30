@@ -253,6 +253,15 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   in `sdk-ohos/eng/ohos-install/build/build-ohos-all.sh` remain until in-tree R2R/Crossgen2
   defaulting is validated on API 26 / API 22 / containers (R2R header, startup/perf,
   regression). No force-push/rebase/rewrite was performed.
+- L7 validation attempt: dispatched `springmin/sdk-ohos` `ohos-full-build` run
+  `52768555845` at ref `release/ohos-11.0.102` with `runtime_ref=release/ohos-11.0.2`,
+  `aspnetcore_ref=release/ohos-11.0.2`, `sdk_ref=release/ohos-11.0.102`,
+  `in_tree_r2r=true`, `upload_release=false`. The run failed at preflight (before any build)
+  with `Microsoft.NETCore.App 11.0.2 is not installed; ... expected before the official
+  11.0.2 .NET release`. Wait for official 11.0.2 packs (expected 2027-01-12), update
+  `BOOTSTRAP_SDK_VERSION`/`BOOTSTRAP_RUNTIME_VERSION` and host-pack pins in
+  `sdk/eng/ohos-install/versions.env`, then re-dispatch. No R2R build/device evidence yet;
+  RID graph mirrors and stock-crossgen2 remain.
 - `dotnet/runtime#132866` — posted 2026-12-30 status update after explicit user confirmation:
   `https://github.com/dotnet/runtime/issues/132866#issuecomment-8222198175` (records the
   four merges, downstream sync, L7 gate, and #1863/#42384 status).
