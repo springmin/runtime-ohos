@@ -142,14 +142,15 @@ fork/platform layer unless upstream policy changes explicitly.
 - Complete/record 11.0.2 backport after official packs (expected 2027-01-12); finish CVE
   rehearsal and docs/ledger updates; keep 12.0 dev validation green (r8/full build evidence
   recorded; do **not** cut official 12.0 or flip product pins).
-- Track `#139424`/`sdk#57618` and their `am11` replacement PRs (`arcade#17963`,
-  `sdk#57753`, `runtime#139965`); `#17948` is merged and monitored `#1863` remains blocked.
+- `#139424`/`#139965`/`sdk#57753`/`arcade#17963` merged 2026-12-29/30 and runtime/sdk
+  fork branches are synced; `#139424`/`sdk#57618` tracking is closed; `#17948` merged and
+  `#1863` remains blocked on the mirror/digest.
 - Start L2 audit, L3 revalidation, MAUI API packet, device procurement, decision packets.
 
 ### Phase 1 — 2027-02 to 2027-04: main upstreamization window
 
-- Land `#139424`/`sdk#57618` or the replacement `am11` PRs (`#17963`/`#57753`/`#139965`);
-  merge and validate **L7** in-tree R2R/Crossgen2 cleanup.
+- Validate **L7** in-tree R2R/Crossgen2 defaulting on API 26 / API 22 / containers, then
+  remove the fork RID graph mirrors and `stock-crossgen2` overlay/switch.
 - Submit `dotnet-aot` layout PR, PAL/syscall generic fixes/tests, upstream CI/test leg proposals.
 - Submit MAUI API packet/board decisions; start PR prep after dispositions.
 - Keep 12.0 dev rolling sync with upstream main; run API26/22/container regression; evaluate
