@@ -375,13 +375,139 @@ Device smoke results (API 26 PC / API 22 phone; kit probe HAP with
     `OH_ArkUI_AccessibilityProviderRegisterCallback*`,
     `OH_ArkUI_AccessibilityProvider_Create/Dispose` and the XComponent variant); the runtime
     resolver returns null, so status=4 is the designed fail-closed result on API 22.
-- Conclusion: on both current images this is a platform/provider limitation (API 22 lacks the
-  API; current API 26 image refuses the custom-node provider), not a missing shell call or a
-  registration-order crash. Appium therefore sees only ArkUI shell/Web nodes; the MAUI shadow
-  tree node count (72) is published but not exposed to accessibility services. Follow-up
-  would be vendor/provider diagnostics (return code from
-  `GetNativeAccessibilityProvider` / image-side accessibility provider configuration) rather
-  than a local slice change.
+- Conclusion at the time: on both current images this was read as a platform/provider
+  limitation (API 22 lacks the API; current API 26 image appeared to refuse the custom-node
+  provider), not a missing shell call or a registration-order crash. Appium therefore saw only
+  ArkUI shell/Web nodes; the MAUI shadow tree node count (72) was published but not exposed to
+  accessibility services. **Corrected in batch 3 below**: on API 26 the provider API was
+  exported, but the host's `dlsym(RTLD_DEFAULT, ...)` lookup returned null in the NAPI
+  module's load namespace; resolving through a direct `libace_ndk.z.so` handle fixes it
+  (`accessibilityStatus=1`, `provider attached`).
+
+## Follow-up validation batch 3 (2026-12-31 late / 2027-01-01)
+
+This batch closes fix items 1, 2, 3, 5, 6 and 8 and refreshes the regression matrix for item 7.
+Unless noted, device evidence is API 26 PC `127.0.0.1:44041`; the API 22 phone became
+`Unauthorized` in hdc after a server restart and could not be re-authorized (see gaps).
+
+### 1. Slice / SDK / TFM and unit-test gate
+
+- `eng/openharmony/verify-slice.sh` now derives `VERIFY_DOTNET_TFM` from
+  `Directory.Build.props` (`net12.0`, overridable by the workflow `dotnet_tfm` input), resolves
+  pack ref/lib paths and test output paths for that TFM, and runs the xunit v3 MTP test
+  executable directly instead of looking for a legacy xunit console runner.
+- `Microsoft.Maui.Core.OpenHarmony.UnitTests.csproj` targets `$(_MauiDotNetTfm)`, uses
+  `xunit.v3.mtp-v2` (MTP v2 executable), and `Microsoft.Maui.Platform.OpenHarmony.csproj`
+  defaults its slice vehicle to `$(_MauiDotNetTfm)` (`net12.0` fallback).
+- SDK 12.0.100 runs: `verify-slice.sh` default **PASS** (34 unit tests passed, net12.0);
+  `verify-slice.sh --slice-tfm` **PASS** (`net12.0-openharmony20.0`);
+  `verify-slice.sh --tfm` with `OpenHarmonyTargetFrameworkVersion=20.0` **PASS**
+  (`Microsoft.Maui.Core` + `Microsoft.Maui.Controls`, warnings as errors).
+
+### 2. Regression guards
+
+- **Lazy kit imports:** `build-arkts-shell.sh` rejects a code-line dynamic `import('@kit.X')`
+  and pins the 12 `import lazy { ... } from '@kit.*'` contract lines. A new T19 in
+  `selftest-build-arkts-shell.sh` drives both red controls (dynamic import and a deleted lazy
+  line); full run **227/0**.
+- **Host same-JS-thread callback:** new `scripts/selftest-host-js-thread.sh` pins the retained
+  `callback_ref`, the `HostIsJsThread()` direct-dispatch branch ordering before the TSFN wait,
+  and `HostSinkReset` reference deletion, with two red controls; **5/0**. All ten
+  `selftest-host-*.sh` scripts pass (a11y-table 14/0, asset 12/0, clipboard 10/0, environment
+  12/0, icu 9/0, js-thread 5/0, registry 6/0, status 11/0, trust 9/0, window-bridge 12/0).
+- **Handler HeightRequest regression tests:** `OpenHarmonyPlatformTests.cs` now covers concrete
+  `WebView` / `HybridWebView` and a fake `IOpenHarmonyMediaElementView` at `HeightRequest=900`
+  (explicit height honored; default -1 stays 400); all 34 unit tests pass in item 1.
+
+### 5. Print PDF format fix (`fileUri.getUriFromPath`)
+
+- Root cause: the shell passed the raw sandbox file path to `print.print`, while the
+  OpenHarmony print API expects a file URI; the system preview therefore answered
+  “文件格式不支持”. The shell now wraps the path with
+  `const printUri: string = fileUri.getUriFromPath(path);` before `print.print([printUri], context)`.
+- Rebuilt the UI/headless abc (`modules.ui.abc` 642304 B sha256
+  `f31060d65e6cd86aeec4163ef2343e6e0b0d06fa3e95829f4b65a5d376d199f4`; headless 29708 B sha256
+  `79d6ac15ec7dc1b9354ad756744689dca51926db6e6d6aa237dcd40246f37d8a`) and installed them into
+  preview.22/23/24 and 1.0.3; `--check-sources`, `--check-pack-abc` and a 34-test slice run pass.
+- API 26 PC kit probe (`kit-new6-pc-signed.hap` sha256
+  `8c55e9d09c21b01362bbbff7789646d16bfc03160fd104926b7359e13dd2b394`, host sha256
+  `0229782cf88c85592e2d71c9723d395e1ee8b34b24ae3737b359d14c6beb5b6e`):
+  `print supported=True result=True`; the print preview now renders the probe document
+  (`Hello OpenHarmony print probe line 2`, 1/1, `Print to PDF`) in
+  `print-after-final2.jpeg` (before: `kit-print-pc.jpeg` showed “文件格式不支持”).
+  Phone not re-run (hdc Unauthorized).
+
+### 6. Connectivity (`GET_NETWORK_INFO`)
+
+- Root cause: `OH_NetConn_HasDefaultNet`/`GetDefaultNetSync` need
+  `ohos.permission.GET_NETWORK_INFO` (system_grant), while the default `network` feature only
+  declared `INTERNET`. Added the permission entry (with
+  `$string:permission_reason_network_info`) to the feature matrix in
+  preview.22/23/24/1.0.3 `OpenHarmony.Hap.targets` and the string to the template
+  `string.json`; updated `selftest-hap-targets.sh` T5 (default 2 permissions; `all` 9 non-ACL
+  permissions; 138/0, 1 skip) and `docs/openharmony-hap-packaging.md`.
+- API 26 PC with the rebuilt kit probe: `network access=Internet profiles=WiFi` (before:
+  `network access=None profiles=`); packaged manifest carries `INTERNET` + `GET_NETWORK_INFO`.
+  Phone not re-run (hdc Unauthorized).
+
+### 8. Accessibility provider status=4: local lookup bug fixed
+
+- Batch 2's platform-limitation conclusion is corrected for API 26 PC. The device library
+  `/system/lib64/libace_ndk.z.so` exports
+  `OH_ArkUI_NativeModule_GetNativeAccessibilityProvider@@ACE_NDK`, but the NAPI host is loaded
+  by the ArkTS runtime and its `dlsym(RTLD_DEFAULT, ...)` returned null in that load namespace
+  (the old status stayed 4 before ever calling the provider).
+- Fix in `host_napi.cpp`: resolve through a direct `dlopen("libace_ndk.z.so", RTLD_LAZY |
+  RTLD_NOLOAD)` (falling back to `RTLD_LAZY | RTLD_LOCAL`) and `dlsym(handle, name)`; added a
+  NAPI `accessibilityDiagnostic` string (`provider attached` / `provider refused (rc=... provider=...)`
+  / `provider API unavailable (...)`) and the shell self-check dialog now prints that line.
+  Added a source pin for the handle resolver + diagnostic to `selftest-host-a11y-table.sh`.
+- API 26 PC: self-check now reads `accessibilityStatus: 1 (attached - expected)`,
+  `accessibilityNodeCount: 76`, `provider: provider attached` (`a11y-after.jpeg`); previously
+  status 4/provider refused. API 22 phone lacks the API 23 symbol and remains fail-closed
+  status 4 (not re-run; hdc Unauthorized).
+
+### 3. Host / shell / release pack gates
+
+- Final signed host sha256 `0229782cf88c85592e2d71c9723d395e1ee8b34b24ae3737b359d14c6beb5b6e`
+  synced into preview.22/23/24/28/31, 1.0.0, 1.0.3, installed SDK 12 pack 1.0.10 and installed
+  SDK 11 pack 1.0.4; UI/headless abc and provenance installed into the four tracked packs.
+- `lint-packs.sh` OK (87 files / 16 packs); `selftest-packs.sh` 28/30 (T9 known-payload mirror
+  check fails only because the branch manifest lists the pending official 11.0.2
+  `Microsoft.AspNetCore.App.Runtime.openharmony-arm64 11.0.2` without a `cut-kit.sh` pin; no
+  official 11.0.2 packs yet); `selftest-verify-kit.sh` **135/0**;
+  `selftest-repo-hygiene.sh` **25/0**; `selftest-build-arkts-shell.sh` **227/0**;
+  `selftest-hap-targets.sh` **138/0** (1 skip).
+- Existing release tarballs `dist/openharmony-workload-1.0.7.tar.gz` (sha256
+  `4f5215b0e22822c950a83a0006a5662337ccfeeafc8a31a258bcacb408239165`, manifest 1.0.7/Sdk 1.0.4)
+  and `dist/openharmony-workload-1.0.24.tar.gz` (sha256
+  `c8c75f8e9e51a2efe7fdb143bde79897e734cc6b41be9be131fc634b689668c6`, manifest 1.0.24/Sdk 1.0.11)
+  were verified structurally (manifest/feed versions all present, installers present); they were
+  not republished or retagged. New preview-pack source content is ready for the next bundle build.
+
+### 7. Device regression matrix (API 26 PC) and Before / After evidence
+
+Fresh HostApp AOT HAP (`hostapp-build5-pc-signed.hap` sha256
+`35b52c2d71a3eab7f88e3d3b8224a5a234436ff66867734e9235844e7a7efcdf`, host sha256
+`0229782cf88c85592e2d71c9723d395e1ee8b34b24ae3737b359d14c6beb5b6e`, abc sha256
+`f31060d65e6cd86aeec4163ef2343e6e0b0d06fa3e95829f4b65a5d376d199f4`, bundle
+`mauidemo.dotnet.springmin.com`, 9 permissions, runtime mode `aot`, static PIC OpenSSL):
+
+| Scenario | Before (API 26 evidence) | After (API 26 fresh capture) |
+|---|---|---|
+| Entry focus / typing | Entry Gallery froze / system “not responding” (`api26-entry-1s.png`, `api26-entry-7s.png`); `APP_INPUT_BLOCK`/`THREAD_BLOCK_3S` during Entry focus | HostApp `Entry Gallery` opens; target Entry accepts typed `hello` with IME suggestion bar and no freeze/block (`host-entry-typed.jpeg`); earlier defect probe also logged `bigentry text len=5 value='hello'` |
+| Notifications | shell `@kit.NotificationKit` dynamic import exposed no `notificationManager`; request/publish failed with `undefined` property errors | kit probe HAP `kit-new6-pc-signed.hap`: permission dialog allowed → `notification check=Granted`, `publish=True`; system NotificationCenter parses `__100_20020196_mauidemo.dotnet.springmin.com__7` (`kit-final2.log`) |
+| TableView Gallery | no `TableView Gallery` entry in `CorePageView` (not covered) | HostApp `TableView Gallery` opens and renders Settings (`Text row`, `Detail`, `Switch row`) and Values (`Row 1`–`Row 3`) (`host-tableview.jpeg`) |
+| WebView Gallery | blank white WebView surface (`api26-webview-gallery.png`) | HostApp `WebView Gallery` loads and paints GitHub header (Products/Developers/Resources/Sign in) (`host-webview2.jpeg`); offline `HtmlWebViewSource` probe still renders `LOCAL WEB OK` |
+| a11y self-check | `accessibilityStatus: 4 (custom node attached but provider refused)`, provider refused | HostApp & kit probe: `accessibilityStatus: 1 (attached - expected)`, `provider: provider attached` (HostApp nodes=17, kit probe nodes=76), dialog `a11y-after.jpeg`, layout `host-a11y.xml` |
+| Print preview | “文件格式不支持” in print preview (`kit-print-pc.jpeg`) | document preview `Hello OpenHarmony print probe line 2`, 1/1, Print to PDF (`print-after-final2.jpeg`) |
+| Connectivity | `network access=None profiles=` | `network access=Internet profiles=WiFi` (`kit-final.log`) |
+
+- Phone (API 22) matrix for this batch is **blocked**: `hdc list targets` reports
+  `5NC0225C10037279 Unauthorized` after the hdc server restart; reconnecting/killing the server
+  did not restore authorization and the device confirmation dialog cannot be accepted from this
+  shell. Earlier API 22 results in batches 1–2 remain the last phone evidence; items 5, 6 and 8
+  were not re-verified on the phone after their fixes.
 
 ## Not executed / remaining gaps
 
@@ -398,6 +524,13 @@ Device smoke results (API 26 PC / API 22 phone; kit probe HAP with
   Appium direct device automation and coordinate-driven gallery smoke were used instead.
 - Push Kit token API/entitlement is absent in this slice/profile; Map launcher/geocoder did not
   dispatch/answer.
+- Batch 3 phone re-validation (print URI, GET_NETWORK_INFO, a11y provider lookup, fresh HostApp
+  matrix) is blocked by `hdc` reporting the API 22 phone `Unauthorized`; authorize the phone
+  confirmation prompt and reconnect before re-running those items.
+- Batch 3 release tarballs 1.0.7 / 1.0.24 were verified structurally but not rebuilt/republished
+  or retagged; the branch manifest still waits for the official 11.0.2 runtime/ASP.NET Core
+  packs (expected 2027-01-12), so `selftest-packs.sh` T9 known-payload pin for
+  `Microsoft.AspNetCore.App.Runtime.openharmony-arm64 11.0.2` remains unset.
 
 ## Evidence paths
 
