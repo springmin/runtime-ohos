@@ -267,6 +267,122 @@ locally built SDK 12 HAPs carrying the rebuilt host and ArkTS shell.
 - `build-arkts-shell.sh --check-sources`, `--check-pack-abc` pass.
 - ACL `ohos.permission.READ_PASTEBOARD` status still `0` (pending review); no ACL profile yet.
 
+## Follow-up validation batch 2 (2026-12-31 evening)
+
+### 1. PublicAPI baselines synced (no analyzer suppression)
+
+- Updated `net-openharmony/PublicAPI.Unshipped.txt` for Core, Controls.Core and
+  BlazorWebView with the post-merge public surface (`CornerRadius` per-corner changes,
+  `IInputBorder`/`ISearchBarClearButtonVisibility`/`IWebViewRequestDelegate`,
+  `BlazorWebView.AppType`/`AppRootElementId`/`SetAppType<TApp>` etc.).
+- `Core`, `Controls.Core`, `Microsoft.AspNetCore.Components.WebView.Maui` and the HostApp AOT
+  publish all build **without** `-p:WarningsNotAsErrors=RS0016;RS0017` (0 RS0016/RS0017
+  warnings).
+
+### 2. Host binaries synced in local preview packs
+
+- The rebuilt signed host (`sha256
+  efd4cb91d73bec9582be2f6c7c75f3cf3bbe92e1b6c179228d38f77ec9eb17a4`) was copied into the
+  local gitignored `hosts/arm64-v8a` directories of preview.22, preview.23, preview.24,
+  preview.28, preview.31, 1.0.0 and 1.0.3; the installed SDK 12 pack 1.0.10 and SDK 11 pack
+  1.0.4 already carry the same binary.
+
+### 3. Post-merge regression gates
+
+- **OpenHarmonyProductSmoke (after merge):**
+  - API 26 PC: `summary image=True maps=True blazor=True draw=True
+    mapHandler=MapHandler blazorHandler=OpenHarmonyBlazorWebViewHandler` (`blazor component
+    initialized`).
+  - API 22 phone: same `image=True maps=True blazor=True draw=True` summary and
+    `OpenHarmonyBlazorWebViewHandler` component initialized.
+- **MTP device test host rebuilt with SDK 12.0.100 / pack 1.0.10 + new host and externally
+  signed** (`OpenHarmonyTest1-signed.hap` sha256
+  `afed81f2235d5e8a540da6a35b6346e461708f565975f5f87fd04ca3e3748d08`):
+  - API 26 PC: **PASS** `total 2, failed 0, succeeded 2` (5.4 s).
+  - API 22 phone: **PASS** `total 2, failed 0, succeeded 2` (8.6 s).
+- **5-minute soak** (`/tmp/opencode/fix-tests/soak-followup/`, 11 samples every 30 s):
+  - API 26 PC: PID `65097` stable all 11 samples, RSS 247,776–263,564 kB, threads 68–76,
+    no fault lines.
+  - API 22 phone: PID `10930` stable all 11 samples (state sleeping/running), end status
+    `VmRSS 265,576 kB, Threads 98` (per-sample `awk` is absent on the phone image; same
+    known limitation as the earlier soak), no fault lines.
+- **Host/shell checks:** all 9 `selftest-host-*.sh` scripts pass (a11y-table 14/0, asset
+  12/0, clipboard 10/0, environment 12/0, icu 9/0, registry 6/0, status 11/0, trust 9/0,
+  window-bridge 12/0); `build-arkts-shell.sh --check-sources` and `--check-pack-abc` pass.
+- **Maui slice gates:** `run-platformimage-tests.sh` PASS 16/16; `verify-slice.sh
+  --slice-tfm` PASS (net11.0-openharmony20.0 slice, warnings-as-errors). `verify-slice.sh`
+  default built the net11.0 slice vehicle OK but its unit-test restore cannot find
+  `xunit 4.0.2` in the configured feeds; `verify-slice.sh --tfm` with SDK 11 hits the local
+  compiler/package mismatch (`Controls.BindingSourceGen` references Roslyn `5.13.0.0`, SDK 11
+  compiler is `5.12.0.0`). The equivalent real-TFM Core/Controls build under SDK 12 is
+  covered by the HostApp publish above.
+
+### 5. API 22 / API 26 WebView re-validation (offline page + Gallery)
+
+- Built a local `HtmlWebViewSource` probe (`HeightRequest=900`, inline green page):
+  - API 26 PC and API 22 phone both navigate (`data:` URL) and visibly render
+    `LOCAL WEB OK` / `Offline WebView probe`; the WebView area is full requested height
+    (phone screenshot confirms visible painted region, no blank surface).
+- `HostApp` `WebView Gallery` re-tested after the fixes:
+  - API 26 PC visibly renders the GitHub header/content (web load/navigated logged).
+  - API 22 phone renders the GitHub top bar/content after load (previously white in the
+    same gallery probe); screenshot `hostapp-phone-webview-gallery4.jpeg`.
+
+### 6. Lazy-kit import smoke (all 17 modules)
+
+The compiled UI abc contains the concrete module records (verified with `strings`):
+`@ohos:abilityAccessCtrl`, `@ohos:app.ability.*`, `@ohos:batteryInfo`,
+`@ohos:bluetooth.access/ble/connection`, `@ohos:bundle.bundleManager`,
+`@ohos:calendarManager`, `@ohos:commonEventManager`, `@ohos:contact`,
+`@ohos:file.photoAccessHelper`, `@ohos:file.picker`, `@ohos:geoLocationManager`,
+`@ohos:multimedia.camera/cameraPicker/image/media`, `@ohos:net.connection`,
+`@ohos:notificationManager`, `@ohos:power`, `@ohos:print`, `@ohos:web.webview`.
+
+Device smoke results (API 26 PC / API 22 phone; kit probe HAP with
+`network;location;calendar;bluetooth;print;webview-media`):
+
+| Module / capability | API 26 PC | API 22 phone |
+|---|---|---|
+| batteryInfo/power/commonEventManager/bundleManager | status `Full/AC`; `ver=1.0.0 build=1`; no errors | status `Full/Usb`; `ver=1.0.0 build=6000`; no errors |
+| connection (NetworkKit observer starts at page load) | `network access=None profiles=` logged; no lazy error | same result; no lazy error |
+| image (screenshot packer) | `screenshot ok=True 2090x1394` | `screenshot ok=True 1080x2444` |
+| geoLocationManager | permission dialog → `count=1 first='上海市||中国'` | permission dialog → `count=1 first='上海市'` |
+| notificationManager | request/check `Granted`, publish `True` | system dialog allowed → request/check `Granted`, publish `True` (no `Notification disabled`) |
+| media (AVPlayer) | load/play → `Completed pos=1500 dur=1500`; states `Initialized/Prepared/Playing/Completed/` | same `Completed pos=1500 dur=1500` |
+| calendarManager | permission allowed → `supported=True count=0` | permission allowed → `supported=True count=0` |
+| access / btConnection / ble (Bluetooth + GATT) | permission allowed → `bt supported=True enabled=True paired=2`; GATT `supported=True status=Failed` (invalid probe address) | same (`paired=2`, GATT `supported=True status=Failed`) |
+| print | `print supported=True result=True`; print UI opened (PC preview showed “文件格式不支持” for generated probe PDF — print content rendering remains a follow-up) | `print supported=True result=True` |
+| cameraPicker + photoAccessHelper | camera picker and photo picker system UIs opened; no lazy/undefined errors | same on phone |
+| contact | manifest without `contacts` answers `supported=False count=0` (`READ_CONTACTS` not declared); an explicit `contacts` HAP fails install `9568289` (ACL-level `READ_CONTACTS`, like clipboard) | not declared; same unavailable answer |
+
+### 7. ACL status
+
+- `connect-api-cli provision acl-status --app-id 6917619191853731730` still returns
+  `ohos.permission.READ_PASTEBOARD` `status: 0` (pending review); `acl-query` returns no
+  granted ACL. No ACL profile exists, so `clipboard-acl-accept.sh` remains **blocked**.
+
+### 8. Accessibility provider status=4 investigation
+
+- Current images: API 26 PC `HAD-W32` / `OpenHarmony-7.0.0.136(SP7C00E100R13P5)`;
+  API 22 phone `DEL-AL20` / `OpenHarmony-6.0.2.130(SP27C00E130R3P8)`.
+- `libace_ndk.z.so` symbol check (pulled from device):
+  - API 26 PC exports `OH_ArkUI_NativeModule_GetNativeAccessibilityProvider@@ACE_NDK`
+    (introduced API 23), yet the host still reports `accessibility provider status=4` and
+    managed status logs `accessibility events dropped: no provider is attached`; the CUSTOM
+    node was created/added to NodeContent (status progressed 3→4) and the provider
+    acquisition/registration failed on this image.
+  - API 22 phone does **not** export the API 23 provider symbol at all (only
+    `OH_ArkUI_AccessibilityProviderRegisterCallback*`,
+    `OH_ArkUI_AccessibilityProvider_Create/Dispose` and the XComponent variant); the runtime
+    resolver returns null, so status=4 is the designed fail-closed result on API 22.
+- Conclusion: on both current images this is a platform/provider limitation (API 22 lacks the
+  API; current API 26 image refuses the custom-node provider), not a missing shell call or a
+  registration-order crash. Appium therefore sees only ArkUI shell/Web nodes; the MAUI shadow
+  tree node count (72) is published but not exposed to accessibility services. Follow-up
+  would be vendor/provider diagnostics (return code from
+  `GetNativeAccessibilityProvider` / image-side accessibility provider configuration) rather
+  than a local slice change.
+
 ## Not executed / remaining gaps
 
 - Device-level clipboard ACL read acceptance: ACL application is pending Huawei review
