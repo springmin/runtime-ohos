@@ -557,3 +557,7 @@ Fresh HostApp AOT HAP (`hostapp-build5-pc-signed.hap` sha256
 - `blazor-legacyeh/`: legacy-EH publish, pack, sign logs/HAP and `phone-loaded.png`.
 - `acl/`: ACL eligible/apply/status/query JSON, `acls.json`, `acl-page.txt` and
   `acl-page.png`.
+- Batch 3 evidence: `/tmp/opencode/fix-tests/` (`kit-new6-pc-signed.hap`,
+  `hostapp-build5-pc-signed.hap`, `print-after-final2.jpeg`, `a11y-after.jpeg`,
+  `host-entry-typed.jpeg`, `host-tableview.jpeg`, `host-webview2.jpeg`, `kit-final.log`,
+  `kit-final2.log`, `host-a11y.xml`, `verify-slice-final.log`).
