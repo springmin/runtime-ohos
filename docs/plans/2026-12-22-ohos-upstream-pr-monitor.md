@@ -277,6 +277,19 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   stock-crossgen2 overlay/switch. Investigate runtime `CoreCLR.sfxproj` in-tree R2R packaging
   (and the `crossgen-framework.py` refs-vs-libdir loop) before cleanup; re-run on 11.0.2 after
   official packs.
+- L7 fixes and successful reference revalidation (2026-12-31): sdk commit `88c5e3bb51` on
+  `feature/openharmony` and `3cec361c99` on `test/l7-intree-r2r-20261230` fixed both causes:
+  (1) pass `IN_TREE_R2R_PACK_ARGS` to the second `clr.aot+packs` build so it no longer
+  overwrites the R2R CoreCLR pack with a PureIL pack; (2) make `crossgen-framework.py` scan
+  `--libdir` for compile targets instead of all `refs`. Re-dispatched `ohos-full-build` run
+  `52863614749` completed **success** (artifact id `18290096302`, 567,139,639 B) with
+  `sdk-artifact: PASS`, `in-tree R2R` markers, and `framework R2R: compiled=132 failed=0
+  total=132` (aspnetcore only). Runtime pack nupkg grew to `43,823,508 B` (from `31,119,553 B`
+  PureIL / `39,940,025 B` overlay baseline) and runtime tarball to `35,181,486 B` (vs
+  `17,503,042 B` / `35,244,169 B`), confirming framework R2R is now present without the
+  out-of-tree overlay. Remaining L7 cleanup gate: API 26 / API 22 / container R2R header,
+  startup/perf and regression validation; keep RID graph mirrors and stock-crossgen2 until
+  those pass, then re-run on official 11.0.2 after packs.
 - `dotnet/runtime#132866` — posted 2026-12-30 status update after explicit user confirmation:
   `https://github.com/dotnet/runtime/issues/132866#issuecomment-8222198175` (records the
   four merges, downstream sync, L7 gate, and #1863/#42384 status).
