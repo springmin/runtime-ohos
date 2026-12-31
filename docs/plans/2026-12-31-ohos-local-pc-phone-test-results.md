@@ -193,6 +193,80 @@ Notes:
   acceptance (`clipboard-acl-accept.sh --build --sign external`) remains **blocked pending
   review/approval** and a new signed profile containing the ACL.
 
+## Defect-fix follow-up (2026-12-31 evening, same devices)
+
+The failures above were triaged and fixed in the `ohos-workload` host/shell and the
+`maui-ohos` platform slice; the same local PC (API 26) and phone (API 22) were re-tested with
+locally built SDK 12 HAPs carrying the rebuilt host and ArkTS shell.
+
+### Fixes
+
+- **Shell lazy kit imports:** every remaining dynamic `await import('@kit.X')` in the UI shell
+  was replaced by `import lazy { ... } from '@kit.X'` (API 18 compatible), so the compiler emits
+  concrete `@ohos:*` imports instead of unresolved kit module objects. `modules.ui.abc`
+  (642012 B, sha256 `202f175d11cae08a19fa873a7b06a90df97f96c7e5ac7ff4627f13082389bebe`) and the
+  rebuilt headless `modules.abc` (29708 B) plus `abc-provenance.json` were installed into
+  preview.22/23/24 and 1.0.3; `--check-sources` and `--check-pack-abc` pass.
+- **Host same-JS-thread deadlock:** `HostCallJs` now invokes the retained shell callback
+  directly when already on the ArkTS/JS thread (keeping the TSFN path for other threads), and
+  `HostSinkReset` releases the callback `napi_ref`. This removes the 5 s self-deadlock that
+  froze `OpenHarmonyEntryHandler.SetFocus` and the synchronous ability/notification/geocode/
+  flashlight/share callbacks.
+- **WebView/overlay sizing:** `OpenHarmonyWebViewHandler`, `OpenHarmonyHybridWebViewHandler`
+  and `OpenHarmonyMediaElementHandler` now honour an explicit `HeightRequest` instead of
+  capping the desired height at 400 DIP.
+- **HostApp AOT gallery:** `CorePageView` uses typed lambda bindings (source-generated) so the
+  gallery labels are retained under NativeAOT; added a `TableView Gallery` entry/page.
+- **Post-merge build repairs:** restored the HostApp BlazorWebView project reference and
+  reflection JSON switch, restored the `OPENHARMONY` Blazor service registration, updated the
+  OpenHarmony package handler partial to the new `StartWebViewCore(IServiceProvider,
+  BlazorWebViewHostPage)` contract, and added a dual-shape corner-radius conversion (works with
+  both the 11.0 packages and the merged in-tree per-corner `CornerRadius` API).
+
+### Device re-validation
+
+- **API 26 PC:**
+  - Entry focus/typing works end to end (`bigentry text ... value='hello word'`, no
+    `THREAD_BLOCK_3S`/`APP_INPUT_BLOCK`).
+  - Notifications: `request=Granted`, `check=Granted`, `publish=True`; status line reports
+    `battery ... package=mauidemo.dotnet.springmin.com version=1.0.0 build=1`.
+  - Geocoding after location grant: `geocode count=1 first='上海市||中国'`.
+  - Map/launcher/share/flashlight re-check: `map tryopen=True`, `launcher tryopen=True`,
+    `sharetext done`, `flashlight supported=False` (no torch on this PC) with on/off no-throw.
+  - WebView: probe page and HostApp `WebView Gallery` visibly render GitHub content (title
+    `web navigated https://github.com/dotnet/maui`); the previous blank surface was not
+    reproduced once the window was foreground and the fixed shell/host were used.
+  - HostApp AOT (`hostapp-aot-fixed-signed.hap`, sha256
+    `ddc191a9830e11c9491677f6479cebac0ff0643407d2d6bc2699d3a1dad18f9c`): gallery row labels
+    are visible; `TableView Gallery` opens and renders Settings (`Text row`/`Detail`/`Switch
+    row`) and Values (`Row 1`–`Row 3`).
+- **API 22 phone:**
+  - Entry focus + Appium `inputText('hello')` delivers `h/he/hel/hell/hello` with the app
+    PID alive and no `APP_INPUT_BLOCK`/`THREAD_BLOCK`.
+  - Geocoding: location permission dialog granted → `geocode count=1 first='上海市||中国'`.
+  - Map/launcher/share/flashlight: `map tryopen=True`, `launcher tryopen=True`,
+    `sharetext done`, `flashlight supported=True` with on/off logs.
+  - Notifications: the shell now reaches `notificationManager` (no more `undefined` property
+    errors); `request` returns Denied with shell log `Notification disabled`, and `publish`
+    dispatches host-side (`publish=True`) but shell logs `notification publish failed:
+    Notification disabled`. This device's notification enablement state is disabled (the
+    enable dialog was not shown); API 26 proves the shell/host path when enabled.
+  - HostApp AOT (`hostapp-aot-fixed-phone-signed.hap`, sha256
+    `bad48b6eb128225754927adcd5e31988b27e97b7d80f69ac333aa4683a476dbb`): gallery row labels
+    are visible; `TableView Gallery` opens and renders the same Settings/Values rows.
+  - WebView on this API 22 phone: the earlier HostApp gallery loaded GitHub content; the
+    follow-up probe with the height fix remained on a white loading surface while the page
+    was still `Navigating` (network stall on the phone in this run), so the phone visual
+    re-check is recorded as **not re-confirmed** after the sizing change.
+
+### Host/shell checks after the fixes
+
+- `selftest-host-status` 11/0, `selftest-host-window-bridge` 12/0,
+  `selftest-host-environment` 12/0, `selftest-host-icu` 9/0, `selftest-host-clipboard` 10/0,
+  `selftest-host-trust` 9/0, `selftest-host-a11y-table` 14/0, `selftest-a11y-client` 12/0.
+- `build-arkts-shell.sh --check-sources`, `--check-pack-abc` pass.
+- ACL `ohos.permission.READ_PASTEBOARD` status still `0` (pending review); no ACL profile yet.
+
 ## Not executed / remaining gaps
 
 - Device-level clipboard ACL read acceptance: ACL application is pending Huawei review
