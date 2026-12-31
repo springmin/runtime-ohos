@@ -464,70 +464,96 @@ before those apps could launch; that is a device policy state, not an app failur
   `OH_ArkUI_NativeModule_GetNativeAccessibilityProvider@@ACE_NDK`, but the NAPI host is loaded
   by the ArkTS runtime and its `dlsym(RTLD_DEFAULT, ...)` returned null in that load namespace
   (the old status stayed 4 before ever calling the provider).
-- Fix in `host_napi.cpp`: resolve through a direct `dlopen("libace_ndk.z.so", RTLD_LAZY |
-  RTLD_NOLOAD)` (falling back to `RTLD_LAZY | RTLD_LOCAL`) and `dlsym(handle, name)`; added a
-  NAPI `accessibilityDiagnostic` string (`provider attached` / `provider refused (rc=... provider=...)`
+- First fix attempt resolved through `dlopen("libace_ndk.z.so", RTLD_LAZY | RTLD_NOLOAD)` with
+  a fallback to a fresh `RTLD_LAZY | RTLD_LOCAL` load. On API 22 the symbol is absent, so the
+  fresh load ran there and broke ArkWeb's network path (`request had no reponse within 5
+  seconds`, WebView stayed white). Removing the fresh-load fallback (keeping only the
+  already-loaded `RTLD_NOLOAD` handle) restores API 22 WebView while keeping API 26 PC a11y
+  working. Final host sha256:
+  `714d4e685f4a60ba23b2c709a152a1e24deef306b71619e60ee6effc6c7d90c1`.
+- `host_napi.cpp` now resolves via `dlsym(RTLD_DEFAULT, ...)` then
+  `dlopen("libace_ndk.z.so", RTLD_LAZY | RTLD_NOLOAD)` only; added a NAPI
+  `accessibilityDiagnostic` string (`provider attached` / `provider refused (rc=... provider=...)`
   / `provider API unavailable (...)`) and the shell self-check dialog now prints that line.
-  Added a source pin for the handle resolver + diagnostic to `selftest-host-a11y-table.sh`.
-- API 26 PC: self-check now reads `accessibilityStatus: 1 (attached - expected)`,
-  `accessibilityNodeCount: 76`, `provider: provider attached` (`a11y-after.jpeg`); previously
-  status 4/provider refused.
-- API 22 phone: self-check reads `accessibilityStatus: 4 (custom node attached but provider
-  refused)`, `accessibilityNodeCount: 8`, `provider: provider API unavailable
-  (OH_ArkUI_NativeModule_GetNativeAccessibilityProvider not exported)` (`phone-kit-a11y.xml`);
+  Added source pins for `RTLD_NOLOAD` + diagnostic to `selftest-host-a11y-table.sh`.
+- API 26 PC final HostApp: `accessibilityStatus: 1 (attached - expected)`,
+  `provider: provider attached` (`pc-varB-a11y.xml`); earlier kit probe nodes=76
+  (`a11y-after.jpeg`), HostApp nodes=17. Previously status 4/provider refused.
+- API 22 phone final HostApp: self-check reads `accessibilityStatus: 4 (custom node attached
+  but provider refused)`, `accessibilityNodeCount: 12`, `provider: provider API unavailable
+  (OH_ArkUI_NativeModule_GetNativeAccessibilityProvider not exported)` (`phone-varB-a11y.xml`);
   the API 22 image genuinely lacks the API 23 symbol, so the diagnostic now names the
   fail-closed cause explicitly.
 
 ### 3. Host / shell / release pack gates
 
-- Final signed host sha256 `0229782cf88c85592e2d71c9723d395e1ee8b34b24ae3737b359d14c6beb5b6e`
+- Final signed host sha256 `714d4e685f4a60ba23b2c709a152a1e24deef306b71619e60ee6effc6c7d90c1`
   synced into preview.22/23/24/28/31, 1.0.0, 1.0.3, installed SDK 12 pack 1.0.10 and installed
   SDK 11 pack 1.0.4; UI/headless abc and provenance installed into the four tracked packs.
+  Added regression pins for print URI (`check_print_uri_contract`, selftest-build-arkts-shell
+  T20 red controls, 233/0) and GET_NETWORK_INFO (all four packs matrix/string pin, plus T5
+  resolved module.json assertion; selftest-hap-targets 139/0, 1 skip with default SDK dotnet).
 - `lint-packs.sh` OK (87 files / 16 packs); `selftest-packs.sh` 28/30 (T9 known-payload mirror
   check fails only because the branch manifest lists the pending official 11.0.2
   `Microsoft.AspNetCore.App.Runtime.openharmony-arm64 11.0.2` without a `cut-kit.sh` pin; no
   official 11.0.2 packs yet); `selftest-verify-kit.sh` **135/0**;
-  `selftest-repo-hygiene.sh` **25/0**; `selftest-build-arkts-shell.sh` **227/0**;
-  `selftest-hap-targets.sh` **138/0** (1 skip).
+  `selftest-repo-hygiene.sh` **25/0**; `selftest-build-arkts-shell.sh` **233/0**;
+  `selftest-hap-targets.sh` **139/0** (1 skip).
+- **MTP device test host rebuilt with final host/abc** (`OpenHarmonyTest1-signed.hap` sha256
+  `f48d33ccbf657baa41bb6b38239cc23ce35466632649b440ad144b1110e9f1ce`; host `714d4e68...`,
+  abc `f31060d6...`, permissions INTERNET + GET_NETWORK_INFO, runtime jit):
+  API 26 PC **PASS** `total 2, failed 0, succeeded 2` (5.8 s); API 22 phone **PASS**
+  `total 2, failed 0, succeeded 2` (9.2 s).
+- Release preparation for 11.0.2: official `v11.0.2-openharmony` tags are still absent
+  (GitHub API 404 for both runtime-ohos and aspnetcore-ohos on 2027-01-01). Generated a temp
+  Sdk 1.0.4 nupkg from source 1.0.3 (`pack-local-workload.sh`, 47,718,621 B) and verified it
+  contains final host `714d...`, UI abc `f310...`, headless abc `79d6...`, GET_NETWORK_INFO
+  matrix and reason string; temp 1.0.4 dir/feed removed (not committed). Preparation checklist
+  updated in `ohos-workload/docs/plans/2026-12-08-ohos-workload-11.0.2-release.md`.
 - Existing release tarballs `dist/openharmony-workload-1.0.7.tar.gz` (sha256
   `4f5215b0e22822c950a83a0006a5662337ccfeeafc8a31a258bcacb408239165`, manifest 1.0.7/Sdk 1.0.4)
   and `dist/openharmony-workload-1.0.24.tar.gz` (sha256
   `c8c75f8e9e51a2efe7fdb143bde79897e734cc6b41be9be131fc634b689668c6`, manifest 1.0.24/Sdk 1.0.11)
   were verified structurally (manifest/feed versions all present, installers present); they were
-  not republished or retagged. New preview-pack source content is ready for the next bundle build.
+  not republished or retagged.
 
 ### 7. Device regression matrix (API 26 PC) and Before / After evidence
 
-Fresh HostApp AOT HAP (`hostapp-build5-pc-signed.hap` sha256
-`35b52c2d71a3eab7f88e3d3b8224a5a234436ff66867734e9235844e7a7efcdf`, host sha256
-`0229782cf88c85592e2d71c9723d395e1ee8b34b24ae3737b359d14c6beb5b6e`, abc sha256
+Fresh HostApp AOT HAP built with final host (`hostapp-build5-varB-pc-signed.hap` sha256
+`3f2e3ab47a7b7996b85dca40e34677cb3b916d99436dc56b2e8bd9f83f761d3d`, host sha256
+`714d4e685f4a60ba23b2c709a152a1e24deef306b71619e60ee6effc6c7d90c1`, abc sha256
 `f31060d65e6cd86aeec4163ef2343e6e0b0d06fa3e95829f4b65a5d376d199f4`, bundle
 `mauidemo.dotnet.springmin.com`, 9 permissions, runtime mode `aot`, static PIC OpenSSL):
 
 | Scenario | Before (API 26 evidence) | After (API 26 fresh capture) |
 |---|---|---|
-| Entry focus / typing | Entry Gallery froze / system “not responding” (`api26-entry-1s.png`, `api26-entry-7s.png`); `APP_INPUT_BLOCK`/`THREAD_BLOCK_3S` during Entry focus | HostApp `Entry Gallery` opens; target Entry accepts typed `hello` with IME suggestion bar and no freeze/block (`host-entry-typed.jpeg`); earlier defect probe also logged `bigentry text len=5 value='hello'` |
+| Entry focus / typing | Entry Gallery froze / system “not responding” (`api26-entry-1s.png`, `api26-entry-7s.png`); `APP_INPUT_BLOCK`/`THREAD_BLOCK_3S` during Entry focus | HostApp `Entry Gallery` opens; target Entry accepts typed `hello` with IME suggestion bar and no freeze/block (`host-entry-final.jpeg`, earlier `host-entry-typed.jpeg`); earlier defect probe also logged `bigentry text len=5 value='hello'` |
 | Notifications | shell `@kit.NotificationKit` dynamic import exposed no `notificationManager`; request/publish failed with `undefined` property errors | kit probe HAP `kit-new6-pc-signed.hap`: permission dialog allowed → `notification check=Granted`, `publish=True`; system NotificationCenter parses `__100_20020196_mauidemo.dotnet.springmin.com__7` (`kit-final2.log`) |
-| TableView Gallery | no `TableView Gallery` entry in `CorePageView` (not covered) | HostApp `TableView Gallery` opens and renders Settings (`Text row`, `Detail`, `Switch row`) and Values (`Row 1`–`Row 3`) (`host-tableview.jpeg`) |
-| WebView Gallery | blank white WebView surface (`api26-webview-gallery.png`) | HostApp `WebView Gallery` loads and paints GitHub header (Products/Developers/Resources/Sign in) (`host-webview2.jpeg`); offline `HtmlWebViewSource` probe still renders `LOCAL WEB OK` |
-| a11y self-check | `accessibilityStatus: 4 (custom node attached but provider refused)`, provider refused | HostApp & kit probe: `accessibilityStatus: 1 (attached - expected)`, `provider: provider attached` (HostApp nodes=17, kit probe nodes=76), dialog `a11y-after.jpeg`, layout `host-a11y.xml` |
+| TableView Gallery | no `TableView Gallery` entry in `CorePageView` (not covered) | HostApp `TableView Gallery` opens and renders Settings (`Text row`, `Detail`, `Switch row`) and Values (`Row 1`–`Row 3`) (`host-tableview-final.jpeg`, earlier `host-tableview.jpeg`) |
+| WebView Gallery | blank white WebView surface (`api26-webview-gallery.png`) | HostApp `WebView Gallery` loads and paints GitHub header (Products/Developers/Resources/Sign in) (`pc-web-final.jpeg`, earlier `host-webview2.jpeg`); offline `HtmlWebViewSource` probe still renders `LOCAL WEB OK` |
+| a11y self-check | `accessibilityStatus: 4 (custom node attached but provider refused)`, provider refused | HostApp final host & kit probe: `accessibilityStatus: 1 (attached - expected)`, `provider: provider attached` (HostApp final layout `pc-varB-a11y.xml`, kit probe nodes=76 / `a11y-after.jpeg`) |
 | Print preview | “文件格式不支持” in print preview (`kit-print-pc.jpeg`) | document preview `Hello OpenHarmony print probe line 2`, 1/1, Print to PDF (`print-after-final2.jpeg`) |
 | Connectivity | `network access=None profiles=` | `network access=Internet profiles=WiFi` (`kit-final.log`) |
 
 - **API 22 phone re-validation (after hdc authorization was restored):**
-  - HostApp phone-signed `hostapp-build5-phone-signed.hap` sha256
-    `02b233e60ad98c9bf0a3f2c193d56a9b54d2b95027e7ea058a6135e0481cc301` (same host/abc as
-    PC build, `aot` runtime, 9 permissions):
+  - HostApp final-host phone-signed `hostapp-build5-varB-phone-signed.hap` sha256
+    `b8dcfa9c7d3d0ea109e39185e5810f079e488694e61e0b4f128fbdc9e214f6ec` (host `714d...`,
+    abc `f310...`, `aot` runtime, 9 permissions):
     - Entry Gallery: target Entry accepts `hello` with IME keyboard shown, pid alive and no
-      freeze (`phone-host-entry-typed.jpeg`).
+      freeze (`phone-host-entry-final.jpeg`).
     - TableView Gallery opens and renders `Settings` / `Text row` / `Detail` / `Switch row` /
-      `Values` / `Row 1`–`Row 3` (`phone-host-tableview.jpeg`).
-    - WebView Gallery: page opens and creates ArkWeb slots, but the GitHub URL request had no
-      response within 5 seconds on the phone run (`request had no reponse within 5 seconds`) and
-      the surface stayed white (`phone-host-webview3.jpeg`); offline probe below proves the
-      WebView paint path. This gallery fetch is therefore **not re-confirmed on phone in this
-      run** (earlier batch 2 phone screenshot `hostapp-phone-webview-gallery4.jpeg` had loaded).
-  - Kit probe phone run (same `kit-new6` build, phone-signed):
+      `Values` / `Row 1`–`Row 3` (`phone-host-tableview-final.jpeg`).
+    - WebView Gallery: loads `https://github.com/dotnet/maui` and renders the GitHub page
+      header (`web page` logged; `phone-web-varB.jpeg`). The earlier build with host
+      `0229782c...` timed out here (`request had no reponse within 5 seconds`), which isolated
+      the fresh-load resolver fallback fixed above.
+    - a11y self-check: `accessibilityStatus: 4` with explicit
+      `provider API unavailable (OH_ArkUI_NativeModule_GetNativeAccessibilityProvider not
+      exported)` (`phone-varB-a11y.xml`), expected fail-closed API 22 result.
+  - Kit probe phone run (`kit-new6-phone-signed.hap` sha256
+    `95fae5286fa530bf59b2affeaa5742eb184a9f00a9a8c1e9e0ef8b87b03e2595`, host `022978...`
+    before the resolver fallback removal; print/Connectivity/notification paths unchanged by
+    the resolver-only final fix):
     - Connectivity: `network access=Internet profiles=WiFi` (`phone-kit-net.log`).
     - Notifications: permission dialog allowed via `Permissions.RequestAsync` →
       `notification request=Granted`, `check=Granted`, `publish=True`, and system NC saved
@@ -556,13 +582,11 @@ Fresh HostApp AOT HAP (`hostapp-build5-pc-signed.hap` sha256
   Appium direct device automation and coordinate-driven gallery smoke were used instead.
 - Push Kit token API/entitlement is absent in this slice/profile; Map launcher/geocoder did not
   dispatch/answer.
-- Batch 3 phone HostApp `WebView Gallery` GitHub fetch timed out on this run (white surface,
-  `request had no reponse within 5 seconds`); offline WebView probe passes on the phone and
-  the earlier batch 2 phone gallery load remains the last successful GitHub fetch.
 - Batch 3 release tarballs 1.0.7 / 1.0.24 were verified structurally but not rebuilt/republished
-  or retagged; the branch manifest still waits for the official 11.0.2 runtime/ASP.NET Core
-  packs (expected 2027-01-12), so `selftest-packs.sh` T9 known-payload pin for
-  `Microsoft.AspNetCore.App.Runtime.openharmony-arm64 11.0.2` remains unset.
+  or retagged; on 2027-01-01 both `v11.0.2-openharmony` tags still return GitHub API 404
+  (expected 2027-01-12), so `selftest-packs.sh` T9 known-payload pin for
+  `Microsoft.AspNetCore.App.Runtime.openharmony-arm64 11.0.2` remains unset. The source 1.0.3
+  pack and temp-generated Sdk 1.0.4 nupkg were verified ready.
 
 ## Evidence paths
 
@@ -590,9 +614,12 @@ Fresh HostApp AOT HAP (`hostapp-build5-pc-signed.hap` sha256
 - `acl/`: ACL eligible/apply/status/query JSON, `acls.json`, `acl-page.txt` and
   `acl-page.png`.
 - Batch 3 evidence: `/tmp/opencode/fix-tests/` (`kit-new6-pc-signed.hap`,
-  `kit-new6-phone-signed.hap`, `hostapp-build5-pc-signed.hap`, `hostapp-build5-phone-signed.hap`,
-  `print-after-final2.jpeg`, `a11y-after.jpeg`, `host-entry-typed.jpeg`, `host-tableview.jpeg`,
-  `host-webview2.jpeg`, `kit-final.log`, `kit-final2.log`, `host-a11y.xml`,
-  `phone-host-entry-typed.jpeg`, `phone-host-tableview.jpeg`, `phone-host-webview3.jpeg`,
+  `kit-new6-phone-signed.hap`, `hostapp-build5-varB-pc-signed.hap`,
+  `hostapp-build5-varB-phone-signed.hap`, `print-after-final2.jpeg`, `a11y-after.jpeg`,
+  `host-entry-final.jpeg`, `host-tableview-final.jpeg`, `pc-web-final.jpeg`,
+  `host-entry-typed.jpeg`, `host-tableview.jpeg`, `host-webview2.jpeg`, `kit-final.log`,
+  `kit-final2.log`, `pc-varB-a11y.xml`, `phone-host-entry-final.jpeg`,
+  `phone-host-tableview-final.jpeg`, `phone-web-varB.jpeg`, `phone-varB-a11y.xml`,
   `phone-kit-net.log`, `phone-kit-notif.log`, `phone-kit-notif-request.jpeg`,
-  `phone-print-after3.jpeg`, `phone-kit-web.jpeg`, `phone-kit-a11y.xml`, `verify-slice-final.log`).
+  `phone-print-after3.jpeg`, `phone-kit-web.jpeg`, `phone-kit-a11y.xml`,
+  `mtp-final-pc.log`, `mtp-final-phone.log`, `verify-slice-final.log`).
