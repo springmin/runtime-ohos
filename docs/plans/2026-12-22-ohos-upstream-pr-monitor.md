@@ -297,3 +297,49 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   mirror still 404 and maintainers paused `netcorenativeassets` uploads until after holidays;
   12 red graph legs are unrelated `apk-tools-static`/codeflow failures.
 - `dotnet/maui#42384` remains open with 0 comments awaiting the MAUI API board.
+
+## 2026-12-31 L7 in-tree R2R API/device/container validation
+
+- Build under test: `ohos-full-build` run `52863614749` artifact `18290096302`
+  (`dotnet-sdk-11.0.101-openharmony-arm64.tar.gz`, runtime pack/tarball, aspnetcore
+  pack/tarball; temp refs `test/l7-intree-r2r-20261230` runtime + sdk,
+  `release/ohos-11.0.1` aspnetcore, `buildid=20261113.1`, `in_tree_r2r=true`).
+- Static R2R header check (PE COR20 `ManagedNativeHeader` / `RTR\0` signature, header
+  27.0, flags 75 for runtime implementation images and 73 for CoreLib): in-tree runtime
+  pack, runtime tarball and SDK tarball shared framework contain **101/181** R2R images
+  (CoreLib + 100 implementation assemblies; R2R payload 71,543,296 B). The remaining 80
+  entries are 706,048 B type-forwarding facades left PureIL; the reference installed GA
+  overlay pack has 181/181 R2R (72,284,672 B R2R, +741,376 B of facade headers). AspNetCore
+  pack and tarball are **132/132** R2R. All HAP benchmarks below verified the staged
+  runtime payload (`libs/arm64-v8a/*.dll`): baseline 181/246 R2R vs in-tree 101/246 R2R,
+  CoreLib R2R in both.
+- API 26 (HAD-W32, HarmonyOS 7.0.0.136 / OpenHarmony-7.0.0.130, API26): built JIT
+  `hello-maui-app` with `StartupProbe=true` using the artifact SDK/runtime pack (in-tree)
+  and the installed GA `.dotnet` (baseline overlay); stock 11.0 workload Sdk pack 1.0.4
+  host/shell. Valid cold starts after first-launch warmup: baseline (runs 2-4) managed
+  Main→present median **443 ms**, AMS→present **1424 ms**; in-tree (runs 2-4) **447 ms**
+  (+0.9%) and **1441 ms** (+1.2%); `canvas presented`, no crash. Full baseline (4 runs)
+  443.5/1429 ms; in-tree valid runs 447/444/447 ms.
+- API 22 (DEL-AL20, OpenHarmony-6.0.2.130, API22 band-compat): the 11.0 workload Sdk 1.0.4
+  host does not load on API22 (direct reference to
+  `OH_ArkUI_NativeModule_GetNativeAccessibilityProvider`, missing on API22) and the 11.0
+  pack lacks app-local ICU staging. For the R2R comparison both baseline-overlay and
+  in-tree 20-band JIT HAPs therefore used the Sdk 1.0.9 API22-compatible host/UI shell
+  (same host/abc on both sides) and `InvariantGlobalization=true`. Managed Main→present
+  median **393.5 vs 394.5 ms** (+0.25%), AMS→present **1856 vs 1831 ms** (-1.3%); all
+  runs `canvas presented`, no crash. This validates in-tree framework R2R startup on the
+  API22 band; API22 remains band-compat evidence, not a replacement for physical API20/23
+  devices or 11.0 workload host/globalization validation.
+- Containers (QEMU TCG + Podman, DockerHarmony `6.0`/`6.1`/`7.0` = API20/23/26): in-tree
+  runtime full-globalization/TZ smoke passed on all bands (`GLOBPROBE cultures=819` with
+  ICU72 on API20, `860` with ICU74 on API23/26; `TZPROBE ... Europe/Berlin ... tzones=419`;
+  rc=0). Startup comparison in invariant mode with the same muxer/hostfxr to isolate
+  framework R2R (12 alternating rounds after warmup; ASLR disabled for QEMU TCG stability)
+  gave baseline vs in-tree median process ms **1310 vs 1230 (-6.1%)** API20, **1050 vs
+  1090 (+3.8%)** API23, **1020 vs 1035 (+1.5%)** API26; internal init medians -7.0%,
+  +4.2%, +1.4% respectively — all within the 5% regression bound.
+- Outcome: L7 in-tree R2R R2R-header/startup/perf/regression validation **passed** on API
+  26, API 22 band and containers. Cleanup (delete RID graph mirrors / remove
+  `stock-crossgen2` overlay/switch) remains gated on the formal 11.0.2 run after official
+  11.0.2 packs publish (expected 2027-01-12); no overlay/RID graph deletion, release/tag
+  or upstream action was performed in this pass.
