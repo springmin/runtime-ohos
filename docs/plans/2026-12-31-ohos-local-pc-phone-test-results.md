@@ -387,8 +387,10 @@ Device smoke results (API 26 PC / API 22 phone; kit probe HAP with
 ## Follow-up validation batch 3 (2026-12-31 late / 2027-01-01)
 
 This batch closes fix items 1, 2, 3, 5, 6 and 8 and refreshes the regression matrix for item 7.
-Unless noted, device evidence is API 26 PC `127.0.0.1:44041`; the API 22 phone became
-`Unauthorized` in hdc after a server restart and could not be re-authorized (see gaps).
+Device evidence covers API 26 PC `127.0.0.1:44041` and, after the phone's hdc authorization was
+restored, API 22 phone `5NC0225C10037279` (`DEL-AL20`, OpenHarmony 6.0.2.130, API 22). The phone
+health/screen-time policy required selecting “今日使用不受限” for HostApp and the print service
+before those apps could launch; that is a device policy state, not an app failure.
 
 ### 1. Slice / SDK / TFM and unit-test gate
 
@@ -435,7 +437,11 @@ Unless noted, device evidence is API 26 PC `127.0.0.1:44041`; the API 22 phone b
   `print supported=True result=True`; the print preview now renders the probe document
   (`Hello OpenHarmony print probe line 2`, 1/1, `Print to PDF`) in
   `print-after-final2.jpeg` (before: `kit-print-pc.jpeg` showed “文件格式不支持”).
-  Phone not re-run (hdc Unauthorized).
+- API 22 phone (kit probe phone-signed sha256
+  `95fae5286fa530bf59b2affeaa5742eb184a9f00a9a8c1e9e0ef8b87b03e2595`): after allowing the
+  print service first-run consent, `print supported=True result=True` and the print preview
+  renders the same document (`Hello OpenHarmony print probe line 2`, 1/1) in
+  `phone-print-after3.jpeg`.
 
 ### 6. Connectivity (`GET_NETWORK_INFO`)
 
@@ -448,7 +454,8 @@ Unless noted, device evidence is API 26 PC `127.0.0.1:44041`; the API 22 phone b
   permissions; 138/0, 1 skip) and `docs/openharmony-hap-packaging.md`.
 - API 26 PC with the rebuilt kit probe: `network access=Internet profiles=WiFi` (before:
   `network access=None profiles=`); packaged manifest carries `INTERNET` + `GET_NETWORK_INFO`.
-  Phone not re-run (hdc Unauthorized).
+  API 22 phone with the same kit probe: `window title applied: kit: network
+  access=Internet profiles=WiFi` (`phone-kit-net.log`; before: `None`/empty).
 
 ### 8. Accessibility provider status=4: local lookup bug fixed
 
@@ -464,8 +471,12 @@ Unless noted, device evidence is API 26 PC `127.0.0.1:44041`; the API 22 phone b
   Added a source pin for the handle resolver + diagnostic to `selftest-host-a11y-table.sh`.
 - API 26 PC: self-check now reads `accessibilityStatus: 1 (attached - expected)`,
   `accessibilityNodeCount: 76`, `provider: provider attached` (`a11y-after.jpeg`); previously
-  status 4/provider refused. API 22 phone lacks the API 23 symbol and remains fail-closed
-  status 4 (not re-run; hdc Unauthorized).
+  status 4/provider refused.
+- API 22 phone: self-check reads `accessibilityStatus: 4 (custom node attached but provider
+  refused)`, `accessibilityNodeCount: 8`, `provider: provider API unavailable
+  (OH_ArkUI_NativeModule_GetNativeAccessibilityProvider not exported)` (`phone-kit-a11y.xml`);
+  the API 22 image genuinely lacks the API 23 symbol, so the diagnostic now names the
+  fail-closed cause explicitly.
 
 ### 3. Host / shell / release pack gates
 
@@ -503,11 +514,32 @@ Fresh HostApp AOT HAP (`hostapp-build5-pc-signed.hap` sha256
 | Print preview | “文件格式不支持” in print preview (`kit-print-pc.jpeg`) | document preview `Hello OpenHarmony print probe line 2`, 1/1, Print to PDF (`print-after-final2.jpeg`) |
 | Connectivity | `network access=None profiles=` | `network access=Internet profiles=WiFi` (`kit-final.log`) |
 
-- Phone (API 22) matrix for this batch is **blocked**: `hdc list targets` reports
-  `5NC0225C10037279 Unauthorized` after the hdc server restart; reconnecting/killing the server
-  did not restore authorization and the device confirmation dialog cannot be accepted from this
-  shell. Earlier API 22 results in batches 1–2 remain the last phone evidence; items 5, 6 and 8
-  were not re-verified on the phone after their fixes.
+- **API 22 phone re-validation (after hdc authorization was restored):**
+  - HostApp phone-signed `hostapp-build5-phone-signed.hap` sha256
+    `02b233e60ad98c9bf0a3f2c193d56a9b54d2b95027e7ea058a6135e0481cc301` (same host/abc as
+    PC build, `aot` runtime, 9 permissions):
+    - Entry Gallery: target Entry accepts `hello` with IME keyboard shown, pid alive and no
+      freeze (`phone-host-entry-typed.jpeg`).
+    - TableView Gallery opens and renders `Settings` / `Text row` / `Detail` / `Switch row` /
+      `Values` / `Row 1`–`Row 3` (`phone-host-tableview.jpeg`).
+    - WebView Gallery: page opens and creates ArkWeb slots, but the GitHub URL request had no
+      response within 5 seconds on the phone run (`request had no reponse within 5 seconds`) and
+      the surface stayed white (`phone-host-webview3.jpeg`); offline probe below proves the
+      WebView paint path. This gallery fetch is therefore **not re-confirmed on phone in this
+      run** (earlier batch 2 phone screenshot `hostapp-phone-webview-gallery4.jpeg` had loaded).
+  - Kit probe phone run (same `kit-new6` build, phone-signed):
+    - Connectivity: `network access=Internet profiles=WiFi` (`phone-kit-net.log`).
+    - Notifications: permission dialog allowed via `Permissions.RequestAsync` →
+      `notification request=Granted`, `check=Granted`, `publish=True`, and system NC saved
+      `__100_20020208_mauidemo.dotnet.springmin.com__7` (`phone-kit-notif.log`,
+      `phone-kit-notif-request.jpeg`).
+    - Print: `print supported=True result=True`; phone print preview renders the document
+      (`Hello OpenHarmony print probe line 2`, 1/1) in `phone-print-after3.jpeg`.
+    - Offline WebView `HtmlWebViewSource` probe (`HeightRequest=900`): renders full green
+      `LOCAL WEB OK` / `Offline WebView probe` region (`phone-kit-web.jpeg`).
+    - a11y self-check: status 4 with explicit `provider API unavailable
+      (OH_ArkUI_NativeModule_GetNativeAccessibilityProvider not exported)` (`phone-kit-a11y.xml`),
+      the expected API 22 fail-closed result.
 
 ## Not executed / remaining gaps
 
@@ -524,9 +556,9 @@ Fresh HostApp AOT HAP (`hostapp-build5-pc-signed.hap` sha256
   Appium direct device automation and coordinate-driven gallery smoke were used instead.
 - Push Kit token API/entitlement is absent in this slice/profile; Map launcher/geocoder did not
   dispatch/answer.
-- Batch 3 phone re-validation (print URI, GET_NETWORK_INFO, a11y provider lookup, fresh HostApp
-  matrix) is blocked by `hdc` reporting the API 22 phone `Unauthorized`; authorize the phone
-  confirmation prompt and reconnect before re-running those items.
+- Batch 3 phone HostApp `WebView Gallery` GitHub fetch timed out on this run (white surface,
+  `request had no reponse within 5 seconds`); offline WebView probe passes on the phone and
+  the earlier batch 2 phone gallery load remains the last successful GitHub fetch.
 - Batch 3 release tarballs 1.0.7 / 1.0.24 were verified structurally but not rebuilt/republished
   or retagged; the branch manifest still waits for the official 11.0.2 runtime/ASP.NET Core
   packs (expected 2027-01-12), so `selftest-packs.sh` T9 known-payload pin for
@@ -558,6 +590,9 @@ Fresh HostApp AOT HAP (`hostapp-build5-pc-signed.hap` sha256
 - `acl/`: ACL eligible/apply/status/query JSON, `acls.json`, `acl-page.txt` and
   `acl-page.png`.
 - Batch 3 evidence: `/tmp/opencode/fix-tests/` (`kit-new6-pc-signed.hap`,
-  `hostapp-build5-pc-signed.hap`, `print-after-final2.jpeg`, `a11y-after.jpeg`,
-  `host-entry-typed.jpeg`, `host-tableview.jpeg`, `host-webview2.jpeg`, `kit-final.log`,
-  `kit-final2.log`, `host-a11y.xml`, `verify-slice-final.log`).
+  `kit-new6-phone-signed.hap`, `hostapp-build5-pc-signed.hap`, `hostapp-build5-phone-signed.hap`,
+  `print-after-final2.jpeg`, `a11y-after.jpeg`, `host-entry-typed.jpeg`, `host-tableview.jpeg`,
+  `host-webview2.jpeg`, `kit-final.log`, `kit-final2.log`, `host-a11y.xml`,
+  `phone-host-entry-typed.jpeg`, `phone-host-tableview.jpeg`, `phone-host-webview3.jpeg`,
+  `phone-kit-net.log`, `phone-kit-notif.log`, `phone-kit-notif-request.jpeg`,
+  `phone-print-after3.jpeg`, `phone-kit-web.jpeg`, `phone-kit-a11y.xml`, `verify-slice-final.log`).
