@@ -4,6 +4,15 @@
 API 22 phone. Results are recorded as local-device/band-compat evidence and do not replace the
 API 20/23 cloud physical-device core gate or the API 22/26 earlier device matrices.
 
+**Follow-up (2026-12-31):** Appium + HarmonyOS driver installed and verified; HostApp Controls
+gallery pages opened on both devices with several interactive checks passing and observed
+Entry-text-input / Notifications / HostApp-AOT binding failures; permission probe matrix run
+(camera/location grant+deny passed, Map launch false, Notifications failed in shell,
+geocoding 0 placemarks, Push unavailable); MTP device test host passed 2/2 on both devices;
+5-minute soak passed on both; API 22 Blazor legacy-EH build still fails; ACL application
+`ohos.permission.READ_PASTEBOARD` submitted via Huawei CLI/console and is pending review. Local
+test HAPs were uninstalled from both devices at the end of the run.
+
 ## Devices
 
 | Role | hdc target | Hardware / OS | Identity |
@@ -67,14 +76,138 @@ Notes:
   API 26/22 device results used externally signed cloud-line HAPs (`l7-api23-baseline-signed.hap`,
   `l7-api20-baseline-signed.hap`, versionCode 2320/2020) and a locally built `hello-web` JIT HAP.
 
+## Follow-up local validation (2026-12-31, same devices)
+
+### Appium / HarmonyOS UI driver
+
+- Installed Appium `3.9.1` under `/tmp/opencode/local-device-tests-20261231/appium-ohos` and built
+  `zhihu/appium-harmonyos-driver` `1.0.1` locally (not published on npm; dependency
+  `hypium-driver ^6.0.7201`). Installed the driver from the local source into isolated
+  `APPIUM_HOME=/tmp/opencode/local-device-tests-20261231/appium-home`; server started at
+  `http://127.0.0.1:4723` and reports `harmonyos@1.0.1`.
+- Verified real WebDriver sessions on both devices with `platformName=harmonyos`,
+  `appium:automationName=harmonyos`, `appium:udid=<device>`: session create/delete, native layout
+  source, screenshot, coordinate `mobile: clickGesture`, `mobile: desktop` gestures,
+  `mobile: inputText`, `mobile: terminateApp`/`activateApp`, and clicking native permission
+  dialog buttons by their system node IDs/coordinates.
+- Appium's element tree for `mauidemo.dotnet.springmin.com` exposes only the ArkUI window shell
+  and hidden text input because the MAUI a11y provider remains status `4` (provider refused);
+  MAUI controls are therefore driven by coordinates/screenshots. No OpenHarmony-targeted
+  `TestCases.*.Tests` project exists in `maui-ohos` (only platform-specific Android/Mac/WinUI/iOS
+  test projects plus `TestCases.HostApp`), so the Controls gallery was driven directly through
+  Appium.
+
+### Controls gallery smoke (HostApp cloud-signed HAPs)
+
+- Opened 15 of 16 required Controls pages plus AbsoluteLayout Feature Matrix (16 gallery
+  screenshots) on **both** API 26 PC and API 22 phone by row index in `CorePageView` (gallery
+  row labels are blank in the AOT HostApp build, though rows remain hit-testable; this is an
+  observed AOT binding issue in the sample app): AbsoluteLayout Feature Matrix, Button,
+  CheckBox, CollectionView, DatePicker, Editor, Entry, Flyout Feature Matrix, Label, Picker,
+  ScrollView, Shell Feature Matrix, Slider, Switch, TimePicker and WebView galleries.
+  `TableView` has no gallery entry in `CorePageView` and was not covered.
+- Interactive checks: CheckBox toggle changed state on both devices; Switch toggle changed state
+  on both; Slider required a drag (tap alone did not change) and changed value on both;
+  DatePicker and TimePicker opened native/MAUI pickers on both; Picker dropdown opened with items
+  on API 26 via the gallery picker (feature-matrix page rendered on both); ScrollView scrolled on
+  both; WebView Gallery loaded `github.com/dotnet/maui` content on API 22 phone while API 26
+  showed a blank white WebView surface; Shell/Flyout Feature Matrix pages rendered.
+- **Entry text-input failure:** focusing Entry Gallery on API 22 and sending text via Appium
+  (`uitest` input) caused `APP_INPUT_BLOCK` and the system killed the app (log shows key events
+  followed by `NotifyAppFault:APP_INPUT_BLOCK, processExit:1` and `kill ... APP_INPUT_BLOCK`).
+  On API 26, typing into HostApp's search Entry displayed the text then raised the system
+  "Controls.TestCases.HostApp没有响应" (not responding) dialog. Text input is **not** a pass.
+
+### Restricted-permission grant/deny matrix
+
+- Built a dedicated probe copy of `hello-maui-app` with `app://perm/<op>` routes and non-ACL
+  declarations (`network;location;calendar;bluetooth;print` + `CAMERA;MICROPHONE`), signed with
+  the registered `maui demo` profile. Detailed log: `/tmp/opencode/local-device-tests-20261231/PERMISSION-MATRIX.md`.
+- **API 26 PC:** camera `check-before=Denied` → system dialog → allow → `request=Granted
+  check-after=Granted`; location `Denied` → dialog `本次使用允许/始终允许/不允许` → allow →
+  `request=Granted check-after=Granted`; geocode `placemarks=0`; map `TryOpenAsync opened=False`;
+  notifications `request=Denied` (no dialog).
+- **API 22 phone:** camera dialog → deny → `request=Denied check-after=Denied`; location
+  vertical dialog (`本次使用允许/仅使用期间允许/不允许`) → deny → `request=Denied
+  check-after=Denied`; geocode after deny `placemarks=0`; notifications `request=Denied`;
+  `show-notification` managed returned `ok=True` but shell failed; push unavailable.
+- **Bugs/limitations found:** shell notification path fails on this image with
+  `Cannot read property isNotificationEnabledSync of undefined` / `requestEnableNotification of
+  undefined` and `notification publish failed: Cannot read property publish of undefined`
+  (`@kit.NotificationKit` dynamic import does not expose `notificationManager`); geocoding
+  returned no placemarks even with location granted on API 26; Map launcher dispatched `False`;
+  Push Kit token API/AGC entitlement is absent. These are recorded as failures/unavailable, not
+  passes.
+
+### MTP device test host (Microsoft.Testing.Platform / xUnit v3)
+
+- Built a two-test xUnit v3 project (`net12.0-openharmony26.0`) with SDK 12.0.100/workload
+  1.0.10 (test host device assemblies included), package `mauidemo.dotnet.springmin.com`,
+  externally signed with the `maui demo` debug profile (unsigned HAP also had to be externally
+  signed; SDK auto-sign was rejected with `9568257 fail to verify pkcs7 file`).
+- Ran `dotnet test -c Release --no-build -p:OpenHarmonyTestDeviceId=<device>`; the proxy
+  installed the HAP, forwarded port 27183, ran both tests on device, and uninstalled it:
+  - API 26 PC: **PASS** `total: 2, failed: 0, succeeded: 2` (4.620 s).
+  - API 22 phone: **PASS** `total: 2, failed: 0, succeeded: 2` (8.234 s).
+  Evidence: `/tmp/opencode/local-device-tests-20261231/mtp-device-test/test-pc.log`,
+  `test-phone.log`, `sign.log`.
+
+### Long soak (5 minutes)
+
+- `/tmp/opencode/local-device-tests-20261231/soak-extended/` sampled both devices every 30 s
+  (11 samples, 14:49:53–14:55:10) with the locally built `hello-maui-app` JIT probe HAP.
+- API 26 PC: **PASS** PID `20973` stable across all 11 samples, RSS 303404→312052 kB (range
+  302172–315284 kB), threads 64–73, no fault lines (`fault-hilog-pc.txt` empty).
+- API 22 phone: **PASS** PID `35869` stable across all 11 samples (mostly sleeping), end RSS
+  238520 kB / threads 86 (the on-device CSV sampler's `awk` was unavailable, so per-sample
+  RSS/threads are absent; start/end PID identity and no fault lines confirmed); no fault lines
+  (`fault-hilog-phone.txt` empty).
+
+### API 22 Blazor WASM legacy-EH attempt
+
+- Clean-published `hello-blazorwasm` with `-p:WasmEnableExceptionHandling=false
+  -p:WasmEnableSIMD=true` (`PublishTrimmed=false`, `InvariantGlobalization=true`), packed/signed
+  a probe HAP, installed and launched on API 22 phone.
+- Result: **still FAIL** — `BLZ_BOOT` succeeds, then `dotnet.runtime.js` reports
+  `Assert failed: This browser/engine doesn't support WASM exception handling` and
+  `CompileError: WebAssembly.compile(): invalid value type 'exn', enable with
+  --experimental-wasm-exnref @+1282`; `BLZ_RENDERED` absent. The API 22 ArkWeb engine limitation
+  remains.
+
+### Clipboard ACL application (`ohos.permission.READ_PASTEBOARD`)
+
+- Authenticated `connect-api-cli` via browser Huawei OAuth (token cached, expires 59m,
+  auto-refresh enabled). `provision acl-eligible` returned 82 permissions including
+  `ohos.permission.READ_PASTEBOARD` (id `bec30d1ebac0497b95`, `system_basic`, `user_grant`,
+  scene `acl,privacy`, devices `全部`).
+- Submitted `provision acl-apply --app-id 6917619191853731730 --acls acls.json` with a truthful
+  clipboard-read reason (first attempt rejected: reason must be 1–256 chars; shortened to 172
+  chars, then `ret.code=0, msg=success`).
+- Status: `provision acl-status` returns
+  `{"aclPermissionList":[{"name":"ohos.permission.READ_PASTEBOARD","status":0}]}` — CLI maps
+  status 0 to `pending-review`; `acl-query` is empty; browser ACL console page shows status
+  **审核中** (updated `2026-12-31 15:17:34`), screenshot `acl/acl-page.png`, text
+  `acl/acl-page.txt`.
+- Existing profile `maui demo prof` (id `2110832732660625216`) has both local UDIDs but no ACL;
+  no new profile was created because the ACL is not yet granted. Device clipboard ACL read
+  acceptance (`clipboard-acl-accept.sh --build --sign external`) remains **blocked pending
+  review/approval** and a new signed profile containing the ACL.
+
 ## Not executed / remaining gaps
 
-- Full interactive Controls gallery/Appium suite: no Appium/OpenHarmony UI test driver is installed
-  in this environment; HostApp product smoke passed on both devices.
-- Device-level clipboard ACL read acceptance: `maui demo` debug profile has no
-  `ohos.permission.READ_PASTEBOARD` ACL; host-side clipboard/ACL selftests pass.
-- Restricted permission grant/deny matrix (camera/map/push/notifications), MTP device test host,
-  and long soak (>1 min) were not rerun in this pass.
+- Device-level clipboard ACL read acceptance: ACL application is pending Huawei review
+  (`审核中`, status 0); no profile carrying `READ_PASTEBOARD` yet. Host-side clipboard/ACL
+  selftests pass.
+- `TableView` Controls smoke: no gallery entry in `CorePageView`; not run.
+- Entry text-input smoke on device: API 22 `APP_INPUT_BLOCK` kill; API 26 not-responding dialog.
+- Notifications permission/publish: shell `notificationManager` undefined (permission denied;
+  publish host `ok=True` but shell publish failed).
+- API 22 Blazor WASM remains blocked by the old ArkWeb engine lacking final WASM exception
+  handling (legacy-EH publish still emits/requires exnref in the runtime).
+- Full MAUI Appium `TestCases` UITests project is not available for OpenHarmony in this fork;
+  Appium direct device automation and coordinate-driven gallery smoke were used instead.
+- Push Kit token API/entitlement is absent in this slice/profile; Map launcher/geocoder did not
+  dispatch/answer.
 
 ## Evidence paths
 
@@ -87,3 +220,17 @@ Notes:
   reports, hilogs, screenshots and archives.
 - `host-selftests/`, `local-platformimage-host.log`, `maui-platform-verify-run.log`,
   `blazor-host-node-tests.log`: host-side logs.
+- `appium-server.log`, `appium-ohos/`, `appium-harmonyos-driver/`, `appium_*.mjs`: Appium
+  server/driver logs and automation scripts.
+- `api26-*-gallery.png`, `api22-*-gallery.png`, `api26-controls-contact-sheet.png`,
+  `api22-controls-contact-sheet.png`, `api26-controls-interact-sheet.png`,
+  `api22-controls-interact-sheet.png`, `api2*-perm-*.png/xml`: controls smoke screenshots,
+  interaction results and permission dialogs.
+- `PERMISSION-MATRIX.md`, `perm-probe/`: permission probe summary, signed HAPs and build/sign
+  logs.
+- `mtp-device-test/`: MTP device test project, signed HAP, `test-pc.log`, `test-phone.log`,
+  `sign.log`.
+- `soak-extended/`: 5-minute soak CSVs, `meta-pc.txt`, `meta-phone.txt`, `fault-hilog-*.txt`.
+- `blazor-legacyeh/`: legacy-EH publish, pack, sign logs/HAP and `phone-loaded.png`.
+- `acl/`: ACL eligible/apply/status/query JSON, `acls.json`, `acl-page.txt` and
+  `acl-page.png`.

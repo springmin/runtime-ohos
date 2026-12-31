@@ -390,3 +390,42 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
 - Results doc: `runtime-ohos/docs/plans/2026-12-31-ohos-local-pc-phone-test-results.md`;
   raw evidence directory `/tmp/opencode/local-device-tests-20261231/`. No tracked source or
   frozen release branch was changed.
+
+## 2026-12-31 local follow-up: Appium/Controls, permissions, MTP, soak, ACL
+
+- Installed Appium `3.9.1` and locally built `zhihu/appium-harmonyos-driver` `1.0.1` in an
+  isolated `APPIUM_HOME`; verified sessions/source/screenshot/click/gesture/inputText and native
+  permission dialog clicks on both local devices. Driver `harmonyos@1.0.1` running on
+  `127.0.0.1:4723`; MAUI a11y provider remains status 4 so controls were driven by coordinates.
+- Controls gallery smoke via HostApp cloud-signed HAPs: opened 15/16 required pages plus
+  AbsoluteLayout on both API 26 PC and API 22 phone; CheckBox/Switch toggles, Slider drag,
+  DatePicker/TimePicker pickers, Picker dropdown (API 26), ScrollView scroll and API 22 WebView
+  content passed; observed failures/limitations: Entry text input caused API 22
+  `APP_INPUT_BLOCK` kill and API 26 Not Responding dialog; HostApp AOT gallery row labels blank
+  (rows still tappable); TableView has no gallery entry; API 26 WebView surface blank.
+- Permission matrix probe (`test/perm-probe` copy, signed with `maui demo`): API 26 camera and
+  location grant dialogs allowed and returned Granted; API 22 camera and location deny dialogs
+  returned Denied; geocode returned 0 placemarks (even after location grant); Map
+  `TryOpenAsync=False`; Notifications request Denied with no dialog and shell errors
+  `Cannot read property ... of undefined` for `isNotificationEnabledSync` /
+  `requestEnableNotification` / `publish` (`notificationManager` undefined); Push unavailable
+  (no token API/entitlement). Details: `/tmp/opencode/local-device-tests-20261231/PERMISSION-MATRIX.md`.
+- MTP device test host: xUnit v3 two-test HAP (SDK 12.0.100/workload 1.0.10,
+  `net12.0-openharmony26.0`, externally signed) passed `dotnet test --no-build` **2/2** on API 26
+  PC and **2/2** on API 22 phone.
+- 5-minute soak (11 samples every 30 s): API 26 PC PID 20973 stable, RSS 303404→312052 kB
+  (peak 315284), threads 64–73, no fault; API 22 phone PID 35869 stable, end RSS 238520 kB /
+  threads 86, no fault (per-sample phone RSS unavailable because `awk` missing in sampler).
+- API 22 Blazor WASM legacy-EH attempt (`WasmEnableExceptionHandling=false`,
+  `WasmEnableSIMD=true`, clean publish/pack/sign) still failed: `BLZ_BOOT` ok, then runtime
+  final-EH assert and `WebAssembly.compile(): invalid value type 'exn'`; `BLZ_RENDERED` absent.
+- ACL: authenticated `connect-api-cli` via browser Huawei OAuth; `acl-eligible` listed
+  `ohos.permission.READ_PASTEBOARD`; `acl-apply` with truthful reason returned `ret.code=0`;
+  `acl-status` shows status 0 (`pending-review`), `acl-query` empty, browser console ACL page
+  status **审核中** (updated 2026-12-31 15:17:34). Existing `maui demo prof` has both local
+  UDIDs but no ACL; device clipboard ACL acceptance remains blocked pending review/new profile.
+- Local test HAPs were uninstalled from both devices again; only pre-existing unrelated
+  `com.flectar.mail*` packages remain. Evidence directory: `/tmp/opencode/local-device-tests-20261231/`
+  (`appium-*`, `api2*-gallery*`, `PERMISSION-MATRIX.md`, `perm-probe/`, `mtp-device-test/`,
+  `soak-extended/`, `blazor-legacyeh/`, `acl/`). No tracked source or frozen release branch
+  was changed.

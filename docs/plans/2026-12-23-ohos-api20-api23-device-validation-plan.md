@@ -1,11 +1,17 @@
 # Physical API 20 / API 23 device validation plan (procurement + acceptance runbook)
 
 **Date:** 2026-12-23
-**Updated:** 2026-12-31 — core physical-device gate executed via AGC Cloud Debugging.
+**Updated:** 2026-12-31 — core physical-device gate executed via AGC Cloud Debugging; local
+follow-up covered Appium/Controls gallery, permission matrix, MTP, 5-minute soak and ACL
+submission.
 **Status:** core API 20/23 physical-device gate **PASS** under the 2026-12-31 cloud-evidence
 policy; local extended validation was additionally executed on the API 26 PC and API 22 phone
-(2026-12-31), with API 22 Blazor WASM A/B failing on the older ArkWeb engine and full
-Controls/Appium, clipboard ACL, restricted-permission matrix, MTP and long soak still open.
+(2026-12-31). Follow-up local runs installed Appium/HarmonyOS driver, opened Controls gallery
+pages on both devices (observed Entry text-input, Notifications-shell and AOT gallery-label
+failures), ran the restricted-permission probe matrix, passed MTP 2/2 and 5-minute soak on both
+devices, and submitted `READ_PASTEBOARD` ACL (pending Huawei review). API 22 Blazor WASM A/B
+still fails on the older ArkWeb engine; device clipboard ACL acceptance remains blocked pending
+ACL approval/new profile.
 **Gate decision (2026-12-31):** the release gate accepts a cloud physical device with AGC Cloud
 Debug logs/screenshots and signed HAP SHA-256 hashes as physical-device validation.
 **Cloud execution (2026-12-31):** AGC Cloud Debugging on Pura 80 Ultra (API 20,
@@ -89,11 +95,19 @@ session and remains local-lab/CI work.
       `handler=OpenHarmonyBlazorWebViewHandler hostPage=OpenHarmonyBlazorSmoke/index.html
       component=initialized`; PlatformImage benchmark `overall=ok`. The Blazor counter touch
       interaction was not separately exercised through the cloud Console.
-- [ ] Run core controls smoke: Entry/Editor/Label/Button/CheckBox/Switch/Slider/Picker/
+- [~] Run core controls smoke: Entry/Editor/Label/Button/CheckBox/Switch/Slider/Picker/
       DatePicker/TimePicker/ScrollView/CollectionView/Shell/Flyout/TableView/WebView.
       *Cloud status:* not executed in the cloud session (requires local/lab UI automation).
-- [ ] Run accessibility self-check (node publish/structure; external screen-reader action e2e
+      *Local status (2026-12-31):* 15/16 required pages plus AbsoluteLayout opened on API 26
+      PC and API 22 phone via Appium + HostApp; CheckBox/Switch/Slider drag/DatePicker/
+      TimePicker/Picker (API 26)/ScrollView interactions worked, API 22 WebView loaded content
+      (API 26 WebView blank); **FAIL**: Entry text input (API 22 `APP_INPUT_BLOCK` kill, API 26
+      not-responding dialog), HostApp AOT gallery item labels blank, TableView has no gallery
+      entry.
+- [~] Run accessibility self-check (node publish/structure; external screen-reader action e2e
       remains platform-limited on current images).
+      *Local status:* API 26/22 self-check probe returned status 4 (provider refused) / nodeCount
+      72; also recorded as a limitation, not provider-attached pass.
 - [ ] Optional: MediaElement via ArkWeb overlay/HLS on device image if MediaKit/HMS supports it.
 
 ### B. Runtime/loader/ICU/trust/tzdata
@@ -141,10 +155,19 @@ session and remains local-lab/CI work.
 
 ### C. Device/service/permission checks
 
-- [ ] Permissions grant/deny flow for FileSystem/Clipboard/Notifications/Camera/Map/Push
+- [~] Permissions grant/deny flow for FileSystem/Clipboard/Notifications/Camera/Map/Push
       (capability-dependent; record what is present on image).
-- [ ] Clipboard: write path; read only via keyboard Ctrl+V / system-allowed path; record ACL
+      *Local status (2026-12-31):* camera/location grant (API 26) and deny (API 22) dialogs
+      exercised through Appium; geocode 0 placemarks even with location granted; Map launcher
+      `TryOpenAsync=False`; **Notifications FAIL** (request Denied with no dialog; shell
+      `notificationManager` undefined for check/request/publish); Push unavailable (no Push Kit
+      token API/entitlement). Details: `PERMISSION-MATRIX.md`.
+- [~] Clipboard: write path; read only via keyboard Ctrl+V / system-allowed path; record ACL
       behavior.
+      *Local status (2026-12-31):* host-side clipboard selftests pass; `ohos.permission.READ_PASTEBOARD`
+      ACL submitted via `connect-api-cli` (`ret.code=0`), status **pending review (审核中, status 0)**;
+      existing `maui demo prof` has no ACL, so device ACL read acceptance is blocked until granted
+      and a new profile is issued.
 - [ ] FileSystem/Preferences/SecureStorage data persistence across restart.
 - [ ] Screen lock/battery/network/window lifecycle and `hdc` logs collection.
 - [~] Record unsupported platform services explicitly (MediaKit/DRM/a11y reader/freeform
@@ -207,10 +230,20 @@ API 20/23 API-level devices or change the API 21/24/25 configuration-only status
   FAILED** for both default and no-CSP variants at render: the API 22 ArkWeb engine rejects
   .NET 11 WASM exception handling (`WebAssembly.compile(): invalid value type 'exn'`, needs
   `--experimental-wasm-exnref`), while `BLZ_BOOT` succeeds. CSP is not the cause.
-- **Still not executed in this local pass:** full Controls gallery/Appium suite, device
-  clipboard ACL read acceptance (`maui demo` debug profile lacks
-  `ohos.permission.READ_PASTEBOARD`), restricted permission grant/deny matrix
-  (camera/map/push/notifications), MTP device test host, and soak >1 minute.
+- **Follow-up local runs (2026-12-31):** Appium `3.9.1` + locally built
+  `appium-harmonyos-driver 1.0.1` installed and verified on both devices; Controls gallery pages
+  opened on both (CheckBox/Switch/Slider drag/DatePicker/TimePicker/Picker/ScrollView interactions
+  worked; **Entry text input fails** with API 22 `APP_INPUT_BLOCK` and API 26 not-responding
+  dialog; HostApp AOT gallery labels blank; TableView absent; API 26 WebView blank surface);
+  permission probe matrix covered camera/location grant+deny, geocode/map, notifications and
+  push (**Notifications shell path fails** with `notificationManager` undefined); MTP device
+  test host **PASS 2/2 on API 26 and API 22**; 5-minute soak **PASS** on both (stable PIDs, no
+  fault lines; phone end RSS 238520 kB/threads 86); API 22 Blazor legacy-EH rebuild still fails
+  with the same exnref/final-EH error; `READ_PASTEBOARD` ACL submitted and **pending review**.
+- **Still not executed/blocked in this local pass:** device clipboard ACL read acceptance
+  (pending Huawei review + new profile with ACL), TableView Controls smoke (no gallery entry),
+  Entry text input pass, Notifications pass, Push token (unavailable), and API 22 Blazor WASM
+  (ArkWeb engine lacks final Wasm EH).
 
 ## 3. API 21 / 24 / 25 and container status
 
