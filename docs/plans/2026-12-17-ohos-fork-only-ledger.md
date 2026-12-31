@@ -350,3 +350,43 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   open with the 2026-12-30 status update posted; `dotnet/maui#42384` open awaiting the API board.
   Official tags `v11.0.2`, `v11.0.102` and `v11.0.2-openharmony` return 404 as of 2026-12-31.
   No upstream PR/branch/tag/comment was modified in this pass.
+
+## 2026-12-31 local PC/phone extended validation
+
+- Ran extended tests on the local PC device (`127.0.0.1:44041`, HAD-W32 / HAD-W24
+  `7.0.0.136`, `OpenHarmony-7.0.0.130`, API 26) and local phone (`5NC0225C10037279`,
+  DEL-AL20, `OpenHarmony-6.0.2.130`, API 22) using externally signed
+  `mauidemo.dotnet.springmin.com` HAPs with the registered `maui demo` debug profile bound to
+  both UDIDs.
+- Host PC: PlatformImage host tests **16/16**, prebuilt `maui-platform-verify` headless
+  suite **PASS** (`checks=827 total=829 floor=809 assert=True`; fresh rebuild with local SDK
+  11.0.101 blocked by preview `updated-memory-safety-rules` compiler support), Blazor ArkWeb
+  host path tests **43/0**, a11y offline model **6**, and workload host selftests
+  (host-a11y-table/clipboard/trust/status/environment/ICU/window-bridge, a11y-client,
+  clipboard-acl-accept) **all PASS**.
+- API 26 local PC device: HostApp AOT product smoke+benchmark **PASS** (`image/maps/blazor/
+  draw` true, benchmark `overall=ok`); hello-web JIT full ASP.NET Core round **PASS**
+  (HTTP/1.1, h2c HTTP/2, HTTPS ALPN HTTP/2, HTTP/3, `/exec`, MVC, Razor, Blazor render,
+  SignalR WebSocket, WebSocket `/ws`, DataProtection/cookie persistence across restart);
+  Blazor A/B default/no-CSP **PASS both** (`BLZ_BOOT`+`BLZ_RENDERED`+counter count 1);
+  dynamic slots **PASS** (`web slot create=2 destroy=1`; current sample A/B/C only);
+  a11y self-check probe **PASS** with `accessibilityStatus: 4 (custom node attached but
+  provider refused)` and `accessibilityNodeCount: 72`; deeplink hot `delivered=1`
+  (cold `delivered=0`); 1-minute soak **PASS** (PID stable, RSS 305844→309380 kB, no new
+  fault).
+- API 22 local phone: HostApp AOT product smoke+benchmark **PASS**; hello-web JIT full round
+  **PASS** via hdc fport (same HTTP/2/HTTP/3/SignalR/Blazor/auth/DataProtection checks);
+  dynamic slots **PASS by explicit coordinates** (`create=2 destroy=1`, `[maui-capacity]`
+  restore/replay markers; device-round green-button heuristic misclassified on 1080×2444);
+  a11y self-check probe **PASS** with status 4 / nodeCount 72; deeplink hot `delivered=1`
+  (cold `delivered=0`); 1-minute soak **PASS** (PID stable, no new fault); **Blazor A/B
+  FAILED** for default and no-CSP at render because API 22 ArkWeb lacks .NET 11 WASM
+  exception handling (`WebAssembly.compile(): invalid value type 'exn'`, needs
+  `--experimental-wasm-exnref`); `BLZ_BOOT` succeeds, CSP is not the cause.
+- Remaining local gaps: full Controls gallery/Appium suite, device clipboard ACL read
+  (debug profile has no `ohos.permission.READ_PASTEBOARD`), restricted-permission grant/deny
+  matrix, MTP device test host, and soak >1 minute. Test HAPs were uninstalled afterwards;
+  only pre-existing unrelated `com.flectar.mail*` packages remain on the local devices.
+- Results doc: `runtime-ohos/docs/plans/2026-12-31-ohos-local-pc-phone-test-results.md`;
+  raw evidence directory `/tmp/opencode/local-device-tests-20261231/`. No tracked source or
+  frozen release branch was changed.

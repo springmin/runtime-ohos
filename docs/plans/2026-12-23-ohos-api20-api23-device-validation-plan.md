@@ -3,13 +3,18 @@
 **Date:** 2026-12-23
 **Updated:** 2026-12-31 — core physical-device gate executed via AGC Cloud Debugging.
 **Status:** core API 20/23 physical-device gate **PASS** under the 2026-12-31 cloud-evidence
-policy; extended local-hdc/lab interactive matrix not executed.
+policy; local extended validation was additionally executed on the API 26 PC and API 22 phone
+(2026-12-31), with API 22 Blazor WASM A/B failing on the older ArkWeb engine and full
+Controls/Appium, clipboard ACL, restricted-permission matrix, MTP and long soak still open.
 **Gate decision (2026-12-31):** the release gate accepts a cloud physical device with AGC Cloud
 Debug logs/screenshots and signed HAP SHA-256 hashes as physical-device validation.
 **Cloud execution (2026-12-31):** AGC Cloud Debugging on Pura 80 Ultra (API 20,
 `OpenHarmony-6.0.0.107`), Pura 80 Ultra (API 23, `OpenHarmony-6.1.0.115`) and nova 14 Pro
 (API 23, `HarmonyOS 6.1.0.117`); signed app `mauidemo.dotnet.springmin.com`. Results:
 `2026-12-31-ohos-api20-api23-device-results.md`.
+**Local execution (2026-12-31):** local PC device `HAD-W32`/`OpenHarmony-7.0.0.130` (API 26,
+`127.0.0.1:44041`) and phone `DEL-AL20`/`OpenHarmony-6.0.2.130` (API 22,
+`5NC0225C10037279`); results: `2026-12-31-ohos-local-pc-phone-test-results.md`.
 **2026-12-29 local device inventory (historical):** `hdc list targets` shows only API 22 (`DEL-AL20`,
 OpenHarmony-6.0.2.130, arm64) and API 26 (`HAD-W32`/`HAD-W24`, 7.0.0.136, arm64); the 2026-12-31
 cloud run closed the core API 20/23 gate without local API 20/23 hardware.
@@ -158,7 +163,8 @@ session and remains local-lab/CI work.
       dump if any), timestamp.
       *Cloud result:* core pass/fail results, raw HiLog captures, screenshots, signed HAP
       hashes and timestamps are in `2026-12-31-ohos-api20-api23-device-results.md` and the
-      evidence archive.
+      evidence archive. Local extended API 26/API 22 results are in
+      `2026-12-31-ohos-local-pc-phone-test-results.md` (`/tmp/opencode/local-device-tests-20261231/`).
 - [x] Update `2026-12-21-ohos-openbsd-model-reassessment-api20-23-26.md` §3/§4 and create a dated
       results file `docs/plans/<date>-ohos-api20-api23-device-results.md`.
       *Done 2026-12-31:* `2026-12-31-ohos-api20-api23-device-results.md`.
@@ -166,6 +172,45 @@ session and remains local-lab/CI work.
       device acceptance failures with code changes in the same commit.
       *Cloud result:* no bug discovered in the tested core scope; unmeasured items remain
       unmeasured.
+
+## 2b. Local extended validation (2026-12-31, API 26 PC + API 22 phone)
+
+Run on the two locally attached devices with externally signed `mauidemo.dotnet.springmin.com`
+HAPs (registered `maui demo` debug profile bound to both UDIDs), plus host-side tests on the
+local PC. This is band/regression evidence for API 26 and API 22; it does not substitute for
+API 20/23 API-level devices or change the API 21/24/25 configuration-only status.
+
+- **Host PC tests:** PlatformImage host tests **16/16 PASS**; prebuilt
+  `maui-platform-verify` headless interaction suite **PASS** (`checks=827 total=829 floor=809
+  assert=True`; fresh rebuild with local SDK 11.0.101 blocked by preview
+  `updated-memory-safety-rules` compiler support, not a product failure); Blazor ArkWeb host
+  path tests **43/0**, a11y offline model **6**, and workload host selftests (host a11y
+  table/clipboard/trust/status/environment/ICU/window-bridge, a11y-client, clipboard ACL
+  acceptance stub) **all PASS**.
+- **API 26 PC device:** HostApp AOT product smoke+benchmark **PASS** (`image/maps/blazor/draw`
+  true, benchmark `overall=ok`); hello-web JIT full ASP.NET Core device round **PASS**
+  (HTTP/1.1, h2c HTTP/2, HTTPS ALPN HTTP/2, HTTP/3, `/exec`, MVC, Razor, Blazor render,
+  SignalR WebSocket, WebSocket `/ws`, DataProtection/cookie persistence across force-stop);
+  Blazor A/B **PASS both** default/no-CSP (`BLZ_BOOT`+`BLZ_RENDERED`+counter click count 1);
+  dynamic slots **PASS** (`web slot create=2 destroy=1`; remove/readd C; current sample has
+  A/B/C only); a11y self-check probe **PASS** but reports `accessibilityStatus: 4 (custom node
+  attached but provider refused)`, `accessibilityNodeCount: 72`; deeplink hot `delivered=1`
+  (cold activation `delivered=0`); 1-minute soak **PASS** (PID stable, RSS 305844→309380 kB,
+  no new fault).
+- **API 22 phone:** HostApp AOT product smoke+benchmark **PASS**; hello-web JIT full device
+  round **PASS** (same HTTP/2/HTTP/3/SignalR/Blazor/auth/DataProtection checks via hdc fport);
+  dynamic slots **PASS by explicit coordinates** (`web slot create=2 destroy=1` and
+  `[maui-capacity]` restore/replay markers; device-round green-button heuristic misclassified
+  on 1080×2444); a11y self-check probe **PASS** (`accessibilityStatus: 4`,
+  `accessibilityNodeCount: 72`); deeplink hot `delivered=1` (cold `delivered=0`); 1-minute
+  soak **PASS** (PID stable, no new fault; screen entered SLEEP at minute 1); **Blazor A/B
+  FAILED** for both default and no-CSP variants at render: the API 22 ArkWeb engine rejects
+  .NET 11 WASM exception handling (`WebAssembly.compile(): invalid value type 'exn'`, needs
+  `--experimental-wasm-exnref`), while `BLZ_BOOT` succeeds. CSP is not the cause.
+- **Still not executed in this local pass:** full Controls gallery/Appium suite, device
+  clipboard ACL read acceptance (`maui demo` debug profile lacks
+  `ohos.permission.READ_PASTEBOARD`), restricted permission grant/deny matrix
+  (camera/map/push/notifications), MTP device test host, and soak >1 minute.
 
 ## 3. API 21 / 24 / 25 and container status
 
