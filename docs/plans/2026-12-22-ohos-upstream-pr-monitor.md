@@ -343,3 +343,19 @@ was modified by this pass. Upstream interaction requires explicit user confirmat
   `stock-crossgen2` overlay/switch) remains gated on the formal 11.0.2 run after official
   11.0.2 packs publish (expected 2027-01-12); no overlay/RID graph deletion, release/tag
   or upstream action was performed in this pass.
+
+## 2026-12-31 read-only upstream recheck (no upstream changes)
+
+- `dotnet/arcade#17948` merged 2026-12-27T22:42:57Z (see 2026-12-29 closeout above).
+- `dotnet/runtime#139424` merged 2026-12-29T23:32:34Z; `dotnet/runtime#139965` merged
+  2026-12-29T22:32:26Z; `dotnet/arcade#17963` merged 2026-12-29T03:50:12Z;
+  `dotnet/sdk#57753` merged 2026-12-30T01:13:18Z.
+- `dotnet/sdk#57618` closed unmerged (superseded by the RID/Crossgen2 target-OS derivation).
+- `dotnet/dotnet-buildtools-prereqs-docker#1863` still open (5 comments); maintainer
+  2026-12-29 comment says internal repository/netcorenative changes are paused over the holiday
+  season and something will follow afterwards.
+- `dotnet/runtime#132866` open with the 2026-12-30 status update posted
+  (`issuecomment-8222198175`); `dotnet/maui#42384` open with 0 comments awaiting the API board.
+- Official release tags `v11.0.2`, `v11.0.102` and `v11.0.2-openharmony` returned HTTP 404 on
+  2026-12-31; official 11.0.2 packs remain expected 2027-01-12.
+- No upstream PR, branch, tag or comment was modified in this pass.

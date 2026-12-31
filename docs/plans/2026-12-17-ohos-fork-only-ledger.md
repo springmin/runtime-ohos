@@ -310,3 +310,43 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   `https://github.com/dotnet/runtime/issues/132866#issuecomment-8169913300`.
   `dotnet/maui#42384` remains open awaiting API board; `duckdb#27882/#27884` remain open with
   stale-bot warnings/review blockers. No upstream branch/tag/history was modified.
+
+## 2026-12-31 cloud API 20/23 physical-device validation
+
+- Release-gate decision (2026-12-31): a cloud physical device with AGC Cloud Debug logs/screenshots
+  and signed HAP SHA-256 hashes is accepted as physical-device validation.
+- AGC Cloud Debugging run used registered app `mauidemo.dotnet.springmin.com` signed with the
+  `maui demo` debug certificate/profile (`maui demo profDebug.p7b`, valid to 2027-12-22) on
+  API 20 Pura 80 Ultra (`LMU-AL10 6.0.0.107`, `OpenHarmony-6.0.0.107`, Kernel 1.11.0) and
+  API 23 Pura 80 Ultra (`OpenHarmony-6.1.0.115`, Kernel 1.12.0) / nova 14 Pro (`MIA-AL00`,
+  HarmonyOS 6.1.0.117). HostApp AOT product smoke+benchmark passed both bands
+  (`image/maps/blazor/draw` all true, PlatformImage benchmark `overall=ok`, AOT `.so` NEEDED
+  only `libc.so`); ICU 72.1 (`cultures=819`) and ICU 74.2 (`cultures=860`) passed; TZDIR
+  `Europe/Berlin` offsets and 419 zones passed; trust/TLS `app`/`both` passed custom-root
+  positive and self/expired/wrong-host negative cases (API 23 `both` used
+  `/system/etc/security/certificates` and public HTTPS returned 200; API 20 image has no
+  app-visible system CA directory so `both` degrades to app CA as designed); L7 baseline
+  181/246 R2R vs in-tree 101/246 R2R, 4-run Main→present medians 451.0→459.5 ms (+1.9%) API 20
+  and 501.0→506.5 ms (+1.1%) API 23 (all `canvas presented`, no crash, within 5% bound).
+- Results doc: `runtime-ohos/docs/plans/2026-12-31-ohos-api20-api23-device-results.md`; signed
+  and unsigned HAP hashes: `haps-final.json` / `SIGNED-HAPS.sha256`. Evidence archive (logs,
+  screenshots, parsed results, probes/scripts and preserved final signed HAPs):
+  `runtime-ohos/artifacts/evidence/cloud-api20-api23-20261231/cloud-api20-api23-evidence-20261231.tar.gz`
+  (SHA-256 `c87414bab10c5175b350e8faaddea6c526ba2e1ef7048d1dee49d8fcbf55591d`).
+- Cloud app list cleanup: 10 old/failed `mauidemo.dotnet.springmin.com` cards removed, 12 final
+  test cards retained; unrelated `com.flectar.mail` card untouched. All cloud sessions released;
+  remaining quota 339 minutes.
+- Scope boundary: full interactive Controls UI/Appium, local hdc deeplink/a11y/clipboard/
+  permissions/persistence/soak matrices and `hello-web`/MTP/Kestrel HTTP tests were not exposed
+  by the Cloud Console and remain unmeasured (existing API 22/26/container/CI evidence remains).
+  API 21/24/25 remain configuration-only. No tracked source or frozen release branch was changed;
+  RID graph mirrors and `stock-crossgen2` overlay remain until official 11.0.2 packs (expected
+  2027-01-12) and formal revalidation.
+- Read-only upstream snapshot (2026-12-31): `dotnet/arcade#17948` merged 2026-12-27;
+  `dotnet/runtime#139424`/`#139965` and `dotnet/arcade#17963` merged 2026-12-29;
+  `dotnet/sdk#57753` merged 2026-12-30; `dotnet/sdk#57618` closed unmerged (superseded).
+  `dotnet/dotnet-buildtools-prereqs-docker#1863` still open; maintainer 2026-12-29 comment says
+  `netcorenativeassets` changes/uploads are paused over the holiday season. `dotnet/runtime#132866`
+  open with the 2026-12-30 status update posted; `dotnet/maui#42384` open awaiting the API board.
+  Official tags `v11.0.2`, `v11.0.102` and `v11.0.2-openharmony` return 404 as of 2026-12-31.
+  No upstream PR/branch/tag/comment was modified in this pass.
