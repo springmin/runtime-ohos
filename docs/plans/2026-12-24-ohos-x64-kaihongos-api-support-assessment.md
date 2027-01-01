@@ -816,6 +816,46 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   by saved layout, all inputs hit. Bounded x64 feasibility only; no x64 release/GA claim;
   official 11.0.2 packs remain awaited (expected 2027-01-12) and frozen branches untouched.
 
+### 2.11 2027-01-01 x64 support preparation (API23 contract / asset set 2 / merge set)
+
+- **API 23+ contract enforced:** active Sdk pack 1.0.12 (manifest 1.0.25; historical 1.0.11
+  restored unchanged) `OpenHarmony.MinApi.targets` now fails closed during
+  restore/build/design-time for x64 (`RuntimeIdentifier=openharmony-x64`, `RuntimeIdentifiers`
+  containing it, or `OpenHarmonyAbi=x86_64`) with `TargetPlatformVersion < 23`; actual SDK
+  build checks on an installed 1.0.25/1.0.12 test SDK passed x64 API22 fail (API23 error) and
+  x64 API23 pass (0 warnings/errors); standalone MSBuild check also covered x64 API20 fail and
+  arm64 API20/22 pass. Rebuilt local candidate bundle
+  `openharmony-workload-1.0.25.tar.gz` (93,648,308 B, sha256 `cc04d93d...`) / Sdk 1.0.12 nupkg
+  (47,877,616 B, sha256 `eb250114...`) archived at
+  `/storage/Users/currentUser/ohos-workload-candidates/1.0.25-20270101-minapi/`;
+  `verify-x64-workload-bundle.sh --require-x64` PASS; upgrade from 1.0.24/1.0.11 replaced Sdk
+  1.0.11 with 1.0.12. `OpenHarmony.Icu.targets` retains the second x64 ICU 74.2/API23 guard.
+  Capability matrix and createdump/multi-window decisions:
+  `ohos-workload/docs/openharmony-x64-support-matrix.md`.
+- **x64 asset set 2 / clean-checkout CI:** `scripts/pack-x64-workload-assets.sh` deterministically
+  packs the synced 1.0.11 host (`466297ea...`) + HTTP/3-fixed BCL nupkg (`2d187142...`) into
+  `ohos-x64-workload-assets-2.tar.gz` (18,153,454 B, sha256 `60fbd610...`); local copy under
+  `/storage/Users/currentUser/ohos-x64-assets/x64-workload-assets-2/`, publication pending
+  confirmation. `fetch-x64-workload-assets.sh` pins set 2 with `file://`/host+nupkg override
+  support; `prepare-packs.sh` stages/verifies `X64_HOST_SO`; `verify-x64-workload-bundle.sh`
+  validates complete x64 bundles (host/ICU/runtime/BCL/ASP.NET/Internal.Assets, HTTP/3 marker,
+  OpenSSL 3.5.10, ELF64 x86_64); `ohos-workload-bundle.yml` accepts `sdk_band` and x64
+  host/nupkg URL+SHA inputs and runs the verifier. Selftest `selftest-x64-workload-bundle.sh`
+  40/40.
+- **durable V7 WebView probe:** `test/x64-probes/webview/` + `build-probes.sh --with-webview`
+  + kit `webview` mode (offline HtmlWebViewSource + HTTPS `https://example.com/` public-network
+  smoke kept out of offline `all`); compiled against sdk12-x64-test2 workload (0 warnings/
+  0 errors); `selftest-x64-probes.sh` 137/137. Local MAUI x64 pack generator now deterministic
+  (`SOURCE_DATE_EPOCH`/fixed ZIP timestamps), emits `SHA256SUMS` and base-template SHA
+  provenance; synthetic fixture selftest 34/34. `selftest-12-workload.sh` 63/63.
+- **focused merge set:** `2027-01-01-ohos-x64-focused-merge-set.md` records that
+  runtime-ohos `feature/openharmony` already has all x64 code file deltas, with local
+  `prep/x64-focus-merge-20270101` @ `34287c3d404` = feature + r9 workflow pin cherry-pick
+  `3c40df260f8`; sdk-ohos has no x64 source delta; ohos-workload prep lives on
+  `feature/openharmony-12` @ `4cdc54d` (prep commit `ce8e9a6`). Frozen/prep/cleanup branches
+  unchanged; no release,
+  tag, upstream PR/comment, or push action.
+
 ## 3. What "start support" should mean (staged plan)
 
 | Stage | Scope | Exit criteria | Owner |

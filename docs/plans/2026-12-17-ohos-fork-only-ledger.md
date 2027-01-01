@@ -487,3 +487,37 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   across all probes and unrelated to V5. Bounded x64 feasibility only, no x64 release/GA
   claim; official 11.0.2 packs remain expected 2027-01-12 and frozen/cleanup branches were
   not changed.
+
+## 2027-01-01 x64 support preparation (API23 contract / asset set / merge set)
+
+- `ohos-workload` `feature/openharmony-12` @ `4cdc54d` (`fix: bump 12.0 workload to 1.0.25 /
+  Sdk 1.0.12 with x64 API23 guard`, parent `ce8e9a6`): active Sdk 1.0.12
+  `OpenHarmony.MinApi.targets` fails closed for x64 API<23 (Sdk 1.0.11 restored as historical
+  candidate; manifest/deps bumped 1.0.25 because workload install skips same-version pack
+  replacement). Rebuilt local candidate bundle
+  `openharmony-workload-1.0.25.tar.gz` (93,648,308 B, sha256
+  `cc04d93dbf42ad62fb1992e1b75f78fec5b32e1a1223573332dc0917ac19d56a`) and Sdk 1.0.12 nupkg
+  (47,877,616 B, sha256
+  `eb2501143bddbb563cef3a2b00602fe7554ca6e3ee9e8a86a11a5cf44ed716c2`) archived at
+  `/storage/Users/currentUser/ohos-workload-candidates/1.0.25-20270101-minapi/`;
+  `verify-x64-workload-bundle.sh --require-x64` PASS, upgrade test 1.0.24/1.0.11 ->
+  1.0.25/1.0.12 replaced Sdk 1.0.11 with 1.0.12, x64 `net12.0-openharmony22.0` build fails
+  with the API23 guard error, x64 `net12.0-openharmony23.0` build passes 0 warnings/errors.
+  x64 support matrix and platform-limit decisions added in
+  `docs/openharmony-x64-support-matrix.md`; deterministic x64 asset set 2
+  (`pack-x64-workload-assets.sh`, tarball sha256 `60fbd610...`, 18,153,454 B, local only/not
+  published) and fetcher pin/override support; `verify-x64-workload-bundle.sh` + bundle
+  workflow clean-checkout x64 inputs (`sdk_band`, `x64_host_so_url`, `x64_runtime_nupkg_url`)
+  and verification; durable V7 WebView probe in `test/x64-probes/webview/` + `--with-webview`
+  + kit `webview` mode (public-network phase separate from offline `all`); local MAUI x64 pack
+  deterministic nupkgs/`SHA256SUMS`/base-template provenance and synthetic fixture selftest.
+  Offline selftests: 12.0 63/63, x64 probes 137/137, x64 bundle 40/40, MAUI pack 34/34;
+  webview probe C# compiled with sdk12-x64-test2 workload (0 warnings/0 errors) and the full
+  `--with-webview` build produced `x64hap-webview-unsigned.hap` 105,683,847 B with abc
+  `0a72c956...` and payload-in-libs verified (local host build validation, not a device run).
+- runtime-ohos focused merge prep: `feature/openharmony` @ `0ba80a4aa12` already matches
+  feasibility for x64 code files (`3e6aa8b959c`, `04b86bc62b3`, `6de59b5d3b8`); local branch
+  `prep/x64-focus-merge-20270101` @ `34287c3d404` = feature + cherry-pick `3c40df260f8`
+  (workflow r9/1.0.23 pin), 1 file only, unmerged/unpushed; sdk-ohos has no x64 source delta;
+  details in `2027-01-01-ohos-x64-focused-merge-set.md`. Frozen/prep/cleanup branches and
+  release assets untouched.

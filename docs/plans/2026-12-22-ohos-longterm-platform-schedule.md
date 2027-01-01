@@ -7,7 +7,10 @@ WebView probe; V0–V6 offline, V7 accessed `https://example.com/` via VM NAT). 
 host/abc/MAUI assets and release-profile signing verified; full evidence archived at
 `/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.24-1.0.11-20270101/evidence/x64-handoff-20270101.tar.gz`
 (sha256 `fa917e92...`). Bounded x64 feasibility only, no x64 release/GA claim; official
-11.0.2 packs still awaited (expected 2027-01-12); see §5g.
+11.0.2 packs still awaited (expected 2027-01-12); see §5g. 2027-01-01 support prep
+(API23 fail-closed, asset set 2, bundle verifier, durable WebView probe, MAUI pack determinism,
+focused runtime merge branch) recorded in §5h and
+`2027-01-01-ohos-x64-focused-merge-set.md`; frozen branches untouched.
 **Updated (2026-12-29):** stock VMware x64 public-network 9-check completed on stock KaihongOS
 6.1.2.00 x86_64/API 23 with `PUBLICNET_RESULT ok passed=9 failed=0` (tarball sha256
 `aef5480a0cd5fd6c5c6674ccc12c7ed7e0a0b5187445e21ef2e07842b849d97c`; first-run
@@ -572,6 +575,37 @@ fork/platform layer unless upstream policy changes explicitly.
   platform `Ace SegmentButton getAccessibilityDescription` TypeError startup noise is
   pre-existing across probes. No x64 release/GA claim; frozen branches and release assets
   unchanged; official 11.0.2 packs expected 2027-01-12.
+
+## 5h. 2027-01-01 x64 支持准备（API23 契约 / 资产 / 合并集）
+
+- `ohos-workload` `feature/openharmony-12` @ `4cdc54d`: active Sdk 1.0.12 / manifest 1.0.25
+  (historical 1.0.11 restored unchanged)
+  `OpenHarmony.MinApi.targets` fails closed for x64 (`openharmony-x64`/`x86_64`) on API<23
+  (restore/build/design-time); support matrix and createdump/multi-window decisions recorded in
+  `ohos-workload/docs/openharmony-x64-support-matrix.md`. Rebuilt local candidate bundle
+  `openharmony-workload-1.0.25.tar.gz` sha256 `cc04d93d...` (93,648,308 B) / Sdk 1.0.12
+  nupkg sha256 `eb250114...` (47,877,616 B), archived under
+  `/storage/Users/currentUser/ohos-workload-candidates/1.0.25-20270101-minapi/`;
+  `verify-x64-workload-bundle.sh --require-x64` PASS; upgrading a test SDK from 1.0.24/1.0.11
+  replaced Sdk 1.0.11 with 1.0.12 and reported `openharmony 1.0.25/12.0.100`; x64 API22
+  build failed with the API23 error and x64 API23 build succeeded.
+- x64 asset set 2 prepared deterministically by `scripts/pack-x64-workload-assets.sh`: synced
+  1.0.11 host `466297ea...` + HTTP/3-fixed BCL nupkg `2d187142...`; tarball
+  `ohos-x64-workload-assets-2.tar.gz` sha256
+  `60fbd610a33281efcfed47fee6069bb94f5688befcfa12019021a9b5d5578990` (18,153,454 B),
+  local copy `/storage/Users/currentUser/ohos-x64-assets/x64-workload-assets-2/`; not published.
+  `fetch-x64-workload-assets.sh` pins set 2 with local override support;
+  `prepare-packs.sh` stages/verifies `X64_HOST_SO`; `verify-x64-workload-bundle.sh` validates
+  complete x64 bundles; `ohos-workload-bundle.yml` accepts clean-checkout x64 inputs and runs
+  the verifier before upload.
+- durable V7 WebView probe source added (`test/x64-probes/webview/`, `--with-webview`, kit
+  `webview` mode outside offline `all`); local MAUI x64 pack generator now writes deterministic
+  nupkgs, `SHA256SUMS`, and base-template provenance; selftests 63/63, 137/137, 40/40, 34/34
+  pass (x64 webview C# compiled against sdk12-x64-test2 workload, 0 warnings/errors).
+- focused merge set documented in `2027-01-01-ohos-x64-focused-merge-set.md`; runtime-ohos
+  local branch `prep/x64-focus-merge-20270101` (`34287c3d404`) = `feature/openharmony` +
+  r9 workflow pin cherry-pick; sdk-ohos no x64 source delta; frozen/prep/cleanup branches
+  untouched; no release/tag/push.
 
 ## 6. Review cadence and evidence
 
