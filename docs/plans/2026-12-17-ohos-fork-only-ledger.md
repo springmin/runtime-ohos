@@ -429,3 +429,61 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   (`appium-*`, `api2*-gallery*`, `PERMISSION-MATRIX.md`, `perm-probe/`, `mtp-device-test/`,
   `soak-extended/`, `blazor-legacyeh/`, `acl/`). No tracked source or frozen release branch
   was changed.
+
+## 2027-01-01 x64 / KaihongOS 6.1 1.0.11 handoff regression (V0–V7 PASS)
+
+- The synced 12.0 / `1.0.24` / Sdk `1.0.11` candidate (bundle `f8c5b334...`, Sdk nupkg
+  `23eef502...`, x64 host `466297ea...`, arm64 host `44020cab...`, UI abc `0a72c956...`,
+  headless abc `51ebc414...`, `INTERNET`+`GET_NETWORK_INFO`) was rebuilt and validated on the
+  stock KaihongOS 6.1.2.00 x86_64/API 23 VMware VM using handoff
+  `x64-regression-handoff-20270101.zip` (SHA256
+  `ca8ae44d9b6f4da6c7b047f9d72ead6241bf7d7c58966f95a747c486aea317b5`; exact bundle, 27
+  MAUI x64 slice DLLs, `libmsquic.so ff9d6417...`, probe source with documented 15-minute
+  soak-wait patch, release-profile signing and target runner).
+- Three release-profile-signed HAPs (`webfull`, `tlsdiag`, `maui`) passed
+  `verify-x64-haps.py` and `verify-x64-kit.sh`; V0 PASS (exact host/abc/permissions/MAUI
+  core DLL hashes, webfull `libmsquic.so`, tlsdiag UTC/Etc/UTC/Europe/Berlin tzdata).
+- V1 PASS: `X64_HAP_TLS_DIAG_RESULT ok`, `cultures=860`, custom chain/TLS 1.3 pass,
+  self/expired/wrong_host rejected, stock system `PartialChain`/`AuthenticationException`
+  expected negative, CRL good/revoked, `zones=419`, Berlin `jan=01:00:00,jul=02:00:00`,
+  `CREATEDUMP exit=255`, `PROCBLOCK dumpable_before=0`, `run_app exited: 0`.
+- V2 PASS: webfull run1/run2 `passed=23 failed=0`, `dp-persist=ok(ok(new))` →
+  `ok(ok(reused))`, `https-h3=ok(ok(http/3))`, `quic-loopback=ok(ok(loopback))`,
+  `quic-kestrel=ok(ok(alpn=h3))`, diagnostics `quic=true,allowHttp3=true,isLinux=true,isOpenHarmony=true`.
+- V3 PASS: MAUI `state=drawn`, `nodes=9`, `roles=button=1+group=5+text=2+textInput=1`,
+  `announce=True`, `pixels:ok(fill=FF6B35FF,bg=FFFFFFFF)`, `display=1280x800@1.00`; system
+  input `tapped`/`swiped:Left`/`button-clicked` and exact `entry-text:x64probe`; final
+  `draws=16942`.
+- V4 PASS: `[maui] accessibility provider status=1 (1=attached, ...)` and per-window action
+  listener registered; webfull unaffected. V5 PASS: `subwindow-open:requested` →
+  `subwindow-open:returned` → `subwindow:Failed:surface=:id=0:bounds=0x0:code=801`, guarded
+  failure without crash. V6 PASS: 600 s post-input soak (601 s, `maui_pid=19092` alive,
+  `draws` 2→16942), hilog 6751 lines with zero fatal/crash/ANR markers, capture JPEG/PNG
+  1280x800 + layout (`x64hap-maui`, XComponent `[211,146][1068,645]`, TextInput `x64probe`)
+  and result package complete.
+- V7 PASS (optional supplemental probe): self-built release-profile-signed
+  `x64hap-webview.hap` (SHA256
+  `95a52c6ad97e16caecf3ac458d92f8afa630ba8280fd0f8ae998130128d44cb0`, same Sdk 1.0.11/host/
+  UI abc/27 MAUI DLLs/`INTERNET`+`GET_NETWORK_INFO`) rendered offline `HtmlWebViewSource`
+  (`V7-HTML-OK`/`V7_offline_HtmlWebViewSource`) and HTTPS `https://example.com/`
+  (`Example_Domain`, `result=Success`, `final offline=ok;https=ok`); offline/online 1280x800
+  images, layout Web content, a11y status=1 and 6709-line hilog with zero fatal markers.
+- Evidence: updated external report
+  `x64-1.0.11-regression-handoff-report.md` SHA256
+  `fb95f363b512f320c16c3e13b35b37ab4c4f73b07db50723922501fc03aeb7e8`;
+  V0–V6 result `x64-kit-results-20270101-175318.tar.gz` SHA256
+  `81b9b9ef6262fc4556e9f9b1347714efddf9e5876ad82c83b722e50919033a8b`;
+  V7 result `x64-v7-results-20270101.tar.gz` SHA256
+  `f5d5b049c5390933207fc3981bb3c9c0fca0b85363264ffac9f88cd26f264343`; persistent archive
+  `/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.24-1.0.11-20270101/evidence/x64-handoff-20270101.tar.gz`
+  SHA256 `fa917e927bfee0ffd0f33244900b3614708e7aa36db76eb6d571ddeb9c8d0a1a` (report,
+  both result tars, extracted results and independent `VERIFICATION.md`).
+- Notes: external tar did not include build-side provenance/HAP binaries, so V0/V7 HAP hashes
+  are recorded from the report/build validation (V7 result tar includes DOM/screenshots/
+  layout/status/hilog/bm-dump); V7 accessed `https://example.com/` via VM NAT outside the
+  V0–V6 offline scope. Target missing `tr` caused a non-fatal origin-autodetect warning and
+  fallback `(211,146)` (saved layout confirms exact origin and all inputs hit); platform
+  `Ace SegmentButton getAccessibilityDescription` TypeError startup noise is pre-existing
+  across all probes and unrelated to V5. Bounded x64 feasibility only, no x64 release/GA
+  claim; official 11.0.2 packs remain expected 2027-01-12 and frozen/cleanup branches were
+  not changed.

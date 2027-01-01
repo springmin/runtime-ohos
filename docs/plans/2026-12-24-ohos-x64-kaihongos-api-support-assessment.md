@@ -16,7 +16,9 @@ including HTTP/3, MAUI/input/801 subwindow, 10-minute stability, and all three c
 methods), with `createdump` still blocked by the stock procfs boundary and the probe-local
 `system-root.pem` chain/TLS expected to be rejected (`PartialChain`/`AuthenticationException`)
 because that private fixture root is not in the stock system CA store; physical bare-metal/KVM
-and release gates remain pending. A separate public-network capability track passed on the
+and release gates remain pending. On 2027-01-01 the synced 1.0.11 candidate handoff regression
+passed V0–V7 on the stock VMware x86_64 VM (V7 supplemental WebView; section 2.10). A separate
+public-network capability track passed on the
 arm64 API 26 device and local x64 QEMU TCG boot38, and on 2026-12-29 the stock VMware x64
 9-check public-network run passed 9/9 per probe contract; a strict rerun obtained
 `tls-expired-badssl` `AuthenticationException` while rerun self-signed/untrusted-root were
@@ -770,6 +772,49 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `ohos-workload/docs/openharmony-x64-vmware-public-network-expired-badssl-rerun.md` §6;
   evidence `dist/public-net-evidence-20261229-stock-vmware/` and
   `dist/expired-badssl-rerun-evidence-20261229/`; no x64 release/GA claim.
+
+### 2.10 2027-01-01 synced 1.0.11 handoff V0–V7 validation
+
+- The synced 12.0 / `1.0.24` / Sdk `1.0.11` candidate was validated end-to-end with handoff
+  `x64-regression-handoff-20270101.zip` (SHA256 `ca8ae44d...`; exact bundle `f8c5b334...`,
+  Sdk nupkg `23eef502...`, 27 MAUI x64 slice DLLs, `libmsquic.so ff9d6417...`, probe source
+  with documented 15-minute soak-wait patch). x86 build rebuilt release-profile-signed
+  webfull/tlsdiag/maui HAPs and `verify-x64-haps.py`/`verify-x64-kit.sh` passed; V0 PASS:
+  x64 host `466297ea...`, arm64 host `44020cab...`, UI abc `0a72c956...`, headless abc
+  `51ebc414...`, `INTERNET`+`GET_NETWORK_INFO`, webfull `libmsquic`, tlsdiag tzdata
+  (`UTC`/`Etc/UTC`/`Europe/Berlin`), 27 MAUI DLLs with 7 core exact hashes.
+- V1–V6 PASS: tlsdiag `cultures=860`, custom TLS1.3 pass, self/expired/wrong_host reject,
+  stock system `PartialChain`/`AuthenticationException` expected negative, CRL good/revoked,
+  `zones=419`, Berlin offsets, `CREATEDUMP exit=255`, `PROCBLOCK dumpable_before=0`;
+  webfull twice `passed=23 failed=0` with `dp-persist` new→reused and HTTP/3/QUIC;
+  MAUI `state=drawn`, `nodes=9`, roles, `announce=True`, pixels, root tap/left swipe/button/
+  exact `entry-text:x64probe`, final `draws=16942`; a11y provider status=1 + per-window
+  action listener; subwindow guard `subwindow:Failed:surface=:id=0:bounds=0x0:code=801`;
+  600 s post-input soak (601 s, PID `19092` alive, `draws` 2→16942) with 6751-line hilog and
+  zero fatal/crash/ANR markers; capture JPEG/PNG 1280x800, layout (`x64hap-maui`, XComponent
+  `[211,146][1068,645]`, TextInput `x64probe`) and result tar complete.
+- V7 PASS (optional supplemental probe): self-built release-profile-signed
+  `x64hap-webview.hap` (SHA256
+  `95a52c6ad97e16caecf3ac458d92f8afa630ba8280fd0f8ae998130128d44cb0`, same exact candidate
+  stack) passed offline `HtmlWebViewSource` (`V7-HTML-OK`/`V7_offline_HtmlWebViewSource`,
+  `result=Success`) and HTTPS `https://example.com/` (`Example_Domain`, `result=Success`,
+  `final offline=ok;https=ok`); offline/online screenshots 1280x800, `online-layout.json`
+  shows the `Web [227,259][1052,645]` content, `dotnet-status.txt` a11y status=1,
+  `bm-dump.txt` has `INTERNET`+`GET_NETWORK_INFO`, `hilog-v7.txt` 6709 lines with zero
+  fatal/crash/ANR markers (pre-existing platform `Ace SegmentButton
+  getAccessibilityDescription` TypeError noise only).
+- Evidence: updated report SHA256
+  `fb95f363b512f320c16c3e13b35b37ab4c4f73b07db50723922501fc03aeb7e8`; V0–V6 result
+  `x64-kit-results-20270101-175318.tar.gz` SHA256 `81b9b9ef...`; V7 result
+  `x64-v7-results-20270101.tar.gz` SHA256 `f5d5b049...`; persistent archive
+  `/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.24-1.0.11-20270101/evidence/x64-handoff-20270101.tar.gz`
+  SHA256 `fa917e927bfee0ffd0f33244900b3614708e7aa36db76eb6d571ddeb9c8d0a1a`.
+- Caveats/scope: external tar lacked build-side provenance/HAP binaries (HAP hashes from
+  report/build validation; V7 result tar includes DOM/screenshots/layout/status/hilog/bm-dump);
+  V7 accessed `https://example.com/` via VM NAT, outside the V0–V6 offline baseline; target
+  `tr` missing caused non-fatal origin autodetect warning and fallback `(211,146)` confirmed
+  by saved layout, all inputs hit. Bounded x64 feasibility only; no x64 release/GA claim;
+  official 11.0.2 packs remain awaited (expected 2027-01-12) and frozen branches untouched.
 
 ## 3. What "start support" should mean (staged plan)
 

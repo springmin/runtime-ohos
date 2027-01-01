@@ -670,12 +670,27 @@ Fresh HostApp AOT HAP built with final host (`hostapp-build5-varB-pc-signed.hap`
   1.0.11 host/abc. The probe HAP was uninstalled from both devices and idle timeouts restored
   after evidence capture.
 
+## x64 handoff regression (completed 2027-01-01)
+
+- The synced 1.0.11 candidate (bundle `f8c5b334...`, Sdk `1.0.11`, x64 host `466297ea...`,
+  UI abc `0a72c956...`) was rebuilt and validated on the stock KaihongOS 6.1.2.00 x86_64/API 23
+  VMware VM using `x64-regression-handoff-20270101.zip` (sha256 `ca8ae44d...`). **V0–V7 PASS**:
+  V1 TLS/TZ/CRL/createdump boundary; V2 WebFull run1/run2 `passed=23 failed=0` with HTTP/3 and
+  `dp-persist` new→reused; V3 MAUI draw/a11y/pixels/input `entry-text:x64probe`; V4 a11y
+  provider status=1; V5 subwindow guard `code=801`; V6 600 s soak (601 s, PID 19092 alive,
+  `draws` 2→16942), 0 fatal hilog markers, capture JPEG/PNG and layout complete; V7 optional
+  supplemental self-built WebView probe passed offline `HtmlWebViewSource` and HTTPS
+  `https://example.com/` (`final offline=ok;https=ok`, using VM NAT outside the offline
+  V0–V6 scope). Raw evidence: updated report sha256
+  `fb95f363b512f320c16c3e13b35b37ab4c4f73b07db50723922501fc03aeb7e8`; V0–V6 result
+  `x64-kit-results-20270101-175318.tar.gz` sha256 `81b9b9ef...`; V7 result
+  `x64-v7-results-20270101.tar.gz` sha256 `f5d5b049...`; persistent archive
+  `/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.24-1.0.11-20270101/evidence/x64-handoff-20270101.tar.gz`
+  sha256 `fa917e927bfee0ffd0f33244900b3614708e7aa36db76eb6d571ddeb9c8d0a1a`. Bounded x64
+  feasibility only; no x64 release/GA claim and frozen branches unchanged.
+
 ## Not executed / remaining gaps
 
-- x64 regression on the synced 1.0.11 pack (x64 host `466297ea...`, UI abc `0a72c956...`) is
-  pending execution on the x86_64/KaihongOS 6.1 test machine per the committed runbook
-  `ohos-workload/docs/openharmony-x64-1.0.11-regression-validation.md` (commit `867fab6`,
-  V0–V7 matrix and result-return format).
 - Device-level clipboard ACL read acceptance: ACL application is pending Huawei review
   (`审核中`, status 0); no profile carrying `READ_PASTEBOARD` yet. Host-side clipboard/ACL
   selftests pass.
