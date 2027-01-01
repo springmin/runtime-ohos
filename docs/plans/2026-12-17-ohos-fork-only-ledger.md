@@ -521,3 +521,16 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   (workflow r9/1.0.23 pin), 1 file only, unmerged/unpushed; sdk-ohos has no x64 source delta;
   details in `2027-01-01-ohos-x64-focused-merge-set.md`. Frozen/prep/cleanup branches and
   release assets untouched.
+- 2027-01-01 x86 VM regression handoff prepared for the 1.0.25/Sdk 1.0.12 candidate:
+  `/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.25-1.0.12-20270101/x64-regression-handoff-1.0.25.zip`
+  (sha256 `9ff21909e4b22599ff397c11377d5bf5a8f015136278ab5a11d22852c0355306`, 130 files;
+  copies in `Huawei Share/` and `Desktop/`). Package contains exact bundle
+  `openharmony-workload-1.0.25.tar.gz`, MAUI libs, libmsquic, updated probe source including
+  durable `webview/`, `scripts/build-x64-probes-1.0.12.sh`, updated `verify-x64-haps.py`
+  (4 HAPs), `sign-hap-release.sh`, V0–V7 target driver (`run-x64-regression.sh` + kit scripts)
+  and `README-HANDOFF.md`/`TEST-PLAN.md`. The bundled build script was validated locally end
+  to end on a temp SDK copy (exact bundle/Sdk hashes, MinApi guard, API22 fail/API23 pass,
+  four HAP builds, unsigned+release-sign verification, kit self-check); validation logs and
+  provenance are archived beside the zip. Network check at handoff time still failed
+  (`ghfast.top`/`github.com` DNS unresolved), so the commits were not pushed and asset set 2
+  was not published; push/publish remain pending network recovery.
