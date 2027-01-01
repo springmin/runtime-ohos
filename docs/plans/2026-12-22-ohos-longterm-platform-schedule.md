@@ -578,7 +578,7 @@ fork/platform layer unless upstream policy changes explicitly.
 
 ## 5h. 2027-01-01 x64 支持准备（API23 契约 / 资产 / 合并集）
 
-- `ohos-workload` `feature/openharmony-12` @ `4cdc54d`: active Sdk 1.0.12 / manifest 1.0.25
+- `ohos-workload` `feature/openharmony-12` @ `8957b0c`: active Sdk 1.0.12 / manifest 1.0.25
   (historical 1.0.11 restored unchanged)
   `OpenHarmony.MinApi.targets` fails closed for x64 (`openharmony-x64`/`x86_64`) on API<23
   (restore/build/design-time); support matrix and createdump/multi-window decisions recorded in
@@ -593,7 +593,9 @@ fork/platform layer unless upstream policy changes explicitly.
   1.0.11 host `466297ea...` + HTTP/3-fixed BCL nupkg `2d187142...`; tarball
   `ohos-x64-workload-assets-2.tar.gz` sha256
   `60fbd610a33281efcfed47fee6069bb94f5688befcfa12019021a9b5d5578990` (18,153,454 B),
-  local copy `/storage/Users/currentUser/ohos-x64-assets/x64-workload-assets-2/`; not published.
+  published as prerelease `springmin/runtime-ohos@ci-x64-workload-assets-2`
+  (`ohos-x64-workload-assets-2.tar.gz` digest `sha256:60fbd610...` + `SHA256SUMS`); local
+  copy remains under `/storage/Users/currentUser/ohos-x64-assets/x64-workload-assets-2/`.
   `fetch-x64-workload-assets.sh` pins set 2 with local override support;
   `prepare-packs.sh` stages/verifies `X64_HOST_SO`; `verify-x64-workload-bundle.sh` validates
   complete x64 bundles; `ohos-workload-bundle.yml` accepts clean-checkout x64 inputs and runs

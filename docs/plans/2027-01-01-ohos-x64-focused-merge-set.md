@@ -1,6 +1,9 @@
 # 2027-01-01 x86_64 聚焦合并集（11.0.2 冻结分支不动）
 
-**状态：** prepared / local-only；未推送 upstream、未创建 PR/评论、未发布 release/tag、未合并到
+**状态：** 2027-01-01 已推送 fork 分支（ohos-workload `feature/openharmony-12` @ `8957b0c`、
+runtime-ohos `feasibility/openharmony-x64-20261224`、`prep/x64-focus-merge-20270101` @
+`34287c3d404`）并发布可行性输入 prerelease `runtime-ohos@ci-x64-workload-assets-2`；
+**未**推送 upstream、未创建 PR/评论、未发布 workload release/tag、未合并到
 `feature/openharmony*`。11.0.2 release/prep/cleanup 分支全部保持原 hash。
 
 ## 1. 结论
@@ -52,8 +55,9 @@
 
 ## 3. ohos-workload
 
-目标分支：`feature/openharmony-12` @ `4cdc54d`（2027-01-01 `fix: bump 12.0 workload to
-1.0.25 / Sdk 1.0.12 with x64 API23 guard`，prep commit `ce8e9a6`）。已包含：
+目标分支：`feature/openharmony-12` @ `8957b0c`（2027-01-01 prep `ce8e9a6`、bump `4cdc54d`
+`fix: bump 12.0 workload to 1.0.25 / Sdk 1.0.12 with x64 API23 guard`、handoff/publish docs）。
+已包含：
 
 - active Sdk 1.0.12（manifest 1.0.25）的 x64 API<23 fail-closed
   （`OpenHarmony.MinApi.targets`）；Sdk 1.0.11 恢复为历史候选内容
@@ -64,7 +68,8 @@
   `/storage/Users/currentUser/ohos-workload-candidates/1.0.25-20270101-minapi/`
 - `docs/openharmony-x64-support-matrix.md`（能力矩阵 + createdump/多窗口平台限制决策）
 - 确定性 x64 asset set 2 packer/fetcher（`pack-x64-workload-assets.sh`、
-  `fetch-x64-workload-assets.sh`，tarball sha256 `60fbd610...`，尚未发布）
+  `fetch-x64-workload-assets.sh`，tarball sha256 `60fbd610...`，已发布为
+  `runtime-ohos@ci-x64-workload-assets-2` prerelease）
 - `verify-x64-workload-bundle.sh`、`ohos-workload-bundle.yml` clean-checkout 输入与校验
 - 本地 x64 MAUI workload pack 确定性 ZIP/`SHA256SUMS`/base-template provenance
 - durable V7 WebView probe（`test/x64-probes/webview/`、`build-probes.sh --with-webview`、

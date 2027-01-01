@@ -490,8 +490,9 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
 
 ## 2027-01-01 x64 support preparation (API23 contract / asset set / merge set)
 
-- `ohos-workload` `feature/openharmony-12` @ `4cdc54d` (`fix: bump 12.0 workload to 1.0.25 /
-  Sdk 1.0.12 with x64 API23 guard`, parent `ce8e9a6`): active Sdk 1.0.12
+- `ohos-workload` `feature/openharmony-12` @ `8957b0c` (prep `ce8e9a6`, version bump
+  `4cdc54d` `fix: bump 12.0 workload to 1.0.25 / Sdk 1.0.12 with x64 API23 guard`, then
+  handoff/publish docs): active Sdk 1.0.12
   `OpenHarmony.MinApi.targets` fails closed for x64 API<23 (Sdk 1.0.11 restored as historical
   candidate; manifest/deps bumped 1.0.25 because workload install skips same-version pack
   replacement). Rebuilt local candidate bundle
@@ -505,8 +506,13 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   with the API23 guard error, x64 `net12.0-openharmony23.0` build passes 0 warnings/errors.
   x64 support matrix and platform-limit decisions added in
   `docs/openharmony-x64-support-matrix.md`; deterministic x64 asset set 2
-  (`pack-x64-workload-assets.sh`, tarball sha256 `60fbd610...`, 18,153,454 B, local only/not
-  published) and fetcher pin/override support; `verify-x64-workload-bundle.sh` + bundle
+  (`pack-x64-workload-assets.sh`, tarball sha256 `60fbd610...`, 18,153,454 B) published
+  2027-01-01 as prerelease `springmin/runtime-ohos@ci-x64-workload-assets-2`
+  (`https://github.com/springmin/runtime-ohos/releases/tag/ci-x64-workload-assets-2`; assets
+  `ohos-x64-workload-assets-2.tar.gz` digest
+  `sha256:60fbd610a33281efcfed47fee6069bb94f5688befcfa12019021a9b5d5578990` and
+  `SHA256SUMS` digest `sha256:b906083653cff6d374ee828c11bad86b926c429515f406002a30bc685232cf14`)
+  with fetcher pin/override support; `verify-x64-workload-bundle.sh` + bundle
   workflow clean-checkout x64 inputs (`sdk_band`, `x64_host_so_url`, `x64_runtime_nupkg_url`)
   and verification; durable V7 WebView probe in `test/x64-probes/webview/` + `--with-webview`
   + kit `webview` mode (public-network phase separate from offline `all`); local MAUI x64 pack
@@ -531,6 +537,11 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   and `README-HANDOFF.md`/`TEST-PLAN.md`. The bundled build script was validated locally end
   to end on a temp SDK copy (exact bundle/Sdk hashes, MinApi guard, API22 fail/API23 pass,
   four HAP builds, unsigned+release-sign verification, kit self-check); validation logs and
-  provenance are archived beside the zip. Network check at handoff time still failed
-  (`ghfast.top`/`github.com` DNS unresolved), so the commits were not pushed and asset set 2
-  was not published; push/publish remain pending network recovery.
+  provenance are archived beside the zip. `getent`/proxy DNS (`ghfast.top`, `github.com`)
+  remains unreliable on this host, but direct GitHub HTTPS API/SSH works: pushed
+  `ohos-workload feature/openharmony-12` @ `8957b0c`,
+  `runtime-ohos feasibility/openharmony-x64-20261224` @ `e627454dcc6` (and
+  `prep/x64-focus-merge-20270101` @ `34287c3d404`), and published
+  `runtime-ohos@ci-x64-workload-assets-2` after explicit user confirmation. Direct curl
+  download of the release asset was slow/connection-timeout on the device network; the
+  release metadata and asset digest were verified via GitHub API (`gh release view`).

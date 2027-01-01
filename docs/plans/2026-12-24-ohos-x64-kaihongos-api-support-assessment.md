@@ -835,8 +835,9 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
 - **x64 asset set 2 / clean-checkout CI:** `scripts/pack-x64-workload-assets.sh` deterministically
   packs the synced 1.0.11 host (`466297ea...`) + HTTP/3-fixed BCL nupkg (`2d187142...`) into
   `ohos-x64-workload-assets-2.tar.gz` (18,153,454 B, sha256 `60fbd610...`); local copy under
-  `/storage/Users/currentUser/ohos-x64-assets/x64-workload-assets-2/`, publication pending
-  confirmation. `fetch-x64-workload-assets.sh` pins set 2 with `file://`/host+nupkg override
+  `/storage/Users/currentUser/ohos-x64-assets/x64-workload-assets-2/`, published 2027-01-01
+  as prerelease `springmin/runtime-ohos@ci-x64-workload-assets-2` (asset digest
+  `sha256:60fbd610...`, `SHA256SUMS` also uploaded). `fetch-x64-workload-assets.sh` pins set 2 with `file://`/host+nupkg override
   support; `prepare-packs.sh` stages/verifies `X64_HOST_SO`; `verify-x64-workload-bundle.sh`
   validates complete x64 bundles (host/ICU/runtime/BCL/ASP.NET/Internal.Assets, HTTP/3 marker,
   OpenSSL 3.5.10, ELF64 x86_64); `ohos-workload-bundle.yml` accepts `sdk_band` and x64
@@ -852,7 +853,7 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   runtime-ohos `feature/openharmony` already has all x64 code file deltas, with local
   `prep/x64-focus-merge-20270101` @ `34287c3d404` = feature + r9 workflow pin cherry-pick
   `3c40df260f8`; sdk-ohos has no x64 source delta; ohos-workload prep lives on
-  `feature/openharmony-12` @ `4cdc54d` (prep commit `ce8e9a6`). Frozen/prep/cleanup branches
+  `feature/openharmony-12` @ `8957b0c` (prep `ce8e9a6`, bump `4cdc54d`). Frozen/prep/cleanup branches
   unchanged; no release,
   tag, upstream PR/comment, or push action.
 
