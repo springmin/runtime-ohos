@@ -625,6 +625,45 @@ Fresh HostApp AOT HAP built with final host (`hostapp-build5-varB-pc-signed.hap`
   `end-status.txt`, installed HAP hashes/logs) and `soak-finalhost.log`. The test HostApp was
   uninstalled from both devices and the device idle timeout restored after evidence capture.
 
+## Batch 2/3 interaction revalidation on synced 1.0.11 pack (2027-01-01)
+
+- Built a temporary JIT kit-probe HAP (`hello-maui-app`) against the installed 1.0.11 pack
+  (`hosts/arm64-v8a/libopenharmonyhost.so` `44020cab...`, UI abc `0a72c956...`, 9 permissions
+  including `GET_NETWORK_INFO`, compileSdk HarmonyOS 6.0.2.130; externally signed HAP sha256
+  `fdc3cce549ace856481b8c3d9c3a5968365a1fdb162b2ec3b40b8b152bde44d4`, 103,195,020 B).
+  The probe source was a scratch copy archived at `/tmp/opencode/fix-tests/kit124-probe-src/`
+  (not committed; scratch `test/kit-probe` removed after the run).
+- Re-ran the selected batch 2/3 interactions on both local devices with fresh installs
+  (evidence in `/tmp/opencode/fix-tests/kit124-devices/{pc,phone}/`):
+  - **Connectivity (`GET_NETWORK_INFO`):** `[kit] network access=Internet profiles=WiFi` on
+    both API 26 PC and API 22 phone.
+  - **Print URI preview:** `[kit] print supported=True result=True` on both; the system print
+    preview renders `Hello OpenHarmony print probe line 2`, 1/1, with Print to PDF (PC) /
+    另存为 pdf (phone) (`print-preview.jpeg` on each device).
+  - **Notifications:** fresh install `check=Denied` → `request` system dialog allowed →
+    `request=Granted`, `check=Granted`, `publish=True`; NC saved
+    `__100_20020196_mauidemo.dotnet.springmin.com__7` on PC and
+    `__100_20020208_mauidemo.dotnet.springmin.com__7` on phone
+    (`notif-*-status.txt`, `notif-publish-hilog.txt`, `notif-dialog.json`).
+  - **Entry input:** `app://kit/entry` focused the Entry; Appium `inputText('hello')` logged
+    `entry text='h'` … `entry text='hello'` on both devices with the IME shown on phone, PID
+    alive and no `APP_INPUT_BLOCK`/`THREAD_BLOCK_3S`/fault lines (`entry-status1.txt`,
+    `entry-before.jpeg`, `entry-after.png`).
+  - **WebView offline:** green `LOCAL WEB OK` / `Offline WebView probe` page rendered on both
+    (`web-offline.jpeg`; status shows `web navigating/navigated data:text/html...`).
+  - **WebView network:** `https://github.com/dotnet/maui` loaded and rendered on both; PC
+    hilog `[maui] web page (slot 2): https://github.com/dotnet/maui` + `[maui] web finished`;
+    phone `web load (slot 2)` → `web page (slot 2)` in 9.2 s with no 5 s request timeout and a
+    rendered GitHub page (`web-network.jpeg`, `web-network-hilog.txt`/`web-network.log`).
+  - **A11y self-check:** PC `accessibilityStatus: 1 (attached - expected)`,
+    `accessibilityNodeCount: 76`, `provider: provider attached`; phone `accessibilityStatus: 4
+    (custom node attached but provider refused)`, `accessibilityNodeCount: 72`, `provider:
+    provider API unavailable (OH_ArkUI_NativeModule_GetNativeAccessibilityProvider not
+    exported)` (`a11y-after.json`, `a11y-after.jpeg`).
+- Result: all selected batch 2/3 interactions pass on both local devices with the synchronized
+  1.0.11 host/abc. The probe HAP was uninstalled from both devices and idle timeouts restored
+  after evidence capture.
+
 ## Not executed / remaining gaps
 
 - Device-level clipboard ACL read acceptance: ACL application is pending Huawei review
@@ -677,6 +716,7 @@ Fresh HostApp AOT HAP built with final host (`hostapp-build5-varB-pc-signed.hap`
   `pack-bundle-12.log`, `install-124-sdk12.log`, `selftest-shell-12.log`,
   `selftest-hap-12.log`, `mtp12-pc-124.log`, `mtp12-phone-124.log`,
   `hostapp12-run.log`, `hostapp124-devices/`, `soak-finalhost/`,
+  `kit124-devices/`, `kit124-probe-src/`, `kit-124-sdk1011-signed.hap`, `kit124-publish.log`,
   `openharmony-workload-1.0.24-before-sync.tar.gz`).
 - Batch 3 evidence: `/tmp/opencode/fix-tests/` (`kit-new6-pc-signed.hap`,
   `kit-new6-phone-signed.hap`, `hostapp-build5-varB-pc-signed.hap`,
