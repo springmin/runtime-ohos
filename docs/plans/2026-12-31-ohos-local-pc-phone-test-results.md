@@ -609,6 +609,12 @@ Fresh HostApp AOT HAP built with final host (`hostapp-build5-varB-pc-signed.hap`
     8 s): `image=True maps=True blazor=True draw=True mapHandler=MapHandler
     blazorHandler=OpenHarmonyBlazorWebViewHandler` with PlatformImage/Maps/Blazor
     component checks. Screenshots and hilog: `hostapp124-devices/{pc,phone}/`.
+  - **Persistent archive and x64 handoff:** candidate artifacts and evidence were frozen at
+    `/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.24-1.0.11-20270101/`
+    (`MANIFEST.md` + `SHA256SUMS`: bundle, Sdk 1.0.11 nupkg, HostApp/MTP/kit signed HAPs,
+    evidence tarball). The x64 regression runbook for the x86_64 test machine was committed
+    and pushed to `ohos-workload` `feature/openharmony-12` commit `867fab6`
+    (`docs/openharmony-x64-1.0.11-regression-validation.md`); execution there remains pending.
 
 ### Final 5-minute soak with final host baseline `714d4e68...`
 
@@ -666,6 +672,10 @@ Fresh HostApp AOT HAP built with final host (`hostapp-build5-varB-pc-signed.hap`
 
 ## Not executed / remaining gaps
 
+- x64 regression on the synced 1.0.11 pack (x64 host `466297ea...`, UI abc `0a72c956...`) is
+  pending execution on the x86_64/KaihongOS 6.1 test machine per the committed runbook
+  `ohos-workload/docs/openharmony-x64-1.0.11-regression-validation.md` (commit `867fab6`,
+  V0–V7 matrix and result-return format).
 - Device-level clipboard ACL read acceptance: ACL application is pending Huawei review
   (`审核中`, status 0); no profile carrying `READ_PASTEBOARD` yet. Host-side clipboard/ACL
   selftests pass.
