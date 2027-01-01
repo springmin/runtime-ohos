@@ -300,12 +300,10 @@ locally built SDK 12 HAPs carrying the rebuilt host and ArkTS shell.
   `afed81f2235d5e8a540da6a35b6346e461708f565975f5f87fd04ca3e3748d08`):
   - API 26 PC: **PASS** `total 2, failed 0, succeeded 2` (5.4 s).
   - API 22 phone: **PASS** `total 2, failed 0, succeeded 2` (8.6 s).
-- **5-minute soak** (`/tmp/opencode/fix-tests/soak-followup/`, 11 samples every 30 s):
-  - API 26 PC: PID `65097` stable all 11 samples, RSS 247,776–263,564 kB, threads 68–76,
-    no fault lines.
-  - API 22 phone: PID `10930` stable all 11 samples (state sleeping/running), end status
-    `VmRSS 265,576 kB, Threads 98` (per-sample `awk` is absent on the phone image; same
-    known limitation as the earlier soak), no fault lines.
+- **5-minute soak (superseded baseline):** the earlier pre-final-host run
+  (`/tmp/opencode/fix-tests/soak-followup/`, PID `65097` PC / `10930` phone) was replaced by
+  the 2027-01-01 final-host soak recorded under “Release-line sync (12.0 / 1.0.24) and
+  final-host soak (2027-01-01)” below.
 - **Host/shell checks:** all 9 `selftest-host-*.sh` scripts pass (a11y-table 14/0, asset
   12/0, clipboard 10/0, environment 12/0, icu 9/0, registry 6/0, status 11/0, trust 9/0,
   window-bridge 12/0); `build-arkts-shell.sh --check-sources` and `--check-pack-abc` pass.
@@ -567,6 +565,66 @@ Fresh HostApp AOT HAP built with final host (`hostapp-build5-varB-pc-signed.hap`
       (OH_ArkUI_NativeModule_GetNativeAccessibilityProvider not exported)` (`phone-kit-a11y.xml`),
       the expected API 22 fail-closed result.
 
+## Release-line sync (12.0 / 1.0.24) and final-host soak (2027-01-01)
+
+- **12.0 / 1.0.24 sync rebuilt and pushed:** `ohos-workload` `feature/openharmony-12`
+  commits `334d582` (fix), `436379b` and `25ef337` (docs), pushed to
+  `origin/feature/openharmony-12` (normal fast-forward push; no force push, tag or release).
+  Ported the finalized batch 2/3 fixes to the active Sdk pack `1.0.11`: `import lazy`
+  optional kits, print URI conversion (`fileUri.getUriFromPath`), `accessibilityDiagnostic`
+  display, `GET_NETWORK_INFO` + `permission_reason_network_info`, same-JS-thread `HostCallJs`
+  callbacks and RTLD_NOLOAD-only accessibility-provider resolution, on top of the 12.0
+  TZDIR environment contract. Active-pack source/target/shell regression gates extended.
+  - **1.0.11 artifacts:** arm64 host `44020cab58e11d3011454dc7551a18f50bc5de74a35238a56764e0d64e3fc823`
+    (396,112 B), x64 host `466297ea2383c90c8bef884d6fa8129a767a965dc231cd7f3df2d3f924e56077`
+    (404,304 B), UI abc
+    `0a72c956e3d167275c2b06379ef8b9c2992e2f82838c61614437acbae78e994d` (647,516 B),
+    headless abc
+    `51ebc414d4de1db478478ff050751431c6b1d697cd13efb85c6c3923137d3891` (32,908 B,
+    unchanged), `pages/Index.ets` source
+    `db96a43bb0057b5e7154d80b7c5a403d114c0e1299820aa6ed4f2ceae8713076`.
+  - **Bundle:** rebuilt local `ohos-workload/dist/openharmony-workload-1.0.24.tar.gz`
+    (93,647,456 B, sha256
+    `f8c5b3349c3955c583dd3833a3aa1ff17490cfef6955e06ca22d62b7329bf10f`); Sdk 1.0.11 nupkg
+    (47,877,299 B) verified to carry the updated arm64/x64 hosts, UI/headless abc,
+    `Index.ets` provenance, `GET_NETWORK_INFO` targets/string and all ICU assets. Installed
+    offline into `sdk12-x64-test2` via the bundle installer: `dotnet workload list` reports
+    `openharmony 1.0.24/12.0.100`, Sdk 1.0.11 installed and 1.0.10 garbage-collected; the
+    installed pack's host/abc hashes match the bundle.
+  - **Gates:** `selftest-12-workload.sh` **57/0**; `selftest-build-arkts-shell.sh`
+    **238/0**; `selftest-hap-targets.sh` **139/0** (1 skip); all 10 host selftests pass
+    (`selftest-host-js-thread.sh` 5/0, a11y-table 14/0, environment 13/0, asset 12/0,
+    clipboard 10/0, icu 9/0, registry 6/0, status 11/0, trust 9/0, window-bridge 12/0);
+    `SDK_BAND=12.0.100 ICU_REQUIRE_X64=1 sync-icu-assets.sh --check` passes.
+  - **MTP device test host** built against installed 1.0.11
+    (`OpenHarmonyTest1-signed.hap` sha256
+    `76cdb4bde31d97ca1e5b141658a9c0ddc3fe3508ba07eb853c407c56543db395`, 96,619,671 B;
+    embedded host `44020cab...`, abc `0a72c956...`, permissions INTERNET +
+    `GET_NETWORK_INFO`): API 26 PC **PASS 2/2** (5.763 s); API 22 phone **PASS 2/2**
+    (9.869 s).
+  - **HostApp AOT** built against installed 1.0.11 (`hostapp-signed.hap` sha256
+    `f56b2f7494be4f4109e24a66f875cefd422ba0cfcb39fb0d0f2168a166a1c108`, 87,436,169 B;
+    embedded host `44020cab...`, abc `0a72c956...`, 9 permissions, runtime mode `aot`):
+    product smoke **PASS** on API 26 PC (summary logged after 3 s) and API 22 phone (after
+    8 s): `image=True maps=True blazor=True draw=True mapHandler=MapHandler
+    blazorHandler=OpenHarmonyBlazorWebViewHandler` with PlatformImage/Maps/Blazor
+    component checks. Screenshots and hilog: `hostapp124-devices/{pc,phone}/`.
+
+### Final 5-minute soak with final host baseline `714d4e68...`
+
+- Replaced the 2026-12-31 19:30 pre-final-host baseline with a fresh 5-minute soak using
+  the final-host HostApp (`hostapp-build5-varB-pc-signed.hap` /
+  `hostapp-build5-varB-phone-signed.hap`, embedded host
+  `714d4e685f4a60ba23b2c709a152a1e24deef306b71619e60ee6effc6c7d90c1`, abc
+  `f31060d65e6cd86aeec4163ef2343e6e0b0d06fa3e95829f4b65a5d376d199f4`, runtime mode `aot`);
+  sampled every 30 s (11 samples):
+  - API 26 PC: PID `63145` stable across all 11 samples (12:15:02–12:20:10), RSS 150,672–153,852 kB, threads 28–32, states R (running)/S (sleeping), no matched fault lines; end status `VmRSS 153,868 kB / Threads 28 / State S (sleeping)`. `hidumper -e --list` shows no new fault record during the soak window (the last app `signalExit` entry is 12:14:44, from the force-stop before sample 0).
+  - API 22 phone: PID `53653` stable across all 11 samples (12:15:02–12:20:10), RSS 190,356–197,124 kB, threads 25–30, states R (running)/S (sleeping), no matched fault lines (per-sample RSS/threads parsed host-side from `/proc/$pid/status`, removing the earlier phone `awk` limitation); end status `VmRSS 197,140 kB / Threads 26 / State S (sleeping)`. `hidumper -e --list` shows no fault record during the soak window (the latest app entry predates it: 2026-12-31 14:19 AppInputBlock).
+- Evidence: `/tmp/opencode/fix-tests/soak-finalhost/` (`samples-pc.csv` /
+  `samples-phone.csv`, `meta.txt`, `fault-hilog-*.txt`, `faultlist-before/after.txt`, `faultlist-hidumper-after.txt`,
+  `end-status.txt`, installed HAP hashes/logs) and `soak-finalhost.log`. The test HostApp was
+  uninstalled from both devices and the device idle timeout restored after evidence capture.
+
 ## Not executed / remaining gaps
 
 - Device-level clipboard ACL read acceptance: ACL application is pending Huawei review
@@ -582,9 +640,10 @@ Fresh HostApp AOT HAP built with final host (`hostapp-build5-varB-pc-signed.hap`
   Appium direct device automation and coordinate-driven gallery smoke were used instead.
 - Push Kit token API/entitlement is absent in this slice/profile; Map launcher/geocoder did not
   dispatch/answer.
-- Batch 3 release tarballs 1.0.7 / 1.0.24 were verified structurally but not rebuilt/republished
-  or retagged; on 2027-01-01 both `v11.0.2-openharmony` tags still return GitHub API 404
-  (expected 2027-01-12), so `selftest-packs.sh` T9 known-payload pin for
+- Release tarballs: 1.0.7 remains unchanged; 1.0.24 was rebuilt locally on 2027-01-01 with
+  the synced 1.0.11 pack and verified/installed, but not published or retagged. On 2027-01-01
+  both `v11.0.2-openharmony` tags still return GitHub API 404 (expected 2027-01-12), so
+  `selftest-packs.sh` T9 known-payload pin for
   `Microsoft.AspNetCore.App.Runtime.openharmony-arm64 11.0.2` remains unset. The source 1.0.3
   pack and temp-generated Sdk 1.0.4 nupkg were verified ready.
 
@@ -613,6 +672,12 @@ Fresh HostApp AOT HAP built with final host (`hostapp-build5-varB-pc-signed.hap`
 - `blazor-legacyeh/`: legacy-EH publish, pack, sign logs/HAP and `phone-loaded.png`.
 - `acl/`: ACL eligible/apply/status/query JSON, `acls.json`, `acl-page.txt` and
   `acl-page.png`.
+- 12.0/1.0.24 sync evidence: `/tmp/opencode/fix-tests/`
+  (`hostapp-124-sdk1011-pc-phone-signed.hap`, `OpenHarmonyTest1-124-sdk1011-signed.hap`,
+  `pack-bundle-12.log`, `install-124-sdk12.log`, `selftest-shell-12.log`,
+  `selftest-hap-12.log`, `mtp12-pc-124.log`, `mtp12-phone-124.log`,
+  `hostapp12-run.log`, `hostapp124-devices/`, `soak-finalhost/`,
+  `openharmony-workload-1.0.24-before-sync.tar.gz`).
 - Batch 3 evidence: `/tmp/opencode/fix-tests/` (`kit-new6-pc-signed.hap`,
   `kit-new6-phone-signed.hap`, `hostapp-build5-varB-pc-signed.hap`,
   `hostapp-build5-varB-phone-signed.hap`, `print-after-final2.jpeg`, `a11y-after.jpeg`,
