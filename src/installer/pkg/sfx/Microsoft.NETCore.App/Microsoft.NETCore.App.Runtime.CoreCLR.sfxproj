@@ -26,10 +26,6 @@
     <PublishReadyToRun>true</PublishReadyToRun>
     <!-- Disable crossgen on NetBSD, illumos, Solaris and Haiku for now. This can be revisited when we have full support. -->
     <PublishReadyToRun Condition="'$(TargetOS)' == 'netbsd' or '$(TargetOS)' == 'illumos' or '$(TargetOS)' == 'solaris' or '$(TargetOS)' == 'haiku'">false</PublishReadyToRun>
-    <!-- OpenHarmony: off by default in the fork (the out-of-tree stock-crossgen2
-         overlay ships the R2R images). Set OpenHarmonyInTreeR2R=true to use the
-         in-build crossgen2 path (A/B); the in-build tool is probe-verified. -->
-    <PublishReadyToRun Condition="'$(TargetsOpenHarmony)' == 'true' and '$(OpenHarmonyInTreeR2R)' != 'true'">false</PublishReadyToRun>
     <!-- WASM: browser framework R2R runs through the SDK pipeline (upstream #133111); wasi stays off. -->
     <PublishReadyToRun Condition="'$(TargetOS)' == 'wasi'">false</PublishReadyToRun>
     <PublishReadyToRun Condition="'$(StageTwoBuild)'=='true'">false</PublishReadyToRun>
@@ -62,15 +58,12 @@
   <Target Name="ResolveReadyToRunCompilers" DependsOnTargets="ResolveRuntimeFilesFromLocalBuild">
     <PropertyGroup>
       <Crossgen2Path>$([MSBuild]::NormalizePath('$(Crossgen2InBuildDir)', 'crossgen2$(ExeSuffix)'))</Crossgen2Path>
-      <!-- crossgen2 has no openharmony TargetOS; OHOS R2R images are Linux ABI. -->
-      <_CrossGen2TargetOS>$(TargetOS)</_CrossGen2TargetOS>
-      <_CrossGen2TargetOS Condition="'$(TargetOS)' == 'openharmony'">linux</_CrossGen2TargetOS>
     </PropertyGroup>
 
     <ItemGroup>
       <Crossgen2Tool Include="$(Crossgen2Path)"
                      TargetArch="$(TargetArchitecture)"
-                     TargetOS="$(_CrossGen2TargetOS)"
+                     TargetOS="$(TargetOS)"
                      PerfmapFormatVersion="$(PublishReadyToRunPerfmapFormatVersion)"/>
     </ItemGroup>
 
@@ -179,8 +172,9 @@
     </ItemGroup>
   </Target>
 
-  <!-- With OpenHarmony runtime packs staying IL-only, _SymbolFilesToPackage can yield an IL
-       pdb that collides with the runtimes/<rid>/lib pdb (NU5118); drop the IL duplicates. -->
+  <!-- When an OpenHarmony runtime pack is built IL-only (PublishReadyToRun=false),
+       _SymbolFilesToPackage can yield an IL pdb that collides with the runtimes/<rid>/lib
+       pdb (NU5118); drop the IL duplicates. -->
   <Target Name="_RemoveDuplicateSymbolFiles"
           AfterTargets="_FindSymbolFilesForSharedFrameworkFiles"
           Condition="'$(PublishReadyToRun)' != 'true' and '$(TargetsOpenHarmony)' == 'true'">

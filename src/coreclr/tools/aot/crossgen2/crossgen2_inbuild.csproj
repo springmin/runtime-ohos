@@ -4,6 +4,9 @@
     <_IsPublishing>true</_IsPublishing>
     <RuntimeIdentifier>$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
     <PublishDir>$(RuntimeBinDir)$(BuildArchitecture)/crossgen2/</PublishDir>
+    <!-- This is a build-host tool even when UseBootstrapLayout=true (cross builds);
+         resolve the host apphost pack from the SDK, not the target bootstrap layout. -->
+    <UseLocalAppHostPack>false</UseLocalAppHostPack>
     <SelfContained>true</SelfContained>
     <PublishTrimmed>true</PublishTrimmed>
     <PublishSingleFile>true</PublishSingleFile>
