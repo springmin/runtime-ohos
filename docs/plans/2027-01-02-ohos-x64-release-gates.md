@@ -116,6 +116,10 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
 
 **现在可做（无需新硬件/镜像）：**
 
+- KVM / bare-metal 操作手册与结果回传模板已整理：
+  `ohos-workload/docs/openharmony-x64-kvm-baremetal-test-guide.md`、
+  `ohos-workload/docs/openharmony-x64-kvm-baremetal-result-template.md`（`ohos-workload`
+  `feature/openharmony-12` @ `0167339`）；
 - 保持现有 x64 1.0.25/Sdk 1.0.12 证据与 handoff ZIP 冻结不变；
 - 维护 11.0.2 发布检查清单与 x64 合并顺序（见
   `2027-01-02-ohos-11.0.2-release-checklist.md`）；
