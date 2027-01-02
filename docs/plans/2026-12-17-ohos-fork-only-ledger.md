@@ -599,3 +599,35 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   V7 screenshot and build-side provenance/HAP/API logs are now independently verified
   from the full submission. Bounded x64 feasibility only; no x64 release/GA claim;
   release assets and frozen/cleanup branches untouched.
+
+
+## 2027-01-02 x64 complete submission, future handoff fix, 11.0.2 checklist
+
+- Complete x64 1.0.25 / Sdk 1.0.12 submission ZIP sha256
+  `07e64d0b89fef8a922276839b1ee63e9f890dcf111e5e4ff0b514858588bcf48`
+  (399,349,062 B, 96 entries, 85 files) archived under
+  `.../evidence/x64-1.0.25-regression-20270102/full/` with complete extracted tree,
+  updated `VERIFICATION.md`, nested `SHA256SUMS` (149 entries) and top-level `SHA256SUMS`
+  (251 entries). Build-side Sdk host/abc recomputation, API22/23 logs, 4 signed HAP hashes,
+  kit tar/dir equality, kit scripts/docs, signed-HAP `verify-x64-haps.py`, `verify-app
+  success` build log, target install/release bm-dumps and V7 screenshot (`23ef4ab6...`,
+  viewed actual example.com page) were independently checked. Evidence archive frozen
+  complete: no further chasing of the first NU1102 failed log; delivered handoff ZIP
+  `9ff21909...` unchanged. Local ARM64 `hap-sign-tool` `verify-app` -106 extension mismatch
+  remains documented as tooling limitation.
+- Future handoff build script fixed in `ohos-workload feature/openharmony-12` @ `b21d838`:
+  repo copy `scripts/build-x64-probes-1.0.12.sh` embeds `Directory.Build.targets`
+  (`KnownFrameworkReference` runtime-pack alignment identical to
+  `test/x64-probes/Directory.Build.targets`) in the API22/API23 contract temp directory and
+  unsets inherited `DirectoryBuildTargetsPath`; docs/README updated, `selftest-x64-probes.sh`
+  expanded to 146/146, `selftest-12-workload.sh` 63/63, `selftest-repo-hygiene.sh` 25/25.
+- Prepared `2027-01-02-ohos-11.0.2-release-checklist.md` (preparation only; official packs
+  still absent, no pin changes): read-only branch hashes, preflight checks,
+  `sdk-ohos/eng/ohos-install/versions.env` + `ohos-workload/scripts/selftest-packs.sh` T9/cut-kit
+  mirror updates, candidate backport rules, 11.0.2 build/API20/23 cloud/API22/26/container
+  gate, release/L7 gates. Recorded x64 merge/release order: official 11.0.2 formal
+  build/validation -> L7 cleanup merge/revalidation -> runtime x64 focused merge
+  `prep/x64-focus-merge-20270101` @ `34287c3d404` into `feature/openharmony` after user
+  confirmation -> separate x64 workload release/tag decision (1.0.25/Sdk 1.0.12 unpublished,
+  asset set 2 prerelease). No x64 merge into 11.0.2 branches. Frozen/cleanup branch hashes
+  rechecked unchanged; no release/tag/upstream action.

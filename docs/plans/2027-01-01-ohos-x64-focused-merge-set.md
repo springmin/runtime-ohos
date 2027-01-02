@@ -1,8 +1,10 @@
 # 2027-01-01 x86_64 聚焦合并集（11.0.2 冻结分支不动）
 
-**状态：** 2027-01-01 已推送 fork 分支（ohos-workload `feature/openharmony-12` @ `8957b0c`、
-runtime-ohos `feasibility/openharmony-x64-20261224`、`prep/x64-focus-merge-20270101` @
-`34287c3d404`）并发布可行性输入 prerelease `runtime-ohos@ci-x64-workload-assets-2`；
+**状态（2027-01-02 更新）：** fork 分支已推送：ohos-workload `feature/openharmony-12` @
+`b21d838`（含 1.0.25 完整回归记录与未来 handoff 契约对齐脚本修复）、runtime-ohos
+`feasibility/openharmony-x64-20261224`（含完整提交复核与
+`2027-01-02-ohos-11.0.2-release-checklist.md`）、`prep/x64-focus-merge-20270101` @
+`34287c3d404`；可行性输入 prerelease `runtime-ohos@ci-x64-workload-assets-2` 保持 prerelease。
 **未**推送 upstream、未创建 PR/评论、未发布 workload release/tag、未合并到
 `feature/openharmony*`。11.0.2 release/prep/cleanup 分支全部保持原 hash。
 
@@ -14,13 +16,16 @@ runtime-ohos `feasibility/openharmony-x64-20261224`、`prep/x64-focus-merge-2027
 | `ohos-workload` | `feature/openharmony-12` | x64 栈与 2027-01-01 准备事项已在 12.0 dev 目标分支 | 无需跨分支 cherry-pick；不进入 11.0.2 cleanup/prep |
 | `sdk-ohos` | `feature/openharmony` | 无需 x64 源码 delta 才能继续当前 x64 feasibility | 无合并项；x64 SDK/installer host 与 clean-machine 属后续独立工作 |
 
-建议在官方 11.0.2 packs 到达并完成正式 11.0.2 构建/验证后，再按用户确认时机把 runtime-ohos
-聚焦分支合入 `feature/openharmony`；sdk-ohos 无可合并项；ohos-workload 仅在
-`feature/openharmony-12` 上推进。
+合并/发布顺序（2027-01-02 明确，详见
+`2027-01-02-ohos-11.0.2-release-checklist.md` §8）：**先**完成官方 11.0.2 正式构建与
+API20/23 cloud + API22/26/container 验证；**再**合入 L7 cleanup 并复验；**之后**按用户确认
+把 runtime-ohos 聚焦分支合入 `feature/openharmony`。sdk-ohos 无可合并项；ohos-workload 仅在
+`feature/openharmony-12` 上推进。x64 workload release/tag（1.0.25 / Sdk 1.0.12）与 asset set 2
+staging 另作独立决定，保持未发布/prerelease；不进入 11.0.2 分支，不宣称 GA/商店支持。
 
 ## 2. runtime-ohos
 
-目标分支：`feature/openharmony` @ `0ba80a4aa12f13d5f03ba62980eb943460065846`。
+目标分支：`feature/openharmony` @ `0ba80a4aa12f13d5f03ba62980eb943460065846`（2027-01-02 核对未变）。
 
 已包含的 x64 代码提交（与 `feasibility/openharmony-x64-20261224` 文件树核对一致）：
 
@@ -55,9 +60,9 @@ runtime-ohos `feasibility/openharmony-x64-20261224`、`prep/x64-focus-merge-2027
 
 ## 3. ohos-workload
 
-目标分支：`feature/openharmony-12` @ `8957b0c`（2027-01-01 prep `ce8e9a6`、bump `4cdc54d`
-`fix: bump 12.0 workload to 1.0.25 / Sdk 1.0.12 with x64 API23 guard`、handoff/publish docs）。
-已包含：
+目标分支：`feature/openharmony-12` @ `b21d838`（2027-01-02；含 prep `ce8e9a6`、bump `4cdc54d`
+`fix: bump 12.0 workload to 1.0.25 / Sdk 1.0.12 with x64 API23 guard`、handoff/publish docs、
+完整 1.0.25 回归复核 `bad2c5e` 与未来 handoff 契约对齐修复 `b21d838`）。已包含：
 
 - active Sdk 1.0.12（manifest 1.0.25）的 x64 API<23 fail-closed
   （`OpenHarmony.MinApi.targets`）；Sdk 1.0.11 恢复为历史候选内容
@@ -74,8 +79,15 @@ runtime-ohos `feasibility/openharmony-x64-20261224`、`prep/x64-focus-merge-2027
 - 本地 x64 MAUI workload pack 确定性 ZIP/`SHA256SUMS`/base-template provenance
 - durable V7 WebView probe（`test/x64-probes/webview/`、`build-probes.sh --with-webview`、
   kit `webview` 模式；公网阶段不并入离线 `all`）
-- 离线 selftests：`selftest-12-workload.sh` 63/63、`selftest-x64-probes.sh` 137/137、
-  `selftest-x64-workload-bundle.sh` 40/40、`selftest-maui-x64-workload.sh` 34/34
+- 1.0.25 / Sdk 1.0.12 完整回归提交（ZIP `07e64d0b...`、报告 `a7565859...`、结果包
+  `14e5a361...`、V7 截图 `23ef4ab6...`）已归档并独立复核（V0–V7 PASS；构建侧、目标机侧与
+  V7 截图；记录本机 ARM64 `verify-app` extension 兼容性与首次 NU1102 失败日志未提供两项限制）
+- 未来 handoff 源脚本 `scripts/build-x64-probes-1.0.12.sh` 已内置契约临时项目
+  `Directory.Build.targets` 运行时版本对齐并 unset 继承的 `DirectoryBuildTargetsPath`，不再
+  依赖外部环境变量；已交付 1.0.25 handoff ZIP（`9ff21909...`）保持不变
+- 离线 selftests：`selftest-12-workload.sh` 63/63、`selftest-x64-probes.sh` 146/146、
+  `selftest-x64-workload-bundle.sh` 40/40、`selftest-maui-x64-workload.sh` 34/34、
+  `selftest-repo-hygiene.sh` 25/25
 
 该分支是 12.0 dev 目标，不触碰 `prep/l7-cleanup-11.0.102` @ `70f1ae5`、
 `prep/11.0.102` @ `e31ebbe` 或 `prep/11.0.2` @ `b670ce2`。
@@ -97,4 +109,5 @@ x64 SDK/installer host、clean-machine 与 `versions.env` 产品 pin 属后续�
   `prep/11.0.2` @ `b670ce2`
 - sdk-ohos：`prep/l7-cleanup-11.0.102` @ `a17e77bdbd`、`prep/11.0.102` @ `a11bacdc9075`
 
-11.0.2 L7 cleanup 仍只等待官方 packs（预计 2027-01-12）后的正式构建与验证。
+11.0.2 L7 cleanup 仍只等待官方 packs（预计 2027-01-12）后的正式构建与验证；完整发布日
+检查清单见 `2027-01-02-ohos-11.0.2-release-checklist.md`。

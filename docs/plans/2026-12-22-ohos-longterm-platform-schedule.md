@@ -3,10 +3,16 @@
 **Date:** 2026-12-22
 **Updated (2027-01-02):** rebuilt candidate `1.0.25` / Sdk `1.0.12` completed stock
 KaihongOS 6.1.2.00 x86_64/API 23 VMware VM **V0–V7 PASS** (report sha256 `a7565859...`,
-result tar `14e5a361...`, evidence
-`/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102.tar.gz`
-sha256 `d0072554...`; §5i). Bounded x64 feasibility only; no release/GA claim; official 11.0.2
-packs still awaited (expected 2027-01-12).
+result tar `14e5a361...`, full submission ZIP `07e64d0b...`, evidence directory
+`/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102/`
+with complete build-side/V7 screenshot verification; §5i). Evidence archive is frozen complete
+(no further chasing of the first NU1102 log). Future handoff script fix landed in
+`ohos-workload feature/openharmony-12` @ `b21d838` (embeds contract
+`Directory.Build.targets`; delivered ZIP `9ff21909...` unchanged). 11.0.2 release-day
+checklist and x64 merge/release order prepared in
+`2027-01-02-ohos-11.0.2-release-checklist.md` (§5j); no pins/frozen branches changed. Bounded
+x64 feasibility only; no release/GA claim; official 11.0.2 packs still awaited (expected
+2027-01-12).
 **Updated (2027-01-01):** x64/KaihongOS 6.1.2.00 VMware handoff regression for the synced
 12.0 / `1.0.24` / Sdk `1.0.11` candidate passed **V0–V7** (V7 optional supplemental
 WebView probe; V0–V6 offline, V7 accessed `https://example.com/` via VM NAT). Exact bundle/
@@ -647,7 +653,28 @@ fork/platform layer unless upstream policy changes explicitly.
   stacks; local ARM64 `hap-sign-tool` `verify-app` -106 extension compatibility limitation
   (build-log success/target install/release bm-dump/signed-HAP verifier cross-evidence); V7
   screenshot and build provenance/HAP/API logs now present and independently verified.
-  Candidate remains bounded feasibility, not release/GA.
+  Future handoff script fixed in `ohos-workload` `scripts/build-x64-probes-1.0.12.sh` @
+  `b21d838` (embedded contract alignment + unset inherited `DirectoryBuildTargetsPath`);
+  delivered 1.0.25 ZIP `9ff21909...` unchanged. Evidence frozen complete. Candidate remains
+  bounded feasibility, not release/GA.
+
+## 5j. 2027-01-02 11.0.2 release checklist and x64 merge/release order
+
+- Added `2027-01-02-ohos-11.0.2-release-checklist.md` (preparation only; no pins changed):
+  read-only branch hash snapshot, official tag/pack preflight, `versions.env` and
+  `selftest-packs.sh` T9/cut-kit mirror pin locations, candidate backport rules, formal 11.0.2
+  build + API20/23 cloud + API22/26/container validation gate, release branch/tag steps, and
+  L7 cleanup merge gate.
+- Recorded x64 order: (1) official 11.0.2 formal build/validation; (2) L7 cleanup merge and
+  revalidation; (3) runtime x64 focused merge `prep/x64-focus-merge-20270101` @ `34287c3d404`
+  into `feature/openharmony` after user confirmation; (4) x64 workload release/tag decision
+  separately (1.0.25/Sdk 1.0.12 remains unpublished candidate; asset set 2 remains prerelease);
+  never merge x64 into 11.0.2 release/prep/cleanup branches.
+- Frozen/cleanup branch hashes rechecked unchanged (runtime `prep/l7-cleanup-11.0.2`
+  `153fea5e7b8`, `prep/11.0.2` `cf0b423a0d76`, `release/ohos-11.0.2` `41a715672afc`; sdk
+  `prep/l7-cleanup-11.0.102` `a17e77bdbd`, `prep/11.0.102` `a11bacdc9075`; workload
+  `prep/l7-cleanup-11.0.102` `70f1ae5`, `prep/11.0.102` `e31ebbe`, `prep/11.0.2` `b670ce2`).
+  `ohos-workload feature/openharmony-12` @ `b21d838`; no release/tag/pin change.
 
 ## 6. Review cadence and evidence
 
