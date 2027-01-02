@@ -152,9 +152,12 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
 **当前阻塞：**
 
 - 门槛 1：WSL2 嵌套+Docker KVM 已有功能性/长稳参考（除原轮 V3 外 PASS）；V3 `3x64probe`
-  已诊断为 `inputText` 坐标点击软键盘 `3` 键的测试输入污染（非产品逻辑），但需用安全输入
-  路径在安静原生 Linux KVM 与 bare-metal 复跑完整 V0–V7 并满足性能边界；本机无 x86_64
-  资源；
+  已诊断为 `inputText` 坐标点击软键盘 `3` 键的测试输入污染（非产品逻辑）；safe-input
+  回归驱动/overlay 已准备（`ohos-workload` `test/x64-probes/kit/run-x64-regression.sh`
+  改为 focus 后 `uiInput text x64probe`，overlay
+  `x64-kvm-safe-input-rerun-20270102.zip` sha256 `3aa07446...`，应用到既有 kit 副本后
+  `verify-x64-kit.sh` 通过），仍需在安静原生 Linux KVM 与 bare-metal 复跑完整 V0–V7 并
+  满足性能边界；本机无 x86_64 资源；
 - 门槛 2：无通用 API 26 x86_64 镜像；
 - 门槛 3：上游 MAUI API disposition 未完成；
 - 门槛 4：需产品/支持负责人确认限制策略。
