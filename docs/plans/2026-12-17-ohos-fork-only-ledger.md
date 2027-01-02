@@ -713,3 +713,11 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
 - Docs updated: `ohos-workload/docs/openharmony-x64-v3-entry-diagnostic.md`, KVM validation
   doc V3/root cause, support matrix, guide soft-keyboard caution; selftest 150/150;
   `ohos-workload` @ `8f190e6`; no code/kit/frozen/11.0.2/handoff-ZIP changes.
+
+- Safe-input rerun prepared (2027-01-02): repo `ohos-workload/test/x64-probes/kit/run-x64-regression.sh`
+  now uses focus click then `uiInput text x64probe` instead of coordinate `inputText <x> <y>`;
+  selftest-x64-probes 153/153; overlay `x64-kvm-safe-input-rerun-20270102.zip` sha256
+  `3aa07446f04b8563fa303679100ab827460ba0937650da6a9ef230e7e69e118e` (README + result
+  template + overlay script/SHA256SUMS; applied to copy of archived kit verifies OK; HAPs
+  unchanged; no old zip/evidence edits); `ohos-workload` @ `72bea31`. Gate 1 still OPEN
+  pending quiet native KVM/bare-metal full V0–V7 rerun.
