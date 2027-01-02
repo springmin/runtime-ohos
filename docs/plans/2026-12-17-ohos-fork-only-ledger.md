@@ -545,3 +545,39 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   `runtime-ohos@ci-x64-workload-assets-2` after explicit user confirmation. Direct curl
   download of the release asset was slow/connection-timeout on the device network; the
   release metadata and asset digest were verified via GitHub API (`gh release view`).
+
+## 2027-01-02 x64 1.0.25 / Sdk 1.0.12 stock VM regression (V0–V7 PASS)
+
+- Ran `x64-regression-handoff-1.0.25.zip` (sha256
+  `9ff21909e4b22599ff397c11377d5bf5a8f015136278ab5a11d22852c0355306`) on stock
+  KaihongOS 6.1.2.00 x86_64/API 23 VMware VM (`OpenHarmony-6.1.0.35`, kernel 6.6.101,
+  `x86_64_system`) with exact candidate bundle
+  `openharmony-workload-1.0.25.tar.gz` (`cc04d93d...`) / Sdk 1.0.12 nupkg (`eb250114...`).
+  Report `x64-1.0.25-regression-report.md` sha256
+  `a7565859531b81afe9b88aa40b1cb5789f7b8180235425cf25bde97cdeae0e4d`; result tar
+  `x64-kit-results-20270102-064427.tar.gz` sha256
+  `14e5a3617c8b1d114e6423c3de82de155d7b3d74013438c2f79ddd4e68462420` (2,739,638 B,
+  69 files).
+- V0 target side + V1–V7 independently verified from raw results: V1 TLS/TZ/CRL/TZDIR
+  `zones=419` and createdump/`dumpable_before=0` boundary; V2 webfull twice
+  `passed=23 failed=0` with `dp-persist` new→reused and HTTP/3/QUIC; V3 MAUI
+  `state=drawn` (initial draws=6, final 14235), 9-node a11y roles, pixel `FF6B35FF`/
+  `FFFFFFFF`, input `tapped`/`swiped:Left`/`button-clicked`/exact `entry-text:x64probe`;
+  V4 a11y status=1 + per-window listener; V5 subwindow honest `code=801`; V6 601 s soak
+  (PID 28622 alive), hilog 6906 lines / 0 fatal markers, three 1280x800 capture artifacts +
+  layout; V7 durable WebView offline `V7-HTML-OK` / `V7_offline_HtmlWebViewSource` then
+  HTTPS `https://example.com/` `Example_Domain` and `offline=ok;https=ok`.
+- Independent verification archived at
+  `/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102/`
+  (`VERIFICATION.md`, report, result tar, extracted files) and tar
+  `evidence/x64-1.0.25-regression-20270102.tar.gz` sha256
+  `d0072554e6f97369796e5246da6479aa6a1022bc89a7471997befd7d9d20363e`.
+- Deviations/limits: x86 build machine first hit NU1102 in the handoff build script API
+  contract fixture on stock SDK runtime-pack metadata and reran with
+  `DirectoryBuildTargetsPath` runtime alignment (candidate bundle/Sdk/probe/signing
+  unchanged; future handoff script should embed the alignment targets); root-tap uiInput
+  retried once before `tapped`; webfull console has QUIC teardown debug stacks while result
+  is 23/23; V7 extra manual screenshot and build-side provenance/HAP/API logs were not in
+  the received result tar (report-attested; target-side evidence verified). Bounded x64
+  feasibility only; no x64 release/GA claim; release assets and frozen/cleanup branches
+  untouched.

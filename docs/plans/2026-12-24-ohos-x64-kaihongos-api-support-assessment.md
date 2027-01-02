@@ -857,6 +857,29 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   unchanged; no release,
   tag, upstream PR/comment, or push action.
 
+### 2.12 2027-01-02 1.0.25 / Sdk 1.0.12 stock VM regression (V0–V7 PASS)
+
+- Rebuilt candidate bundle `openharmony-workload-1.0.25.tar.gz` (`cc04d93d...`, 93,648,308 B)
+  / Sdk 1.0.12 nupkg (`eb250114...`, 47,877,616 B) was validated through handoff
+  `x64-regression-handoff-1.0.25.zip` (sha256 `9ff21909...`) on stock KaihongOS
+  6.1.2.00 x86_64/API 23 VMware VM (`OpenHarmony-6.1.0.35`, kernel 6.6.101): **V0–V7 PASS**.
+  Report `x64-1.0.25-regression-report.md` sha256 `a7565859...`; result tar
+  `x64-kit-results-20270102-064427.tar.gz` sha256 `14e5a361...`; evidence
+  `.../openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102.tar.gz`
+  sha256 `d0072554...`; independent review in archive `VERIFICATION.md`.
+- Raw result checks: V1 TLS/TZDIR `zones=419`/CRL/createdump exit 255 & dumpable 0;
+  V2 webfull twice 23/23 (`dp-persist` new→reused, HTTP/3 + direct QUIC);
+  V3 MAUI drawn/a11y nodes=9/pixels/input exact `entry-text:x64probe`, final draws 14235;
+  V4 a11y status=1; V5 subwindow guard `code=801`; V6 601 s soak (PID 28622 alive),
+  hilog 6906 lines 0 fatal, three 1280x800 capture artifacts + layout; V7 durable WebView
+  offline `V7-HTML-OK` + HTTPS `https://example.com/` `offline=ok;https=ok`.
+- Deviations/limits: x86 build-script API contract fixture hit NU1102 on stock SDK runtime
+  pack metadata, reran with `DirectoryBuildTargetsPath` alignment (candidate materials
+  unchanged; future script should embed alignment); root-tap uiInput retried once;
+  webfull console has QUIC teardown debug stacks while result remains 23/23; V7 extra manual
+  screenshot and V0 build-side provenance/HAP/API logs were not in the result tar
+  (report-attested). Bounded feasibility only; no x64 release/GA claim.
+
 ## 3. What "start support" should mean (staged plan)
 
 | Stage | Scope | Exit criteria | Owner |

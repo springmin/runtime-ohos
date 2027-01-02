@@ -1,6 +1,12 @@
 # OpenHarmony .NET long-term platform work schedule
 
 **Date:** 2026-12-22
+**Updated (2027-01-02):** rebuilt candidate `1.0.25` / Sdk `1.0.12` completed stock
+KaihongOS 6.1.2.00 x86_64/API 23 VMware VM **V0–V7 PASS** (report sha256 `a7565859...`,
+result tar `14e5a361...`, evidence
+`/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102.tar.gz`
+sha256 `d0072554...`; §5i). Bounded x64 feasibility only; no release/GA claim; official 11.0.2
+packs still awaited (expected 2027-01-12).
 **Updated (2027-01-01):** x64/KaihongOS 6.1.2.00 VMware handoff regression for the synced
 12.0 / `1.0.24` / Sdk `1.0.11` candidate passed **V0–V7** (V7 optional supplemental
 WebView probe; V0–V6 offline, V7 accessed `https://example.com/` via VM NAT). Exact bundle/
@@ -608,6 +614,28 @@ fork/platform layer unless upstream policy changes explicitly.
   local branch `prep/x64-focus-merge-20270101` (`34287c3d404`) = `feature/openharmony` +
   r9 workflow pin cherry-pick; sdk-ohos no x64 source delta; frozen/prep/cleanup branches
   untouched; no release/tag/push.
+
+## 5i. 2027-01-02 x64 1.0.25 / Sdk 1.0.12 stock VM regression (V0–V7 PASS)
+
+- Handoff `x64-regression-handoff-1.0.25.zip` (sha256 `9ff21909...`) ran on stock
+  KaihongOS 6.1.2.00 x86_64/API 23 VM with candidate bundle
+  `openharmony-workload-1.0.25.tar.gz` (`cc04d93d...`) / Sdk 1.0.12 nupkg
+  (`eb250114...`); report `x64-1.0.25-regression-report.md` sha256 `a7565859...`; result
+  tar `x64-kit-results-20270102-064427.tar.gz` sha256 `14e5a361...` (2,739,638 B, 69 files).
+- V0 (target side) + V1–V7 PASS in independent review: TLS/TZ/CRL/zones=419/createdump
+  boundary; webfull twice 23/23 with dp-persist and HTTP/3/QUIC; MAUI drawn/a11y
+  nodes=9/pixels/input `entry-text:x64probe`; a11y provider status=1; subwindow guard
+  code=801; 600 s soak (601 s, PID 28622 alive, draws 14235), hilog 6906 lines 0 fatal,
+  capture three-piece 1280x800 + layout; durable V7 WebView offline `V7-HTML-OK` +
+  HTTPS `https://example.com/` `offline=ok;https=ok`.
+- Evidence archive
+  `.../openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102.tar.gz`
+  sha256 `d0072554e6f97369796e5246da6479aa6a1022bc89a7471997befd7d9d20363e`; details in
+  `ohos-workload/docs/openharmony-x64-1.0.25-regression-validation.md` and archive
+  `VERIFICATION.md`. Deviations: build-script API contract fixture first NU1102 on stock SDK,
+  reran with `DirectoryBuildTargetsPath` alignment; root-tap retried once; webfull QUIC
+  teardown debug stacks; V7 extra manual screenshot and V0 build provenance/HAP logs not in
+  result tar (report-attested). Candidate remains bounded feasibility, not release/GA.
 
 ## 6. Review cadence and evidence
 
