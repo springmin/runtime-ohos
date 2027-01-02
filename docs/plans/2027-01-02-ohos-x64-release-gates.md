@@ -8,7 +8,7 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
 
 | 门槛 | 当前状态 | 现有证据 | 阻塞 / 输入 |
 | --- | --- | --- | --- |
-| 1. bare-metal / KVM x86_64 时序、性能、长稳 | **部分验证 / 未关闭** | 2027-01-02 KVM（WSL2 嵌套 + Docker QEMU，`-enable-kvm -cpu host` 非 TCG）6.1.2.00 轮：V0/V1/V2/V4/V5/V6/V7 PASS，V3 原轮严格 FAIL（`3x64probe`）；后续诊断确认 `3` 为回归窗口下移 23 px 导致 `uitest inputText` 坐标 (277,509) 命中软键盘键 `3` 的测试输入污染，默认窗口 (277,486) 下 `inputtext`/`text` 均精确 `x64probe`，非产品逻辑回归；墙钟 809 s vs VMware 766 s（+5.6%，约 45 s 为 entry 等待，背景负载/单次，不作性能结论）；bare-metal 未执行；原 VMware 1.0.25 V0–V7、QEMU TCG 历史验证 | 需用安全输入路径（focus 后 `uiInput text x64probe` 或确认坐标在键盘上方）在安静原生 Linux KVM 与 bare-metal 复跑完整 V0–V7 并满足性能边界；当前本机 HarmonyOS aarch64 无 `/dev/kvm`，仅有 TCG |
+| 1. bare-metal / KVM x86_64 时序、性能、长稳 | **功能+长稳 KVM PASS；性能/bare-metal 未关闭** | 2027-01-02 KVM（WSL2 嵌套 + Docker QEMU，`-enable-kvm -cpu host` 非 TCG）6.1.2.00 轮：V0/V1/V2/V4/V5/V6/V7 PASS，V3 原轮严格 FAIL（`3x64probe`）；后续诊断确认 `3` 为回归窗口下移 23 px 导致 `uitest inputText` 坐标 (277,509) 命中软键盘键 `3` 的测试输入污染，默认窗口 (277,486) 下 `inputtext`/`text` 均精确 `x64probe`，非产品逻辑回归；墙钟 809 s vs VMware 766 s（+5.6%，约 45 s 为 entry 等待，背景负载/单次，不作性能结论）；bare-metal 未执行；原 VMware 1.0.25 V0–V7、QEMU TCG 历史验证 | 需用安全输入路径（focus 后 `uiInput text x64probe` 或确认坐标在键盘上方）在安静原生 Linux KVM 与 bare-metal 复跑完整 V0–V7 并满足性能边界；当前本机 HarmonyOS aarch64 无 `/dev/kvm`，仅有 TCG |
 | 2. API 26 通用 OpenHarmony 7.0 x86_64 镜像复评 | **未关闭** | API 23 stock VM 全量 V0–V7；API 23+ 同规则构建 | 需通用 API 26 x86_64 镜像（非仅 KaihongOS 6.1 API 23）；本地当前只有 KaihongOS 6.1 x86 rootfs/镜像 |
 | 3. 官方/社区 x64 MAUI workload pack | **外部等待** | 本地实验性 MAUI x64 pack/切片与 maui/webview 探针通过 | 上游 `dotnet/maui#42384` 仍未 disposition（2027-01-02 只读检查：open，0 comments，无 labels/assignees，updated 2026-12-24）；无官方/社区包 |
 | 4. 平台限制的发布支持策略（createdump / 多窗口） | **待产品确认** | stock API 23 实测：createdump unsupported；多窗口 fail-closed `code=801` | 需产品/支持负责人确认接受为已知限制，或等待平台提供可用契约/厂商变更 |
@@ -48,6 +48,17 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
   `.../evidence/x64-v3-entry-diagnostic-20270102/VERIFICATION.md`；文档/脚本
   `ohos-workload/docs/openharmony-x64-v3-entry-diagnostic.md`、
   `ohos-workload/test/x64-probes/kit/diagnose-entry-input.sh`。
+- **2027-01-02 safe-input KVM 复跑（WSL2 嵌套 + Docker QEMU）**：回传
+  `x64-kvm-safe-input-1.0.25-20270102.zip` sha256 `d2b01539...`；使用 overlay
+  `run-x64-regression.sh`（`uiInput text x64probe`）完成 **V0–V7 全部 PASS**，V3 精确
+  `entry-text:x64probe`、layout TextInput `x64probe`、origin 211,146；V6 602 s soak/PID
+  4189 alive/draws 16671/hilog 6159 fatal 0/capture 1280x800；V7 offline+HTTPS PASS。
+  总耗时 **749 s vs VMware 766 s（-17 s / -2.2%，在建议 <=5% 内）**。但环境仍为
+  WSL2 嵌套 + Docker QEMU、宿主机运行前 Lean `arm64-run` 约 83% 单核、运行后 load
+  26.77（无运行中采样）、仅单次运行、bare-metal 未执行；因此仅作为积极参考，**性能/
+  时序与 bare-metal 门槛仍 OPEN**。证据
+  `.../evidence/x64-kvm-safe-input-20270102/VERIFICATION.md`；文档
+  `ohos-workload/docs/openharmony-x64-kvm-safe-input-1.0.25-validation.md`。
 - 历史 QEMU TCG 阶段 2 证据存在；VMware、QEMU TCG 与 WSL2 嵌套 KVM 均不能替代安静原生
   Linux KVM/bare-metal 的时序与性能结论。
 
@@ -151,13 +162,11 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
 
 **当前阻塞：**
 
-- 门槛 1：WSL2 嵌套+Docker KVM 已有功能性/长稳参考（除原轮 V3 外 PASS）；V3 `3x64probe`
-  已诊断为 `inputText` 坐标点击软键盘 `3` 键的测试输入污染（非产品逻辑）；safe-input
-  回归驱动/overlay 已准备（`ohos-workload` `test/x64-probes/kit/run-x64-regression.sh`
-  改为 focus 后 `uiInput text x64probe`，overlay
-  `x64-kvm-safe-input-rerun-20270102.zip` sha256 `3aa07446...`，应用到既有 kit 副本后
-  `verify-x64-kit.sh` 通过），仍需在安静原生 Linux KVM 与 bare-metal 复跑完整 V0–V7 并
-  满足性能边界；本机无 x86_64 资源；
+- 门槛 1：safe-input overlay KVM（WSL2 嵌套 + Docker QEMU）复跑已 **V0–V7 全部 PASS**，
+  V3 精确 `entry-text:x64probe`，总耗时 749 s vs 766 s（-2.2%，在建议 <=5% 内）；但
+  宿主机存在 Lean `arm64-run` 背景任务（运行前 83% 单核、运行后 load 26.77）、单次运行、
+  无运行中 host 采样、非安静原生 KVM 且 **bare-metal 未执行**；仍需在安静原生 Linux KVM
+  与 bare-metal 复跑最终确认性能/时序与 bare-metal；本机无 x86_64 资源；
 - 门槛 2：无通用 API 26 x86_64 镜像；
 - 门槛 3：上游 MAUI API disposition 未完成；
 - 门槛 4：需产品/支持负责人确认限制策略。

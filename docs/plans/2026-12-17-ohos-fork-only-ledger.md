@@ -721,3 +721,28 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   template + overlay script/SHA256SUMS; applied to copy of archived kit verifies OK; HAPs
   unchanged; no old zip/evidence edits); `ohos-workload` @ `72bea31`. Gate 1 still OPEN
   pending quiet native KVM/bare-metal full V0–V7 rerun.
+
+
+## 2027-01-02 KVM safe-input full V0–V7 rerun review
+
+- Received/archived `x64-kvm-safe-input-1.0.25-20270102.zip` sha256
+  `d2b015399d0d9835a32f0018891eeec29185e62a033700bc899f54ad1f05c141` (2,644,239 B,
+  81 entries / 72 files; internal SHA256SUMS 70 entries pass) under
+  `.../evidence/x64-kvm-safe-input-20270102/` with `VERIFICATION.md`, ZIP, complete
+  extraction and SHA256SUMS.
+- Result tar sha `26c8629597279d25bc6834579e67afc4080f3d6d024ad11ca90cb3b2d60d92fa`,
+  log sha `4190cccc...`; extracted tree matches tar; overlay run script sha `54d36cf5...`
+  matches handoff; verify-x64-kit output OK twice. Same WSL2 nested + Docker QEMU KVM,
+  official ISO `cffc8420...`, origin 211,146/Entry 277,486; **V0–V7 all PASS**; V3 exact
+  `entry-text:x64probe` via `uiInput text x64probe`, layout TextInput `x64probe`,
+  `uitest.log` No Error, no 45 s wait; V1/V2/V4/V5/V6/V7 raw checks pass (V6 602 s soak,
+  PID 4189 alive, draws 16671, hilog 6159 fatal 0, capture 1280x800+layout, snapshot_display
+  OK; V7 offline+HTTPS PASS).
+- Timing independently recalculated: 749 s vs VMware 766 s (-17 s/-2.2%, within suggested
+  <=5%), stage 38/35/20/602/50 s. Caveats: WSL2 nested + Docker, host Lean `arm64-run`
+  ~83% single core before run, after-run load 26.77, single run, no during-run host sample,
+  no bare-metal. Gate 1: KVM functional/long-soak PASS; final performance/timing and
+  bare-metal still OPEN. Original KVM V3 strict FAIL retained; old kit/HAP/handoff/frozen
+  results unchanged. Docs `ohos-workload` @ `cf1775c` (new safe-input validation doc,
+  support matrix, KVM validation/diagnostic docs, guide); runtime release-gates doc,
+  schedule §5n, ledger updated.

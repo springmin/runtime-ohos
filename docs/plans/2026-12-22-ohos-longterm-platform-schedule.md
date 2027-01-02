@@ -736,6 +736,26 @@ fork/platform layer unless upstream policy changes explicitly.
   KVM validation doc, support matrix, guide KVM soft-keyboard caution; selftest 150/150;
   ohos-workload `feature/openharmony-12` @ `8f190e6`; no kit/system/frozen changes.
 
+## 5n. 2027-01-02 safe-input KVM full V0–V7 rerun
+
+- Received `x64-kvm-safe-input-1.0.25-20270102.zip` (sha256 `d2b01539...`, 2,644,239 B,
+  81 entries / 72 files; internal SHA256SUMS 70 entries pass); result tar sha
+  `26c86295...`, log sha `4190cccc...`; archived under
+  `.../evidence/x64-kvm-safe-input-20270102/` (`VERIFICATION.md`, zip, extracted, SHA256SUMS).
+- Overlay `run-x64-regression.sh` sha `54d36cf5...` matches handoff overlay; base HAP sums
+  unchanged; verify-x64-kit output OK twice; same WSL2 nested + Docker QEMU KVM, official
+  6.1.2.00 ISO `cffc8420...`, origin 211,146/Entry 277,486. **V0–V7 all PASS**; V3 uses
+  `uiInput text x64probe`, exact `entry-text:x64probe`, layout TextInput `x64probe`,
+  `uitest.log` No Error, no 45 s wait; V6 602 s soak/PID 4189 alive/draws 16671/hilog 6159
+  fatal 0/capture 1280x800+layout; V7 offline+HTTPS PASS. Timing 749 s vs VMware 766 s
+  (-17 s/-2.2%, within <=5%) but host background Lean arm64-run ~83% single core before run,
+  after-run load 26.77, single run, no during-run sample, no bare-metal.
+- Gate 1: KVM functional/long-soak PASS; final performance/timing and bare-metal still
+  OPEN (need quiet native Linux KVM or bare-metal rerun). Original KVM V3 strict-FAIL record
+  retained; old kit/HAP/handoff ZIP/frozen branches unchanged. Docs:
+  `ohos-workload/docs/openharmony-x64-kvm-safe-input-1.0.25-validation.md`, support matrix,
+  KVM validation/diagnostic docs, guide; `ohos-workload` @ `cf1775c`.
+
 ## 6. Review cadence and evidence
 
 - Re-check upstream PR/CI status and device/container evidence before each release or weekly

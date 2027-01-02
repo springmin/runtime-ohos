@@ -930,6 +930,23 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   (`uiInput text x64probe` after focus) full V0–V7 rerun on quiet native KVM/bare-metal;
   gate 1 remains OPEN (performance/bare-metal too). Docs `ohos-workload` @ `8f190e6`.
 
+### 2.15 2027-01-02 KVM safe-input full V0–V7 rerun
+
+- Received `x64-kvm-safe-input-1.0.25-20270102.zip` (sha256 `d2b01539...`, 2,644,239 B;
+  internal SHA256SUMS 70 entries pass), archived with `VERIFICATION.md` under
+  `.../evidence/x64-kvm-safe-input-20270102/`; result tar sha `26c86295...`, log sha
+  `4190cccc...`; overlay run script sha `54d36cf5...` matches handoff; old HAPs/kit sums
+  unchanged.
+- Same WSL2 nested + Docker QEMU KVM, official 6.1.2.00 ISO `cffc8420...`, origin
+  211,146/Entry 277,486: **V0–V7 all PASS**; V3 exact `entry-text:x64probe` via
+  `uiInput text x64probe`, layout TextInput `x64probe`, uitest No Error; V6 602 s soak/PID
+  4189 alive/draws 16671/hilog 6159 fatal 0/capture 1280x800; V7 offline+HTTPS PASS.
+- Timing 749 s vs VMware 766 s (-17 s/-2.2%, within <=5%) but WSL2 nested+Docker, host
+  Lean `arm64-run` ~83% single core before run, after-run load 26.77, single run, no
+  during-run sample, no bare-metal. Gate 1: KVM functional/long-soak PASS; final
+  performance/timing + bare-metal still OPEN. Original KVM V3 strict FAIL record retained.
+  Docs `ohos-workload` @ `cf1775c`; runtime release-gates/schedule §5n/ledger.
+
 ## 3. What "start support" should mean (staged plan)
 
 | Stage | Scope | Exit criteria | Owner |
