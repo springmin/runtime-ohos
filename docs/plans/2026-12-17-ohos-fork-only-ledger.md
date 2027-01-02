@@ -649,3 +649,35 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   host HarmonyOS aarch64, no `/dev/kvm` (QEMU TCG only); no API26 generic image locally;
   `dotnet/maui#42384` open/0 comments; x64 remains bounded feasibility (no release/GA
   claim). No new device tests/downloads/external actions.
+
+## 2027-01-02 KVM (WSL2 nested + Docker QEMU) x64 regression review
+
+- Received and archived `x64-kvm-baremetal-kvm-20270102.zip` sha256
+  `fdcb5455b6ad959d7017b4b1e5e749e33e7d18419a107aa0d4e57115adf97545`
+  (29,320,736 B, 236 entries / 214 files; internal `SHA256SUMS` 213 entries pass) under
+  `.../evidence/x64-kvm-6.1.2.00-20270102/` with `VERIFICATION.md`, original ZIP, complete
+  extraction and `SHA256SUMS`.
+- Environment independently checked from raw host capture: WSL2 Linux x86_64
+  (`6.18.64.2-microsoft-standard-WSL2`, i7-12700H), `/dev/kvm`, `kvm_intel`/`kvm`,
+  `nested=Y`, vmx 40; QEMU 10.0.13 Debian13 Docker with `--device /dev/kvm`,
+  `-enable-kvm -machine q35 -cpu host -smp 4 -m 8192`, OVMF 4M, virtio, 1280x800 VNC,
+  user-mode NAT. KVM acceleration real (not TCG), but not native Linux KVM host and not
+  bare-metal. Official 6.1.2.00 ISO sha `cffc8420...` fresh-installed; 6.1.1.17 was old
+  ISO `033d9fc7...` pre-trial; OTA failed.
+- Main 6.1.2.00 round result tar sha `8bbf2845...`, log sha `6c9b0328...`:
+  V0/V1/V2/V4/V5/V6/V7 PASS; **V3 strict FAIL** `entry-text:3x64probe` (layout text
+  `3x64probe`, both KVM rounds; `uitest.log` No Error; root cause TBD; initial draws=2 is
+  within `draws>=1`). V6 600 s soak epoch 601 s, PID 4723 alive, draws 15337, hilog 6178
+  lines fatal 0, capture 1280x800 + layout, snapshot_display OK; V7 HTTPS PASS and
+  screenshot sha `f379f13d...` viewed (example.com page). Pre-trial 6.1.1.17 V3 same
+  failure, other V0–V7 PASS, hilog 6256/0; first locked-screen attempt log timeout/RC=1
+  (no `10106102` text in log).
+- Timing independently recalculated: VMware baseline 766 s; KVM 6.1.2.00 809 s (+43 s /
+  +5.6%), 6.1.1.17 820 s (+54 s / +7.0%); 6.1.2.00 input step includes ~45 s exact-match
+  wait; subtract-only 764 s (-0.3%) still not valid due V3 fail, different input scope,
+  single run, `arm64-run`/Lean 100% CPU host background load, WSL2 nested+Docker, different
+  install disks. Gate 1 (bare-metal/KVM timing/perf/soak) remains OPEN; bare-metal not
+  run; need quiet native KVM + bare-metal rerun and investigate `3x64probe`.
+- Docs updated: `ohos-workload/docs/openharmony-x64-kvm-6.1.2.00-validation.md`,
+  support matrix, result template V3 acceptance (`draws>=1`), runtime release-gates doc,
+  schedule §5l, ledger; no code/frozen-branch/11.0.2/handoff ZIP changes.

@@ -8,7 +8,7 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
 
 | 门槛 | 当前状态 | 现有证据 | 阻塞 / 输入 |
 | --- | --- | --- | --- |
-| 1. bare-metal / KVM x86_64 时序、性能、长稳 | **未关闭** | stock KaihongOS 6.1.2.00 x86_64/API 23 VMware VM V0–V7（1.0.25/Sdk 1.0.12）；QEMU TCG 阶段 2 历史验证 | 需 x86_64 bare-metal 或 KVM 加速环境；当前本机为 HarmonyOS aarch64，无 `/dev/kvm`，仅有 `qemu-system-x86_64`（TCG） |
+| 1. bare-metal / KVM x86_64 时序、性能、长稳 | **部分验证 / 未关闭** | 2027-01-02 KVM（WSL2 嵌套 + Docker QEMU，`-enable-kvm -cpu host` 非 TCG）6.1.2.00 轮：V0/V1/V2/V4/V5/V6/V7 PASS，V3 严格 entry FAIL（`3x64probe`）；墙钟 809 s vs VMware 766 s（+5.6%，约 45 s 为 entry 等待，背景负载/单次，不作性能结论）；bare-metal 未执行；原 VMware 1.0.25 V0–V7、QEMU TCG 历史验证 | 需安静的原生 Linux KVM 宿主机与 bare-metal x86_64 复跑；需排查 KVM 下 Entry 首字符 `3` 偏差；当前本机 HarmonyOS aarch64 无 `/dev/kvm`，仅有 TCG |
 | 2. API 26 通用 OpenHarmony 7.0 x86_64 镜像复评 | **未关闭** | API 23 stock VM 全量 V0–V7；API 23+ 同规则构建 | 需通用 API 26 x86_64 镜像（非仅 KaihongOS 6.1 API 23）；本地当前只有 KaihongOS 6.1 x86 rootfs/镜像 |
 | 3. 官方/社区 x64 MAUI workload pack | **外部等待** | 本地实验性 MAUI x64 pack/切片与 maui/webview 探针通过 | 上游 `dotnet/maui#42384` 仍未 disposition（2027-01-02 只读检查：open，0 comments，无 labels/assignees，updated 2026-12-24）；无官方/社区包 |
 | 4. 平台限制的发布支持策略（createdump / 多窗口） | **待产品确认** | stock API 23 实测：createdump unsupported；多窗口 fail-closed `code=801` | 需产品/支持负责人确认接受为已知限制，或等待平台提供可用契约/厂商变更 |
@@ -26,8 +26,18 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
   HTTP/3/QUIC，V3 MAUI 绘制/a11y/像素/输入，V4 a11y status=1，V5 subwindow
   fail-closed `code=801`，V6 601 s soak（PID 28622 alive，hilog 6906 行 fatal 0，
   capture 三件套 1280×800），V7 WebView 离线+HTTPS `offline=ok;https=ok`。
-- 历史 QEMU TCG 阶段 2 证据存在；VMware 与 QEMU TCG 均不能替代 bare-metal/KVM 的时序与
-  性能结论。
+- **2027-01-02 KVM attempt（WSL2 嵌套 + Docker QEMU，KaihongOS 6.1.2.00 全新 ISO
+  安装）**：回传 `x64-kvm-baremetal-kvm-20270102.zip` sha256 `fdcb5455...`；
+  `-enable-kvm -cpu host` 已确认（非 TCG）；主轮 6.1.2.00 的 V0/V1/V2/V4/V5/V6/V7
+  PASS，V3 严格 `entry-text:x64probe` FAIL（实际 `3x64probe`，layout 文本一致；两轮
+  KVM 均复现，`uitest.log` No Error，根因待排查）。墙钟 809 s vs VMware 766 s
+  （+5.6%；其中约 45 s 为 entry 超时等待，减该等待约 764 s/-0.3%），但 host-load 显示
+  `arm64-run`/Lean 100% CPU 背景负载、WSL2 嵌套/Docker、单次运行、且 6.1.1.17/6.1.2.00
+  不同全新安装盘，不能作为性能结论。bare-metal 未执行；门槛 1 仍 OPEN。
+  详细复核见 `ohos-workload/docs/openharmony-x64-kvm-6.1.2.00-validation.md` 与
+  `.../evidence/x64-kvm-6.1.2.00-20270102/VERIFICATION.md`。
+- 历史 QEMU TCG 阶段 2 证据存在；VMware、QEMU TCG 与 WSL2 嵌套 KVM 均不能替代安静原生
+  Linux KVM/bare-metal 的时序与性能结论。
 
 **本机只读核查（2027-01-02）：**
 
@@ -129,7 +139,9 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
 
 **当前阻塞：**
 
-- 门槛 1：无本机 x86_64 bare-metal/KVM 资源；
+- 门槛 1：WSL2 嵌套+Docker KVM 已有功能性/长稳参考（除 V3 entry 外 PASS），但需安静
+  原生 Linux KVM 与 bare-metal 复跑，并排查 KVM 下 Entry 首字符 `3` 偏差；本机无 x86_64
+  资源；
 - 门槛 2：无通用 API 26 x86_64 镜像；
 - 门槛 3：上游 MAUI API disposition 未完成；
 - 门槛 4：需产品/支持负责人确认限制策略。

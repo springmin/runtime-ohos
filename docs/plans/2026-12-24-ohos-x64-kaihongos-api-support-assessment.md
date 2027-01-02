@@ -892,6 +892,26 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   cross-evidence); V7 screenshot and build provenance/HAP/API logs now independently
   verified from full submission. Bounded feasibility only; no x64 release/GA claim.
 
+### 2.13 2027-01-02 KVM (WSL2 nested + Docker QEMU) attempt
+
+- Received `x64-kvm-baremetal-kvm-20270102.zip` (sha256 `fdcb5455...`, 29,320,736 B,
+  internal SHA256SUMS 213 entries pass); archived with `VERIFICATION.md` under
+  `.../evidence/x64-kvm-6.1.2.00-20270102/`.
+- Environment: WSL2 x86_64 (i7-12700H, `/dev/kvm`, nested KVM, vmx 40), QEMU 10.0.13 in
+  Debian 13 Docker, `-enable-kvm -machine q35 -cpu host -smp 4 -m 8192`, OVMF, virtio,
+  1280x800; official KaihongOS 6.1.2.00 ISO (`cffc8420...`) fresh install; 6.1.1.17 old ISO
+  `033d9fc7...` pre-trial (OTA failed). KVM not TCG, but not native Linux KVM host nor
+  bare-metal.
+- Main 6.1.2.00: V0/V1/V2/V4/V5/V6/V7 PASS; V3 strict FAIL (`entry-text:3x64probe`
+  reproducible in both KVM rounds; layout text confirms; `uitest.log` No Error; root cause
+  TBD). V6 601 s soak/PID 4723 alive/draws 15337/hilog 6178 fatal 0/capture 1280x800; V7
+  HTTPS PASS and screenshot `f379f13d...` viewed.
+- Timing: VMware baseline 766 s; KVM 6.1.2.00 809 s (+5.6%), 6.1.1.17 820 s (+7.0%);
+  includes ~45 s entry wait; background Lean/arm64-run 100% CPU, WSL2 nested/Docker and
+  single run invalidate strict performance conclusions. Gate 1 remains OPEN; bare-metal
+  still pending; need quiet native KVM/bare-metal rerun and `3x64probe` investigation.
+  Docs: `ohos-workload/docs/openharmony-x64-kvm-6.1.2.00-validation.md`.
+
 ## 3. What "start support" should mean (staged plan)
 
 | Stage | Scope | Exit criteria | Owner |
