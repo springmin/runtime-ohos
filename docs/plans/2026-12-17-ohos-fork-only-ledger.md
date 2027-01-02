@@ -631,3 +631,21 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   confirmation -> separate x64 workload release/tag decision (1.0.25/Sdk 1.0.12 unpublished,
   asset set 2 prerelease). No x64 merge into 11.0.2 branches. Frozen/cleanup branch hashes
   rechecked unchanged; no release/tag/upstream action.
+- Fixed handoff script end-to-end rehearsal (2027-01-02): isolated SDK copy `12.0.100`,
+  OHOS toolchain 26.0.0.38, full 506-entry tzdata extracted from archived x86 tlsdiag HAP,
+  `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`; script `b21d838` ran 108 s: installed
+  `openharmony 1.0.25/12.0.100` + Sdk 1.0.12; contract temp `Directory.Build.targets` sha
+  `f3eb17b967ab...` equals x86 `build/dir-runtime-align.targets`; API22 fail/API23
+  Build succeeded 0 warnings/0 errors (no NU1102); 4 HAPs built/signed/verified
+  (`verify-x64-haps.py` PASS twice, 4 `verify-app success`), kit checksums and
+  `verify-x64-kit.sh` PASS. Evidence
+  `.../evidence/handoff-script-fix-validation-20270102/` (`VALIDATION.md`, log sha
+  `2fb5b789...`, provenance `357a7e70...`, contract logs/targets, kit sums; `SHA256SUMS`
+  verified, top archive `SHA256SUMS` 260 entries). Docs updated in `ohos-workload` @
+  `79c7ce5`; delivered handoff ZIP `9ff21909...` unchanged.
+- Added `2027-01-02-ohos-x64-release-gates.md` (medium-term gates): bare-metal/KVM,
+  API26 generic x86_64 image, official/community x64 MAUI workload pack, and product
+  acceptance of createdump/multi-window limitations. Read-only check 2027-01-02: local
+  host HarmonyOS aarch64, no `/dev/kvm` (QEMU TCG only); no API26 generic image locally;
+  `dotnet/maui#42384` open/0 comments; x64 remains bounded feasibility (no release/GA
+  claim). No new device tests/downloads/external actions.

@@ -676,6 +676,23 @@ fork/platform layer unless upstream policy changes explicitly.
   `prep/l7-cleanup-11.0.102` `70f1ae5`, `prep/11.0.102` `e31ebbe`, `prep/11.0.2` `b670ce2`).
   `ohos-workload feature/openharmony-12` @ `b21d838`; no release/tag/pin change.
 
+## 5k. 2027-01-02 x64 medium-term release gates
+
+- Added `2027-01-02-ohos-x64-release-gates.md` (status/exit criteria for the four gates
+  before any x64 release/GA claim): bare-metal/KVM timing/performance/soak; API 26 generic
+  OpenHarmony 7.0 x86_64 image revalidation; official/community x64 MAUI workload pack;
+  product acceptance of createdump/multi-window platform limitations.
+- Read-only checks on 2027-01-02: local host is HarmonyOS aarch64 with no `/dev/kvm`
+  (QEMU TCG only); no API 26 generic x86_64 image in local resources; `dotnet/maui#42384`
+  still open with 0 comments/no disposition; createdump unsupported and multi-window
+  fail-closed `code=801` remain current stock API 23 boundaries. No new device tests,
+  downloads, or external actions; x64 remains bounded feasibility.
+- Fixed handoff script (`ohos-workload` @ `b21d838`) completed end-to-end local rehearsal
+  on 2027-01-02 (108 s): embedded contract `Directory.Build.targets` sha `f3eb17b9...`
+  matches x86 workaround byte-for-byte; API22 fail / API23 pass; 4 HAP build/sign/verify
+  and kit self-check PASS (evidence
+  `.../evidence/handoff-script-fix-validation-20270102/`; docs update `79c7ce5`).
+
 ## 6. Review cadence and evidence
 
 - Re-check upstream PR/CI status and device/container evidence before each release or weekly
