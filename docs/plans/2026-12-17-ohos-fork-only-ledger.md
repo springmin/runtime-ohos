@@ -681,3 +681,11 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
 - Docs updated: `ohos-workload/docs/openharmony-x64-kvm-6.1.2.00-validation.md`,
   support matrix, result template V3 acceptance (`draws>=1`), runtime release-gates doc,
   schedule §5l, ledger; no code/frozen-branch/11.0.2/handoff ZIP changes.
+- V3 follow-up diagnostic prepared (2027-01-02): raw hilog shows
+  `InputMethodAbility: textChange: text=3` before first physical `keyDown x` with no
+  `keyDown 2003`; KVM Entry screen (277,509) is 23 px lower than VMware (277,486), after
+  focus soft keyboard is visible; hypothesis to verify: `uitest inputText <x> <y>` click
+  hits soft keyboard key `3`. Added `ohos-workload/docs/openharmony-x64-v3-entry-diagnostic.md`
+  and target script `test/x64-probes/kit/diagnose-entry-input.sh` (`inputtext` vs `text`
+  variants + keyboard screenshot/layout/hilog); selftest-x64-probes 150/150; docs commit
+  `ohos-workload` `f145724`; no kit/system changes.

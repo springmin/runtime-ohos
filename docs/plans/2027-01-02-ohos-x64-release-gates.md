@@ -36,6 +36,12 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
   不同全新安装盘，不能作为性能结论。bare-metal 未执行；门槛 1 仍 OPEN。
   详细复核见 `ohos-workload/docs/openharmony-x64-kvm-6.1.2.00-validation.md` 与
   `.../evidence/x64-kvm-6.1.2.00-20270102/VERIFICATION.md`。
+  后续最小化诊断（2027-01-02）：原始 hilog 显示 `InputMethodAbility: textChange: text=3`
+  出现在首个物理 `keyDown x` 之前且无 `keyDown 2003`，Entry 屏幕坐标 KVM (277,509) 比
+  VMware (277,486) 低 23 px；优先验证 `uitest inputText` 坐标点击与软键盘重叠假说。
+  操作单与目标机脚本：`ohos-workload/docs/openharmony-x64-v3-entry-diagnostic.md`、
+  `ohos-workload/test/x64-probes/kit/diagnose-entry-input.sh`（`text` 路径对照 + 键盘截图，
+  不修改交付 kit/系统）。
 - 历史 QEMU TCG 阶段 2 证据存在；VMware、QEMU TCG 与 WSL2 嵌套 KVM 均不能替代安静原生
   Linux KVM/bare-metal 的时序与性能结论。
 
