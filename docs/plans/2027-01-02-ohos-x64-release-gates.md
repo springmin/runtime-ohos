@@ -8,7 +8,7 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
 
 | 门槛 | 当前状态 | 现有证据 | 阻塞 / 输入 |
 | --- | --- | --- | --- |
-| 1. bare-metal / KVM x86_64 时序、性能、长稳 | **部分验证 / 未关闭** | 2027-01-02 KVM（WSL2 嵌套 + Docker QEMU，`-enable-kvm -cpu host` 非 TCG）6.1.2.00 轮：V0/V1/V2/V4/V5/V6/V7 PASS，V3 严格 entry FAIL（`3x64probe`）；墙钟 809 s vs VMware 766 s（+5.6%，约 45 s 为 entry 等待，背景负载/单次，不作性能结论）；bare-metal 未执行；原 VMware 1.0.25 V0–V7、QEMU TCG 历史验证 | 需安静的原生 Linux KVM 宿主机与 bare-metal x86_64 复跑；需排查 KVM 下 Entry 首字符 `3` 偏差；当前本机 HarmonyOS aarch64 无 `/dev/kvm`，仅有 TCG |
+| 1. bare-metal / KVM x86_64 时序、性能、长稳 | **部分验证 / 未关闭** | 2027-01-02 KVM（WSL2 嵌套 + Docker QEMU，`-enable-kvm -cpu host` 非 TCG）6.1.2.00 轮：V0/V1/V2/V4/V5/V6/V7 PASS，V3 原轮严格 FAIL（`3x64probe`）；后续诊断确认 `3` 为回归窗口下移 23 px 导致 `uitest inputText` 坐标 (277,509) 命中软键盘键 `3` 的测试输入污染，默认窗口 (277,486) 下 `inputtext`/`text` 均精确 `x64probe`，非产品逻辑回归；墙钟 809 s vs VMware 766 s（+5.6%，约 45 s 为 entry 等待，背景负载/单次，不作性能结论）；bare-metal 未执行；原 VMware 1.0.25 V0–V7、QEMU TCG 历史验证 | 需用安全输入路径（focus 后 `uiInput text x64probe` 或确认坐标在键盘上方）在安静原生 Linux KVM 与 bare-metal 复跑完整 V0–V7 并满足性能边界；当前本机 HarmonyOS aarch64 无 `/dev/kvm`，仅有 TCG |
 | 2. API 26 通用 OpenHarmony 7.0 x86_64 镜像复评 | **未关闭** | API 23 stock VM 全量 V0–V7；API 23+ 同规则构建 | 需通用 API 26 x86_64 镜像（非仅 KaihongOS 6.1 API 23）；本地当前只有 KaihongOS 6.1 x86 rootfs/镜像 |
 | 3. 官方/社区 x64 MAUI workload pack | **外部等待** | 本地实验性 MAUI x64 pack/切片与 maui/webview 探针通过 | 上游 `dotnet/maui#42384` 仍未 disposition（2027-01-02 只读检查：open，0 comments，无 labels/assignees，updated 2026-12-24）；无官方/社区包 |
 | 4. 平台限制的发布支持策略（createdump / 多窗口） | **待产品确认** | stock API 23 实测：createdump unsupported；多窗口 fail-closed `code=801` | 需产品/支持负责人确认接受为已知限制，或等待平台提供可用契约/厂商变更 |
@@ -36,12 +36,18 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
   不同全新安装盘，不能作为性能结论。bare-metal 未执行；门槛 1 仍 OPEN。
   详细复核见 `ohos-workload/docs/openharmony-x64-kvm-6.1.2.00-validation.md` 与
   `.../evidence/x64-kvm-6.1.2.00-20270102/VERIFICATION.md`。
-  后续最小化诊断（2027-01-02）：原始 hilog 显示 `InputMethodAbility: textChange: text=3`
-  出现在首个物理 `keyDown x` 之前且无 `keyDown 2003`，Entry 屏幕坐标 KVM (277,509) 比
-  VMware (277,486) 低 23 px；优先验证 `uitest inputText` 坐标点击与软键盘重叠假说。
-  操作单与目标机脚本：`ohos-workload/docs/openharmony-x64-v3-entry-diagnostic.md`、
-  `ohos-workload/test/x64-probes/kit/diagnose-entry-input.sh`（`text` 路径对照 + 键盘截图，
-  不修改交付 kit/系统）。
+  后续最小化诊断（2027-01-02，已回传并复核）：回传 ZIP `x64-v3-entry-diag-kvm-20270102.zip`
+  sha256 `28e92458...`；同一 KVM 默认窗口 origin 211,146 → Entry (277,486) 下，A
+  `inputtext` 与 B `text` 均精确 `entry-text:x64probe`（无前导 `3`，hilog 首键 keyCode=2040
+  (x)）；原始 `focus-keyboard.png` 显示软键盘数字键 `3` 区域约 x=263..383、y=488..519，
+  回归坐标 (277,509) 位于键区内、诊断坐标 (277,486) 在键区上方。**根因确认：回归窗口
+  下移 23 px 使 `uitest inputText` 坐标点击命中软键盘 `3` 键；不是 MAUI 产品逻辑/ISO/IME/
+  QEMU 输入设备问题。** 23 px 下移的具体窗口管理器触发序列未在诊断中独立复现（默认
+  窗口返回 211,146），仅该触发条件仍属推断；原回归 V3 严格 FAIL 保留，需要安全输入路径
+  完整复跑。证据
+  `.../evidence/x64-v3-entry-diagnostic-20270102/VERIFICATION.md`；文档/脚本
+  `ohos-workload/docs/openharmony-x64-v3-entry-diagnostic.md`、
+  `ohos-workload/test/x64-probes/kit/diagnose-entry-input.sh`。
 - 历史 QEMU TCG 阶段 2 证据存在；VMware、QEMU TCG 与 WSL2 嵌套 KVM 均不能替代安静原生
   Linux KVM/bare-metal 的时序与性能结论。
 
@@ -145,8 +151,9 @@ x64 从可行性推进到正式发布前仍需关闭的四类门槛、当前阻�
 
 **当前阻塞：**
 
-- 门槛 1：WSL2 嵌套+Docker KVM 已有功能性/长稳参考（除 V3 entry 外 PASS），但需安静
-  原生 Linux KVM 与 bare-metal 复跑，并排查 KVM 下 Entry 首字符 `3` 偏差；本机无 x86_64
+- 门槛 1：WSL2 嵌套+Docker KVM 已有功能性/长稳参考（除原轮 V3 外 PASS）；V3 `3x64probe`
+  已诊断为 `inputText` 坐标点击软键盘 `3` 键的测试输入污染（非产品逻辑），但需用安全输入
+  路径在安静原生 Linux KVM 与 bare-metal 复跑完整 V0–V7 并满足性能边界；本机无 x86_64
   资源；
 - 门槛 2：无通用 API 26 x86_64 镜像；
 - 门槛 3：上游 MAUI API disposition 未完成；

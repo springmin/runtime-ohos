@@ -713,6 +713,29 @@ fork/platform layer unless upstream policy changes explicitly.
   docs `ohos-workload/docs/openharmony-x64-kvm-6.1.2.00-validation.md`; support matrix and
   release-gates doc updated; x64 remains bounded feasibility.
 
+## 5m. 2027-01-02 KVM V3 entry diagnostic result
+
+- Received `x64-v3-entry-diag-kvm-20270102.zip` (sha256 `28e92458...`, 6,849,412 B,
+  66 entries, internal SHA256SUMS 61 entries pass); archived under
+  `.../evidence/x64-v3-entry-diagnostic-20270102/` (`VERIFICATION.md`, zip, extracted,
+  SHA256SUMS).
+- Same KVM 6.1.2.00/WSL2+Docker QEMU, official ISO `cffc8420...`, `uitest 6.0.2.3`
+  (`/system/bin/uitest` sha `a3b47a94...`), input devices unchanged; default window origin
+  211,146 -> Entry (277,486). Variant A `inputtext` and B `text` both produced exact
+  `entry-text:x64probe`; layout TextInput `x64probe`; hilog first key keyCode=2040 (x), no
+  leading `textChange: text=3`.
+- Mechanism confirmed: regression window origin 211,169 -> Entry (277,509) lies inside soft
+  keyboard key `3` bbox (~x=263..383, y=488..519; viewed raw `focus-keyboard.png` and
+  annotated image); `uitest inputText <x> <y>` clicks target coordinate first, hitting key 3;
+  `text` does not click. Thus `3x64probe` is test-input coordinate pollution, not product
+  V3 logic/ISO/IME/QEMU input-device regression. Residual: exact trigger for 23 px window
+  shift was not independently reproduced (default returned 211,146); original strict V3
+  FAIL record retained. Gate 1 still OPEN; need full V0–V7 rerun with safe input path
+  (focus then `uiInput text x64probe` or verified coordinates) on quiet native KVM/bare-metal.
+- Docs/scripts updated: `ohos-workload/docs/openharmony-x64-v3-entry-diagnostic.md`,
+  KVM validation doc, support matrix, guide KVM soft-keyboard caution; selftest 150/150;
+  ohos-workload `feature/openharmony-12` @ `8f190e6`; no kit/system/frozen changes.
+
 ## 6. Review cadence and evidence
 
 - Re-check upstream PR/CI status and device/container evidence before each release or weekly

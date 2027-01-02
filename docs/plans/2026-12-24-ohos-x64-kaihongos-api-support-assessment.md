@@ -912,6 +912,24 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   still pending; need quiet native KVM/bare-metal rerun and `3x64probe` investigation.
   Docs: `ohos-workload/docs/openharmony-x64-kvm-6.1.2.00-validation.md`.
 
+### 2.14 2027-01-02 KVM V3 entry diagnostic result
+
+- Received `x64-v3-entry-diag-kvm-20270102.zip` (sha256 `28e92458...`, 6,849,412 B;
+  internal SHA256SUMS 61 entries pass), archived with `VERIFICATION.md` under
+  `.../evidence/x64-v3-entry-diagnostic-20270102/`.
+- Same KVM 6.1.2.00/WSL2+Docker QEMU, uitest 6.0.2.3, input devices unchanged; default
+  diagnostic window origin 211,146 -> Entry (277,486): A `inputtext` and B `text` both
+  exact `entry-text:x64probe` with layout TextInput `x64probe`; hilog first key keyCode=2040
+  (x), no leading 3. Raw `focus-keyboard.png`/annotated image viewed: soft keyboard key 3
+  bbox ~x=263..383, y=488..519; regression coordinate (277,509) inside key 3; diagnostic
+  (277,486) above keys.
+- Root cause confirmed: regression window 23 px lower caused `uitest inputText <x> <y>`
+  coordinate click to hit soft keyboard key 3 (test-input pollution), not MAUI product
+  logic/ISO/IME/QEMU input-device regression. Residual: exact 23 px window-shift trigger not
+  reproduced in diagnostic; original KVM V3 strict FAIL kept. Need safe input path
+  (`uiInput text x64probe` after focus) full V0–V7 rerun on quiet native KVM/bare-metal;
+  gate 1 remains OPEN (performance/bare-metal too). Docs `ohos-workload` @ `8f190e6`.
+
 ## 3. What "start support" should mean (staged plan)
 
 | Stage | Scope | Exit criteria | Owner |

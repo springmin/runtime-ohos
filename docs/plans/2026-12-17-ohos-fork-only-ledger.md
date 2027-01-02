@@ -689,3 +689,27 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   and target script `test/x64-probes/kit/diagnose-entry-input.sh` (`inputtext` vs `text`
   variants + keyboard screenshot/layout/hilog); selftest-x64-probes 150/150; docs commit
   `ohos-workload` `f145724`; no kit/system changes.
+
+## 2027-01-02 KVM V3 entry diagnostic result (root cause confirmed)
+
+- Received and archived `x64-v3-entry-diag-kvm-20270102.zip` sha256
+  `28e92458d3235dbbf3179b1b7eead80d238309231d73aac49db02b47a2fa241b`
+  (6,849,412 B, 66 entries; internal SHA256SUMS 61 entries pass) under
+  `.../evidence/x64-v3-entry-diagnostic-20270102/` with `VERIFICATION.md`, original ZIP,
+  complete extraction and SHA256SUMS.
+- Raw results: same KVM 6.1.2.00/WSL2+Docker QEMU, official ISO `cffc8420...`, uitest
+  6.0.2.3 (`a3b47a94...`), input devices unchanged. Default diagnostic window origin 211,146
+  -> Entry (277,486): A `inputtext` tar sha `aa3fec9d...` and B `text` tar sha `6aed6aa1...`
+  both exact `entry-text:x64probe` with layout TextInput `x64probe`; hilog begins with
+  keyCode=2040 (x), no leading textChange=3. Raw `focus-keyboard.png` and annotated image
+  viewed: soft keyboard key 3 bbox ~x=263..383, y=488..519; regression coordinate (277,509)
+  is inside key 3; diagnostic coordinate (277,486) is above keys. Confirmed root cause:
+  regression window 23 px lower -> `uitest inputText <x> <y>` coordinate click hit soft
+  keyboard key 3 before key injection; `text` (focused injection) avoids coordinate click.
+  Not MAUI product logic/ISO/IME/QEMU input-device regression. Residual: exact 23 px window
+  shift trigger not reproduced in default-position diagnostic (default 211,146); original
+  KVM V3 strict FAIL retained. Need clean full V0–V7 rerun using safe input path on quiet
+  native KVM/bare-metal; gate 1 remains OPEN (perf/bare-metal too).
+- Docs updated: `ohos-workload/docs/openharmony-x64-v3-entry-diagnostic.md`, KVM validation
+  doc V3/root cause, support matrix, guide soft-keyboard caution; selftest 150/150;
+  `ohos-workload` @ `8f190e6`; no code/kit/frozen/11.0.2/handoff-ZIP changes.
