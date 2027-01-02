@@ -557,8 +557,21 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   `a7565859531b81afe9b88aa40b1cb5789f7b8180235425cf25bde97cdeae0e4d`; result tar
   `x64-kit-results-20270102-064427.tar.gz` sha256
   `14e5a3617c8b1d114e6423c3de82de155d7b3d74013438c2f79ddd4e68462420` (2,739,638 B,
-  69 files).
-- V0 target side + V1–V7 independently verified from raw results: V1 TLS/TZ/CRL/TZDIR
+  69 tar entries / 61 regular files). Full submission ZIP
+  `x64-1.0.25-regression-20270102.zip` sha256
+  `07e64d0b89fef8a922276839b1ee63e9f890dcf111e5e4ff0b514858588bcf48` (399,349,062 B,
+  96 zip entries, 85 extracted files) supplies the same report/result tar plus
+  `x64-v7-1.0.25-screen.png` (sha256 `23ef4ab6...`, 1280x800 RGBA PNG; viewed: actual
+  `x64hap-webview` example.com multilingual page), `regression-1.0.25-run.log`, and
+  complete `build/` (provenance, build log, API22/23 logs, `dir-runtime-align.targets`,
+  `x64-kit-1.0.25` + tar, handoff hash).
+- V0 build-side+target-side + V1–V7 independently verified from raw data: Sdk nupkg
+  host/abc hashes recomputed; API22 log exact `requires API 23 or later`, API23 log
+  Build succeeded 0 warnings/0 errors; 4 signed HAP hashes match report/provenance/
+  kit `SHA256SUMS`, kit tar matches extracted dir and kit scripts/docs match handoff,
+  signed-HAP `verify-x64-haps.py` PASS; build log records 4 `verify-app success`;
+  all 4 target installs succeeded and bm-dumps show `os_integration`/`release`;
+  V1 TLS/TZ/CRL/TZDIR
   `zones=419` and createdump/`dumpable_before=0` boundary; V2 webfull twice
   `passed=23 failed=0` with `dp-persist` new→reused and HTTP/3/QUIC; V3 MAUI
   `state=drawn` (initial draws=6, final 14235), 9-node a11y roles, pixel `FF6B35FF`/
@@ -569,15 +582,20 @@ tracking link (when one exists), why it is not in upstream yet, and the exit con
   HTTPS `https://example.com/` `Example_Domain` and `offline=ok;https=ok`.
 - Independent verification archived at
   `/storage/Users/currentUser/ohos-evidence/openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102/`
-  (`VERIFICATION.md`, report, result tar, extracted files) and tar
+  (`VERIFICATION.md`, report, result tar, extracted results, full ZIP under `full/` and
+  complete extracted tree, `SHA256SUMS`); first partial submission tar
   `evidence/x64-1.0.25-regression-20270102.tar.gz` sha256
-  `d0072554e6f97369796e5246da6479aa6a1022bc89a7471997befd7d9d20363e`.
+  `d0072554e6f97369796e5246da6479aa6a1022bc89a7471997befd7d9d20363e` kept as history.
 - Deviations/limits: x86 build machine first hit NU1102 in the handoff build script API
   contract fixture on stock SDK runtime-pack metadata and reran with
   `DirectoryBuildTargetsPath` runtime alignment (candidate bundle/Sdk/probe/signing
-  unchanged; future handoff script should embed the alignment targets); root-tap uiInput
-  retried once before `tapped`; webfull console has QUIC teardown debug stacks while result
-  is 23/23; V7 extra manual screenshot and build-side provenance/HAP/API logs were not in
-  the received result tar (report-attested; target-side evidence verified). Bounded x64
-  feasibility only; no x64 release/GA claim; release assets and frozen/cleanup branches
-  untouched.
+  unchanged; supplied build log is the successful rerun, first failed log not provided;
+  future handoff script should embed alignment targets); root-tap uiInput retried once
+  before `tapped`; webfull console has QUIC teardown debug stacks while result is 23/23;
+  local ARM64 `hap-sign-tool` 26.0.0.38 `verify-app` returns -106 extensionNum/
+  merkleTreeExtension on these HAPs (tool compatibility; build-log verify-app success,
+  target install success + release/os_integration bm-dumps and signed-HAP
+  verify-x64-haps.py provide cross-evidence); hilog has 36 existing platform noise lines.
+  V7 screenshot and build-side provenance/HAP/API logs are now independently verified
+  from the full submission. Bounded x64 feasibility only; no x64 release/GA claim;
+  release assets and frozen/cleanup branches untouched.

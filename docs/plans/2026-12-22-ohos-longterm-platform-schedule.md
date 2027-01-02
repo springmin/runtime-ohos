@@ -621,21 +621,33 @@ fork/platform layer unless upstream policy changes explicitly.
   KaihongOS 6.1.2.00 x86_64/API 23 VM with candidate bundle
   `openharmony-workload-1.0.25.tar.gz` (`cc04d93d...`) / Sdk 1.0.12 nupkg
   (`eb250114...`); report `x64-1.0.25-regression-report.md` sha256 `a7565859...`; result
-  tar `x64-kit-results-20270102-064427.tar.gz` sha256 `14e5a361...` (2,739,638 B, 69 files).
-- V0 (target side) + V1–V7 PASS in independent review: TLS/TZ/CRL/zones=419/createdump
+  tar `x64-kit-results-20270102-064427.tar.gz` sha256 `14e5a361...` (2,739,638 B, 69 tar
+  entries / 61 regular files); full submission ZIP sha256 `07e64d0b...` (399,349,062 B,
+  96 entries) adds V7 screenshot `23ef4ab6...` (1280x800, viewed actual example.com page),
+  `regression-1.0.25-run.log` and complete `build/` (provenance, build log, API22/23 logs,
+  alignment targets, 4 signed HAPs + kit tar).
+- V0 build-side+target-side + V1–V7 PASS in independent review: Sdk nupkg host/abc hashes
+  recomputed; API22 exact guard failure / API23 0 warning 0 error; signed HAP hashes match
+  report/provenance/kit sums, kit tar matches dir, signed-HAP verify-x64-haps.py PASS,
+  build log 4 `verify-app success`, target installs + bm-dump release/os_integration;
+  TLS/TZ/CRL/zones=419/createdump
   boundary; webfull twice 23/23 with dp-persist and HTTP/3/QUIC; MAUI drawn/a11y
   nodes=9/pixels/input `entry-text:x64probe`; a11y provider status=1; subwindow guard
   code=801; 600 s soak (601 s, PID 28622 alive, draws 14235), hilog 6906 lines 0 fatal,
   capture three-piece 1280x800 + layout; durable V7 WebView offline `V7-HTML-OK` +
   HTTPS `https://example.com/` `offline=ok;https=ok`.
 - Evidence archive
-  `.../openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102.tar.gz`
-  sha256 `d0072554e6f97369796e5246da6479aa6a1022bc89a7471997befd7d9d20363e`; details in
+  `.../openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102/`
+  (VERIFICATION, full ZIP under `full/`, complete extracted tree, report, result tar);
+  first partial submission tar sha256 `d0072554...` retained; details in
   `ohos-workload/docs/openharmony-x64-1.0.25-regression-validation.md` and archive
   `VERIFICATION.md`. Deviations: build-script API contract fixture first NU1102 on stock SDK,
-  reran with `DirectoryBuildTargetsPath` alignment; root-tap retried once; webfull QUIC
-  teardown debug stacks; V7 extra manual screenshot and V0 build provenance/HAP logs not in
-  result tar (report-attested). Candidate remains bounded feasibility, not release/GA.
+  successful rerun log supplied (first failed log not supplied) with
+  `DirectoryBuildTargetsPath` alignment; root-tap retried once; webfull QUIC teardown debug
+  stacks; local ARM64 `hap-sign-tool` `verify-app` -106 extension compatibility limitation
+  (build-log success/target install/release bm-dump/signed-HAP verifier cross-evidence); V7
+  screenshot and build provenance/HAP/API logs now present and independently verified.
+  Candidate remains bounded feasibility, not release/GA.
 
 ## 6. Review cadence and evidence
 

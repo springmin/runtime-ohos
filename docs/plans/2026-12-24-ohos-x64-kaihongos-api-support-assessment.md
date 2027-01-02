@@ -864,9 +864,18 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   `x64-regression-handoff-1.0.25.zip` (sha256 `9ff21909...`) on stock KaihongOS
   6.1.2.00 x86_64/API 23 VMware VM (`OpenHarmony-6.1.0.35`, kernel 6.6.101): **V0–V7 PASS**.
   Report `x64-1.0.25-regression-report.md` sha256 `a7565859...`; result tar
-  `x64-kit-results-20270102-064427.tar.gz` sha256 `14e5a361...`; evidence
-  `.../openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102.tar.gz`
-  sha256 `d0072554...`; independent review in archive `VERIFICATION.md`.
+  `x64-kit-results-20270102-064427.tar.gz` sha256 `14e5a361...`; complete submission ZIP
+  `x64-1.0.25-regression-20270102.zip` sha256 `07e64d0b...` (399,349,062 B, 96 entries) adds
+  V7 screenshot `23ef4ab6...` (1280x800, viewed actual example.com page),
+  `regression-1.0.25-run.log` and complete `build/`; evidence
+  `.../openharmony-workload-1.0.25-1.0.12-20270101/evidence/x64-1.0.25-regression-20270102/`
+  (full `VERIFICATION.md`, full ZIP/extraction and SHA256SUMS; earlier partial tar
+  `d0072554...` retained).
+- Build-side checks: Sdk nupkg host/abc recomputed match; API22 log exact MinApi guard
+  failure / API23 Build succeeded 0 warning 0 error; 4 signed HAP hashes match report/
+  provenance/kit SHA256SUMS, kit tar matches dir, kit scripts/docs match handoff,
+  signed-HAP verify-x64-haps.py PASS; build log 4 `verify-app success`; target 4 installs
+  succeeded and bm-dumps `appProvisionType=release`/`os_integration`.
 - Raw result checks: V1 TLS/TZDIR `zones=419`/CRL/createdump exit 255 & dumpable 0;
   V2 webfull twice 23/23 (`dp-persist` new→reused, HTTP/3 + direct QUIC);
   V3 MAUI drawn/a11y nodes=9/pixels/input exact `entry-text:x64probe`, final draws 14235;
@@ -874,11 +883,14 @@ revised `x64-kaihongos-test-kit-20261228` manual-only revision):
   hilog 6906 lines 0 fatal, three 1280x800 capture artifacts + layout; V7 durable WebView
   offline `V7-HTML-OK` + HTTPS `https://example.com/` `offline=ok;https=ok`.
 - Deviations/limits: x86 build-script API contract fixture hit NU1102 on stock SDK runtime
-  pack metadata, reran with `DirectoryBuildTargetsPath` alignment (candidate materials
-  unchanged; future script should embed alignment); root-tap uiInput retried once;
-  webfull console has QUIC teardown debug stacks while result remains 23/23; V7 extra manual
-  screenshot and V0 build-side provenance/HAP/API logs were not in the result tar
-  (report-attested). Bounded feasibility only; no x64 release/GA claim.
+  pack metadata, successful rerun log supplied (first failed log not supplied) with
+  `DirectoryBuildTargetsPath` alignment (candidate materials unchanged; future script
+  should embed alignment); root-tap uiInput retried once; webfull console has QUIC teardown
+  debug stacks while result remains 23/23; local ARM64 `hap-sign-tool` 26.0.0.38
+  `verify-app` returns -106 extensionNum/merkleTreeExtension (tool compatibility; build log
+  verify-app success + target install/release bm-dumps + signed-HAP verify-x64-haps.py
+  cross-evidence); V7 screenshot and build provenance/HAP/API logs now independently
+  verified from full submission. Bounded feasibility only; no x64 release/GA claim.
 
 ## 3. What "start support" should mean (staged plan)
 
